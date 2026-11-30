@@ -12,7 +12,7 @@ Paseo sets `PASEO_AGENT_ID` in every agent it launches. An agent you create from
 
 ## Connected hosts
 
-Call `list_hosts` to discover the calling daemon and registered destinations. Use a destination's `serverId`, not its display label, with `create_workspace`, `list_workspaces`, `create_agent`, `send_agent_prompt`, `get_agent_status`, `get_agent_activity`, or `list_agents`. Omit `serverId` for the calling daemon; other injected tools operate there.
+Call `list_hosts` to discover the calling daemon and registered destinations. Use a destination's `serverId`, not its display label, with `create_workspace`, `list_workspaces`, `update_workspace`, `create_agent`, `send_agent_prompt`, `get_agent_status`, `get_agent_activity`, or `list_agents`. Omit `serverId` for the calling daemon; other injected tools operate there.
 
 Keep each agent's `serverId` and `agentId` together. For a remote agent, first list or create a workspace on that host, then pass its `workspaceId` and `serverId` to `create_agent`. Paths and workspace IDs belong to the destination. Remote `list_agents` does not default to the caller's directory; pass `cwd` to filter it.
 
@@ -21,6 +21,8 @@ Manage host registrations with `paseo host`; use the returned `registrationId` f
 ## Workspaces
 
 For `create_workspace`, use `path` for a local directory or source checkout and `projectId` for the owning project. A worktree can resolve its source from `projectId` when `path` is omitted. Worktree checkout modes are `branch-off`, `checkout-branch`, and `checkout-pr`.
+
+With injected tools, pass `metadata` in `create_workspace` to attach initial structured JSON metadata. Use `update_workspace` to change a workspace title or patch metadata later. Metadata patching is top-level. Keys replace their values, and `null` removes a key. Omit `workspaceId` for your current workspace on the calling daemon; pass it when targeting a remote host. Prefer `update_workspace` over `rename_workspace` for new work.
 
 Background workspaces remain durable but are hidden from default lists and the sidebar. When `background` is omitted, the new workspace inherits the calling workspace's value. Without a caller, the value defaults to `false`. Override it only at the user's request. Set `includeBackground: true` in `list_workspaces` or `list_agents` to include them.
 
