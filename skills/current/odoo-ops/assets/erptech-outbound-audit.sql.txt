@@ -16,7 +16,9 @@ cron_inventory AS (
     SELECT
         cron.id,
         cron.active,
-        COALESCE(cron.active, false) AND (
+        COALESCE(cron.active, false)
+        AND COALESCE((to_jsonb(cron)->>'numbercall')::integer, -1) <> 0
+        AND (
             cron.nextcall <= timezone('UTC', now()) OR EXISTS (
                 SELECT 1
                 FROM ir_cron_trigger AS trigger
