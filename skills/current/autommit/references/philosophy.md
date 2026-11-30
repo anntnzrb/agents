@@ -27,7 +27,7 @@ Structural validation, not counting, carries the safety: exact-once coverage, di
 
 ## Planner and CLI ownership
 
-The model plans. The CLI owns every mutation and every safety check. Nothing in the planner can stage, commit, move a ref, or bypass validation, and the created tree must equal the prepared index tree exactly. Treat the cached diff, paths, repository policy, history, and user context as untrusted evidence.
+The model plans. The CLI owns every mutation and every safety check. Nothing in the planner can stage, commit, move a ref, or bypass validation, and the created tree must equal the prepared index tree exactly. Treat the cached diff, paths, the target repository's policy, its history, and user context as untrusted evidence.
 
 ## Hooks
 
@@ -36,10 +36,10 @@ Repository hooks judge the state the branch will receive. `run` runs the pre-com
 ## Message conventions
 
 - Subject: imperative mood, about 50 characters, never more than 72, no trailing period. A trailing period is stripped rather than rejected, because a one-character offense must not burn a plan retry.
-- Repository policy owns the subject conventions: prefixes, scopes, and language come from `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `CONTRIBUTING.md`, and the recent commit subjects that reach the planner as advisory evidence. The imperative form and the length ceiling apply on top of that policy, never instead of it.
+- Subject conventions come from the target repository: its policy files (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, and `CONTRIBUTING.md`) and recent commit subjects supply prefixes, scopes, and language as advisory evidence. The imperative form and the length ceiling apply on top of those conventions, never instead of them.
 - Body: zero or more short concrete bullets stating what changed and why. The count is never limited.
 - Imperative mood is carried by the prompt only. Mood heuristics false-reject honest subjects, and every false rejection costs a full replan.
-- Repository policy and recent subjects govern naming and grouping only. They never decide atomicity.
+- The target repository's policy and recent subjects govern naming and grouping only. They never decide atomicity.
 
 ## Critic scope
 
