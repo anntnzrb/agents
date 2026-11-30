@@ -51,18 +51,21 @@ paseo heartbeat delete <heartbeat-id>
 - Pass `--base origin/main`, not `main`; Paseo fetches remote refs, while local `main` can be stale.
 - Give a worktree when parallel workers edit files; share the workspace for read-only workers.
 - Discover other commands with `paseo <command> --help`.
-- Agent-scoped `send_agent_prompt` and `paseo send` default to `steer`; top-level sends default to `interrupt`. Override with `activeTurnBehavior` or CLI `--behavior steer|interrupt`. Steering falls back to interruption when unavailable. Agent-scoped sends return a queued receipt; top-level sends return after dispatch acknowledgement.
+- `send_agent_prompt` and agent-scoped `paseo send` default to `queue`; top-level sends default to `interrupt`. Leave the behavior unset for routine follow-ups.
+- Use `activeTurnBehavior` or CLI `--behavior queue|steer|interrupt` only when delivery timing matters. `steer` joins a running turn when the provider supports it, otherwise it interrupts. `interrupt` stops the turn and starts a new one.
+- Read `guidance` in the send response. When a message is queued and cannot wait, send a short follow-up with `steer` or `interrupt`; do not resend the original message.
+- An unread `steer` is lost if the turn stops or is interrupted. For a message that must arrive, use `queue` or `interrupt`.
 
 ## Waiting
 
 - Agents routinely take 10 to 30 minutes. Injected tools notify you on completion, errors, or permission requests, including across hosts. Do not poll `list_agents` or `get_agent_status`. When an explicit reply is needed instead of a callback, ask the sender to check `list_hosts` for the recipient's server before setting `notifyOnFinish: false`.
 - From the CLI, block with `paseo agent wait` only when your next step needs the result; otherwise keep working.
 
-## Heartbeats
+## Schedules and heartbeats
 
 A heartbeat re-prompts the same agent on a cron cadence and keeps its conversation. Use one for unattended goals: state the next small step, the checks to run each time, and that the agent deletes the heartbeat when done. Always set `--expires-in` or `--max-runs`. Heartbeats cannot be edited beyond their cadence; delete and recreate to change the task.
 
-For a fresh agent on each run, use `paseo schedule create` instead.
+For a fresh agent on each run, use `paseo schedule create` instead. Schedule runs archive their workspace by default; use CLI `--no-archive-on-finish` or tool input `archiveOnFinish: false` when someone reads or answers the run afterward.
 
 ## Required follow-up reads
 
