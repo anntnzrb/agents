@@ -1,0 +1,112 @@
+-- Auditoría de solo lectura para el esquema de una réplica migrada de ERPTech 19.
+WITH smtp AS (
+    SELECT
+        smtp_host,
+        smtp_port,
+        COALESCE(
+            NULLIF(smtp_user, ''),
+            NULLIF(smtp_pass, ''),
+            NULLIF(google_gmail_access_token, ''),
+            NULLIF(google_gmail_refresh_token, '')
+        ) IS NOT NULL OR smtp_ssl_private_key IS NOT NULL AS has_auth
+    FROM ir_mail_server
+    WHERE active
+),
+cron_inventory AS (
+    SELECT
+        cron.id,
+        cron.active,
+        COALESCE(cron.active, false) AND (
+            cron.nextcall <= timezone('UTC', now()) OR EXISTS (
+                SELECT 1
+                FROM ir_cron_trigger AS trigger
+                WHERE trigger.cron_id = cron.id
+                    AND trigger.call_at <= timezone('UTC', now())
+            )
+        ) AS due,
+        model.model,
+        action.state AS action_type,
+        COALESCE(xmlids.names, '[]'::jsonb) AS xml_ids
+    FROM ir_cron AS cron
+    JOIN ir_act_server AS action ON action.id = cron.ir_actions_server_id
+    LEFT JOIN ir_model AS model ON model.id = action.model_id
+    LEFT JOIN LATERAL (
+        SELECT
+            jsonb_agg(data.module || '.' || data.name ORDER BY data.module, data.name) AS names,
+            bool_or(
+                data.module IN ('mail', 'fetchmail', 'whatsapp', 'whatsapp_oauth',
+                                'mass_mailing', 'marketing_automation')
+            ) AS monitored
+        FROM ir_model_data AS data
+        WHERE data.model = 'ir.cron' AND data.res_id = cron.id
+    ) AS xmlids ON true
+    WHERE cron.active OR xmlids.monitored
+)
+SELECT
+    current_database() AS database,
+    current_setting('transaction_read_only') = 'on' AS read_only,
+    (SELECT value = 'true' FROM ir_config_parameter WHERE key = 'database.is_neutralized')
+        AS neutralized_marker,
+    (
+        SELECT jsonb_build_object(
+            'active_servers', count(*),
+            'neutralized_placeholders', count(*) FILTER (
+                WHERE smtp_host = 'invalid' AND smtp_port = 1025 AND NOT has_auth
+            ),
+            'servers_with_auth', count(*) FILTER (WHERE has_auth),
+            'outgoing_mail', (SELECT count(*) FROM mail_mail WHERE state = 'outgoing'),
+            'active_fetchmail', (SELECT count(*) FROM fetchmail_server WHERE active)
+        )
+        FROM smtp
+    ) AS mail,
+    (
+        SELECT jsonb_build_object(
+            'active_accounts', count(*),
+            'accounts_with_token', count(*) FILTER (WHERE NULLIF(token, '') IS NOT NULL),
+            'accounts_with_proxy', count(*) FILTER (WHERE NULLIF(proxy_webhook_url, '') IS NOT NULL),
+            'outgoing_messages', (SELECT count(*) FROM whatsapp_message WHERE state = 'outgoing')
+        )
+        FROM whatsapp_account WHERE active
+    ) AS whatsapp,
+    (
+        SELECT count(*)
+        FROM bot_config AS bot
+        JOIN webhook_utils AS webhook ON webhook.id = bot.webhook_url
+        WHERE bot.active AND webhook.active AND NULLIF(webhook.url, '') IS NOT NULL
+    ) AS active_bots_with_webhook,
+    jsonb_build_object(
+        'running_campaigns', (SELECT count(*) FROM marketing_campaign WHERE active AND state = 'running'),
+        'queued_or_sending_mailings', (SELECT count(*) FROM mailing_mailing WHERE state IN ('in_queue', 'sending'))
+    ) AS marketing,
+    (SELECT count(*) FROM payment_provider WHERE state IN ('enabled', 'test')) AS enabled_or_test_payment_providers,
+    (
+        SELECT jsonb_object_agg(
+            calendar.provider,
+            jsonb_build_object(
+                'client_configured', NULLIF(client.value, '') IS NOT NULL,
+                'paused', COALESCE(lower(pause.value) IN ('true', '1'), false)
+            )
+        )
+        FROM (VALUES ('google'), ('microsoft')) AS calendar(provider)
+        LEFT JOIN ir_config_parameter AS client ON client.key = calendar.provider || '_calendar_client_id'
+        LEFT JOIN ir_config_parameter AS pause ON pause.key = calendar.provider || '_calendar_sync_paused'
+    ) AS calendars,
+    (
+        SELECT COALESCE(jsonb_agg(to_jsonb(cron) ORDER BY cron.due DESC, cron.active DESC, cron.id), '[]'::jsonb)
+        FROM cron_inventory AS cron
+    ) AS crons,
+    (
+        SELECT COALESCE(jsonb_agg(jsonb_build_object(
+            'id', automation.id,
+            'model', model.model,
+            'trigger', automation.trigger,
+            'action_types', (
+                SELECT COALESCE(jsonb_agg(DISTINCT action.state ORDER BY action.state), '[]'::jsonb)
+                FROM ir_act_server AS action
+                WHERE action.base_automation_id = automation.id
+            )
+        ) ORDER BY automation.id), '[]'::jsonb)
+        FROM base_automation AS automation
+        JOIN ir_model AS model ON model.id = automation.model_id
+        WHERE automation.active
+    ) AS automations
