@@ -11,7 +11,7 @@ import type { HarnessAdapter, HostPlatform } from "#domain/HarnessAdapters"
 import { joinPath } from "#domain/PathText"
 
 export const SOURCE_AGENT_FILE = "HARNESS.md"
-export const INSTALL_TIMEOUT_MS = 120_000
+export const INSTALL_TIMEOUT_MS = 300_000
 export const MANAGED_STATE_SUBDIR = ".local/share/agents/sync-managed"
 export const SKILLS_DST_DIR = "skills"
 export const SKILLS_SOURCE_SUBDIR = "current"

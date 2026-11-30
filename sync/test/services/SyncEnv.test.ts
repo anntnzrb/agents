@@ -31,7 +31,7 @@ test("derives paths and treats a missing root env as empty", async () => {
   expect(env.paths.runtimeHome).toBe(path.join(dir, ".local/share/agents"))
   expect(env.rootEnv).toEqual({})
   expect(env.harnesses).toEqual([])
-  expect(env.installTimeoutMs).toBe(120_000)
+  expect(env.installTimeoutMs).toBe(300_000)
 })
 
 test("loads dotenv literals and excludes empty values", async () => {
