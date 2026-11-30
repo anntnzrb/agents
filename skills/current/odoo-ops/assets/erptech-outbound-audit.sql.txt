@@ -1,4 +1,4 @@
--- Auditoría de solo lectura para el esquema de una réplica migrada de ERPTech 19.
+-- Auditoría de solo lectura para las réplicas ERPTech de Odoo 17 y 19.
 WITH smtp AS (
     SELECT
         smtp_host,
@@ -65,10 +65,17 @@ SELECT
         SELECT jsonb_build_object(
             'active_accounts', count(*),
             'accounts_with_token', count(*) FILTER (WHERE NULLIF(token, '') IS NOT NULL),
-            'accounts_with_proxy', count(*) FILTER (WHERE NULLIF(proxy_webhook_url, '') IS NOT NULL),
+            'accounts_with_proxy', CASE WHEN EXISTS (
+                SELECT 1
+                FROM information_schema.columns
+                WHERE table_schema = current_schema()
+                    AND table_name = 'whatsapp_account'
+                    AND column_name = 'proxy_webhook_url'
+            ) THEN count(*) FILTER (WHERE NULLIF(to_jsonb(account)->>'proxy_webhook_url', '') IS NOT NULL)
+            END,
             'outgoing_messages', (SELECT count(*) FROM whatsapp_message WHERE state = 'outgoing')
         )
-        FROM whatsapp_account WHERE active
+        FROM whatsapp_account AS account WHERE active
     ) AS whatsapp,
     (
         SELECT count(*)

@@ -45,15 +45,15 @@ Usa el perfil que indique el `AGENTS.md` del repo en la rama actual y pásalo en
 - Una réplica congela los datos al corte del dump. La fecha de exportación puede ser posterior al corte. Comprueba que las marcas y los estados de módulos de la `seed` correspondan al dump. Los módulos que soporte dejó pendientes se actualizan en la `work`. `database.uuid` no distingue la semilla.
 - Antes de arrancar una `work` con datos de producción, comprueba correo, crons y conectores externos. El marcador de neutralización por sí solo no prueba que todos estén desactivados.
 
-### Auditoría de salidas en Odoo 19
+### Auditoría de salidas en réplicas
 
-Al preparar o auditar una `work` de ERPTech 19 restaurada desde datos reales, ejecuta esta consulta directamente, sin pedir confirmación. Hazlo antes del primer arranque y tras cada restauración o reclonado. Usa el `--db` previsto para el ensayo o identifica la base del workflow en el perfil.
+Al preparar o auditar una `work` de ERPTech restaurada desde datos reales, ejecuta esta consulta directamente, sin pedir confirmación. Hazlo antes del primer arranque y tras cada restauración o reclonado. Usa el perfil que corresponde al runtime (`erptech17` o `erptech19`) y la base exacta del ensayo.
 
 ```text
-uv run --script <skill-dir>/scripts/cli.py --profile erptech19 db-query --db <work-db> --file <skill-dir>/assets/erptech19-outbound-audit.sql.txt --json
+uv run --script <skill-dir>/scripts/cli.py --profile <perfil> db-query --db <work-db> --file <skill-dir>/assets/erptech-outbound-audit.sql.txt --json
 ```
 
-- Verifica el nombre de la base y `read_only=true` en el resultado. Revisa los recuentos de conectores y colas y los estados de crons y automatizaciones. Si la consulta falla, deja la auditoría como incompleta e inspecciona el esquema local.
+- Verifica el nombre de la base y `read_only=true` en el resultado. Revisa los recuentos de conectores y colas y los estados de crons y automatizaciones. `accounts_with_proxy: null` indica que el esquema carece del campo de proxy de WhatsApp. Si la consulta falla, deja la auditoría como incompleta e inspecciona el esquema local.
 - Inspecciona en la fuente local qué ejecutan los crons y las automatizaciones activos que puedan contactar servicios externos. Prioriza los crons vencidos. Usa los identificadores técnicos del resultado y mantén las credenciales y el código de acciones almacenadas fuera del informe.
 - Antes de ejecutar `dev` o `test` sobre esa copia, verifica por separado el bloqueo de salida del proceso Odoo y limita la exposición web a loopback. Una cola vacía, un cron inactivo y el marcador de neutralización son señales de la base. WhatsApp, webhooks y otros conectores también pueden salir por acciones manuales o automatizaciones. Conserva los crons de mantenimiento local y de postactualización para el ensayo.
 - La solicitud de auditar autoriza esta lectura local. Arranca Odoo o cambia la configuración únicamente cuando el usuario haya autorizado esa parte del ensayo.
