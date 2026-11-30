@@ -94,6 +94,8 @@ uv run --script <skill-dir>/scripts/cli.py db-restore <dump-path>.sql.gz <prodDB
 
 Restores a plain or gzip-compressed SQL dump into a pristine seed database and removes the copied `database.uuid` so Odoo issues a fresh one upon startup. SQL dumps omit the filestore; missing binary attachments or spreadsheet dashboards are expected and do not constitute bugs. Use `--force` only when explicitly replacing an existing target. Keep the seed unchanged between replacements.
 
+For an Odoo upgrade ZIP, verify the archive and extract `dump.sql` to a private directory outside the repository. Pass that file to `db-restore`. Before cloning, match any included filestore members against `ir_attachment.store_fname` in the restored database. Copy the matching files to the seed's filestore directory under the active runtime, preserving relative paths and using the runtime's Odoo file ownership. Count missing references to establish attachment coverage. See [Runtime discovery](runtime-discovery.md#local-paths) for the active runtime path.
+
 ## Clone a Working Copy
 
 ```text
