@@ -39,6 +39,7 @@ Background workspaces remain durable but are hidden from default lists and the s
 paseo run --no-wait --title "<title>" --provider <provider>/<model> [--thinking <id>] "<prompt>"
 paseo run --no-wait --new-workspace worktree --worktree-mode branch-off --new-branch <branch> --base origin/main --provider <provider>/<model> "<prompt>"
 paseo send <agent-id> "<follow-up>"
+paseo send <agent-id> --behavior steer "<urgent follow-up>"
 paseo agent wait <agent-id> --timeout <seconds>
 paseo logs <agent-id>
 paseo ls
