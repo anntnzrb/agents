@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Path, String as Str } from "effect"
+import { Effect, Path, String as Str } from "effect"
 
 import { Proc } from "#platform/Proc"
 import { Output } from "#services/Output"
@@ -8,12 +8,13 @@ export const ensurePythonEnv = Effect.fn("PythonEnv.ensurePythonEnv")(function* 
   segments: readonly string[],
   timeoutMs: number,
 ) {
-  const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const proc = yield* Proc
   const output = yield* Output
   const venvDir = path.join(home, ...segments)
-  if (yield* fs.exists(path.join(venvDir, "bin", "python"))) {
+  const python = path.join(venvDir, "bin", "python")
+  const existing = yield* proc.run([python, "--version"], { timeoutMs: 10_000 })
+  if (!existing.timedOut && !existing.outputLimited && existing.exitCode === 0) {
     return
   }
   if (!(yield* proc.commandExists("uv"))) {
@@ -32,7 +33,7 @@ export const ensurePythonEnv = Effect.fn("PythonEnv.ensurePythonEnv")(function* 
     yield* output.warn("uv python find returned empty; skipping.")
     return
   }
-  const venv = yield* proc.run(["uv", "venv", "--python", latest, venvDir], options)
+  const venv = yield* proc.run(["uv", "venv", "--clear", "--python", latest, venvDir], options)
   if (venv.timedOut || venv.outputLimited || venv.exitCode !== 0) {
     yield* output.warn("failed to create python-env")
   }
