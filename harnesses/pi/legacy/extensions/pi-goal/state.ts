@@ -1,3 +1,4 @@
+import { Schema } from "effect";
 import type {
   ExtensionAPI,
   ExtensionContext,
@@ -18,6 +19,13 @@ type GoalEntryData = {
   goal?: GoalState | null;
 };
 
+const GoalEntrySchema = Schema.Struct({
+  type: Schema.Literal("custom"),
+  customType: Schema.Literal(CUSTOM_TYPE),
+  data: Schema.Record(Schema.String, Schema.Unknown),
+});
+const isGoalEntry = Schema.is(GoalEntrySchema);
+
 type BranchSessionManager = ExtensionContext["sessionManager"] & {
   getBranch?: () => unknown[];
 };
@@ -28,15 +36,8 @@ export const createGoalRuntime = (): GoalRuntime => ({
   continuationQueued: false,
 });
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === "object";
-
-const getEntryData = (entry: unknown): GoalEntryData | undefined => {
-  if (!isRecord(entry)) return undefined;
-  if (entry["type"] !== "custom" || entry["customType"] !== CUSTOM_TYPE)
-    return undefined;
-  return isRecord(entry["data"]) ? (entry["data"] as GoalEntryData) : undefined;
-};
+const getEntryData = (entry: unknown): GoalEntryData | undefined =>
+  isGoalEntry(entry) ? (entry.data as GoalEntryData) : undefined;
 
 export const latestStateFromSession = (
   ctx: ExtensionContext,

@@ -1,50 +1,35 @@
+import { Schema } from "effect";
 import type { Theme, ThemeColor } from "@earendil-works/pi-coding-agent";
 import { registerFooterContribution } from "../_shared/footer-contributions.js";
-import { formatElapsed } from "./format.js";
+import { formatElapsed, GoalStatusSchema } from "./format.js";
 import { CUSTOM_TYPE } from "./state.js";
 
-type GoalStatus = "active" | "paused" | "complete";
+const GoalLikeSchema = Schema.Struct({
+  status: GoalStatusSchema,
+  timeUsedSeconds: Schema.Finite,
+});
+type GoalLike = typeof GoalLikeSchema.Type;
+const isGoalLike = Schema.is(GoalLikeSchema);
 
-type GoalLike = {
-  status: GoalStatus;
-  timeUsedSeconds: number;
-};
+const GoalEntryEnvelopeSchema = Schema.Struct({
+  type: Schema.Literal("custom"),
+  customType: Schema.Literal(CUSTOM_TYPE),
+  data: Schema.optional(Schema.Unknown),
+});
+const isGoalEntryEnvelope = Schema.is(GoalEntryEnvelopeSchema);
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === "object";
-
-const getOptionalNumber = (value: unknown): number | undefined =>
-  typeof value === "number" && Number.isFinite(value) ? value : undefined;
-
-const getEntryType = (entry: unknown): string | undefined =>
-  isRecord(entry) && typeof entry["type"] === "string"
-    ? entry["type"]
-    : undefined;
-
-const getCustomEntryType = (entry: unknown): string | undefined =>
-  isRecord(entry) && typeof entry["customType"] === "string"
-    ? entry["customType"]
-    : undefined;
-
-const getCustomEntryData = (entry: unknown): unknown =>
-  isRecord(entry) ? entry["data"] : undefined;
+const GoalEntryDataSchema = Schema.Struct({
+  goal: Schema.optional(Schema.Unknown),
+});
+const isGoalEntryData = Schema.is(GoalEntryDataSchema);
 
 const getGoalFromEntry = (entry: unknown): GoalLike | null | undefined => {
-  if (
-    getEntryType(entry) !== "custom" ||
-    getCustomEntryType(entry) !== CUSTOM_TYPE
-  )
-    return undefined;
-  const data = getCustomEntryData(entry);
-  if (!isRecord(data)) return null;
-  const goal = data["goal"];
-  if (!isRecord(goal)) return null;
-  const status = goal["status"];
-  if (status !== "active" && status !== "paused" && status !== "complete")
-    return null;
-  const timeUsedSeconds = getOptionalNumber(goal["timeUsedSeconds"]);
-  if (timeUsedSeconds === undefined) return null;
-  return { status, timeUsedSeconds };
+  if (!isGoalEntryEnvelope(entry)) return undefined;
+  if (!isGoalEntryData(entry.data)) return null;
+  const goal = entry.data.goal;
+  return isGoalLike(goal)
+    ? { status: goal.status, timeUsedSeconds: goal.timeUsedSeconds }
+    : null;
 };
 
 const getLatestGoal = (entries: readonly unknown[]): GoalLike | null => {

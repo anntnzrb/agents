@@ -1,3 +1,4 @@
+import { Schema } from "effect";
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import {
@@ -13,6 +14,9 @@ type GoalEventDetails = {
   goal?: GoalState | null;
 };
 
+const UnknownDetailsSchema = Schema.Record(Schema.String, Schema.Unknown);
+const isUnknownDetails = Schema.is(UnknownDetailsSchema);
+
 type MessageLike = {
   details?: unknown;
 };
@@ -21,11 +25,8 @@ type RendererOptions = {
   expanded?: boolean;
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === "object";
-
 const readDetails = (message: MessageLike): GoalEventDetails =>
-  isRecord(message.details) ? (message.details as GoalEventDetails) : {};
+  isUnknownDetails(message.details) ? (message.details as GoalEventDetails) : {};
 
 export const previewObjective = (objective: string, maxChars = 90): string => {
   const compact = objective.replace(/\s+/g, " ").trim();

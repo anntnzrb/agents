@@ -1,4 +1,11 @@
-export type GoalStatus = "active" | "paused" | "complete";
+import { Schema } from "effect";
+
+export const GoalStatusSchema = Schema.Literals([
+  "active",
+  "paused",
+  "complete",
+]);
+export type GoalStatus = typeof GoalStatusSchema.Type;
 
 export type GoalEventKind =
   | "active"

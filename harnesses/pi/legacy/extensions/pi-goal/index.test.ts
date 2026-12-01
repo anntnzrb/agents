@@ -185,6 +185,23 @@ describe("goal lifecycle helpers", () => {
     expect(latestStateFromSession(ctx as never)).toEqual({ goal: second });
   });
 
+  test("restores trusted partial goal payloads without deep validation", () => {
+    const partialGoal = {
+      objective: "session payload",
+      status: "active",
+      timeUsedSeconds: 5,
+    } as GoalState;
+    const ctx = {
+      sessionManager: {
+        getEntries: () => [
+          { type: "custom", customType: "pi-goal", data: { goal: partialGoal } },
+        ],
+      },
+    };
+
+    expect(latestStateFromSession(ctx as never)).toEqual({ goal: partialGoal });
+  });
+
   test("syncs tools by lifecycle state", () => {
     const activeTools = ["read"];
     const pi = {

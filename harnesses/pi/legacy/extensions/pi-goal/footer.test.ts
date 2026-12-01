@@ -20,6 +20,57 @@ describe("pi-goal footer contribution", () => {
     expect(__test.getLatestGoal(entries)).toEqual(pausedGoal);
   });
 
+  test("normalizes valid goals to the footer fields", () => {
+    expect(
+      __test.getLatestGoal([
+        {
+          type: "custom",
+          customType: "pi-goal",
+          data: {
+            goal: {
+              version: 1,
+              id: "goal-1",
+              objective: "hidden from the badge payload",
+              status: "active",
+              timeUsedSeconds: 10,
+              createdAt: 1,
+              updatedAt: 2,
+            },
+          },
+        },
+      ]),
+    ).toEqual({ status: "active", timeUsedSeconds: 10 });
+  });
+
+  test("keeps malformed latest goal entries terminal", () => {
+    const validOlderGoal = { status: "active", timeUsedSeconds: 10 };
+    const entries = [
+      { type: "custom", customType: "pi-goal", data: { goal: validOlderGoal } },
+      {
+        type: "custom",
+        customType: "pi-goal",
+        data: { goal: { status: "bogus", timeUsedSeconds: 20 } },
+      },
+    ];
+
+    expect(__test.getLatestGoal(entries)).toBeNull();
+    expect(
+      __test.getLatestGoal([
+        { type: "custom", customType: "pi-goal", data: { goal: validOlderGoal } },
+        { type: "custom", customType: "pi-goal" },
+      ]),
+    ).toBeNull();
+    expect(
+      __test.getLatestGoal([
+        Object.assign([], {
+          type: "custom",
+          customType: "pi-goal",
+          data: { goal: validOlderGoal },
+        }),
+      ]),
+    ).toBeNull();
+  });
+
   test("renders goal badges", () => {
     expect(
       __test.buildGoalBadge(theme, { status: "active", timeUsedSeconds: 10 }),
