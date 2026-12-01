@@ -124,7 +124,7 @@ schema = {"id": pl.Int64, "amount": pl.Float64, "date": pl.Date}
 df = pl.read_csv("data.csv", schema_overrides=schema)
 ```
 
-basedpyright understands `polars-stubs`, which ship with polars itself. No extra type stubs to install.
+Use the type information shipped with Polars.
 
 ## Things you might miss from pandas (and how to do them in Polars)
 

@@ -71,7 +71,7 @@ payload = msgspec.json.decode(raw_bytes, type=CreateUser)
 - `Any` is banned in annotations; when a third-party signature forces it, contain it at the boundary and narrow immediately
 - `object` is the correct annotation for a genuinely unknown value; narrow it with `isinstance` or `match`. NEVER use `object` where a Protocol, PEP 695 type parameter, union, or TypedDict can express the shape
 - Dispatch on variants with `match`, ending in `case _ as unreachable: assert_never(unreachable)`
-- Avoid `cast(...)`, `# type: ignore`, and `# basedpyright: ignore`; improve the model first
+- Improve the type model before using a cast or suppressing a diagnostic. If a suppression is needed, name the rule using the project's checker syntax, such as `# ty: ignore[invalid-argument-type]`
 
 ## Error Handling and Result Types
 
@@ -105,7 +105,7 @@ def parse_count(value: object) -> Result[int]:
 | Pydantic/msgspec everywhere        | Validate once at the edge; convert inward                         |
 | Pydantic coercion hides bad input  | Use strict mode where coercion is unsafe                          |
 | msgspec accepts unexpected keys    | Use `forbid_unknown_fields=True` for closed payloads              |
-| basedpyright narrowing pain        | Use `match`, `TypeIs`, Protocols, or discriminated unions         |
+| Checker cannot narrow a type | Use `match`, `TypeIs`, Protocols, or discriminated unions |
 | Async client leaks                 | Use `async with` on `httpx2.AsyncClient()` or explicit lifecycle  |
 | Slow tests from real I/O           | Use fixtures, `tmp_path`, local fakes, and boundary seams         |
 | Hypothesis noise                   | Reserve for invariants/round-trips; keep strategies domain-shaped |

@@ -1,41 +1,22 @@
 # Correctness and Boundaries
 
-Use smallest tool making failures obvious: basedpyright first; runtime validation only at edges; plain typed objects elsewhere.
+Use static types in the core and validate untrusted input at the boundary.
 
-## basedpyright baseline
+## Quality gates for new projects
 
-New projects MUST start with basedpyright (`typeCheckingMode = "all"`). Inherited repositories keep their configured checker as primary unless migration is in scope; basedpyright may be added only as an agreed secondary check or for new code.
-
-### `pyproject.toml`
-
-```toml
-[tool.basedpyright]
-typeCheckingMode = "all"
-include = ["src", "tests"]
-exclude = [".venv", "build", "dist"]
-```
-
-### `basedpyrightconfig.json`
-
-```json
-{
-  "typeCheckingMode": "all",
-  "include": ["src", "tests"],
-  "exclude": [".venv", "build", "dist"]
-}
-```
-
-Baseline checks:
+Add the development tools from the project root.
 
 ```bash
-uv add --dev basedpyright ruff pytest
-uv run basedpyright
+uv add --dev ty ruff pytest
+uv run ty check
 uv run ruff check .
 uv run ruff format --check .
 uv run pytest
 ```
 
-Inherited loose codebases: existing configured mode or standard mode migration step only. New projects MUST start with `typeCheckingMode = "all"`.
+Start with ty's default rules. Add a rule under `[tool.ty.rules]` when the project needs to enforce it. See the [ty rules guide](https://docs.astral.sh/ty/rules/).
+
+Use Ruff's `ANN` rules to require annotations and flag explicit `Any` in function signatures. Basedpyright's `reportAny` also flags downstream use of inferred `Any`. Preserve that check in projects that already require it. Keep third-party `Any` at the boundary and narrow or validate it before use.
 
 ## Boundary validation
 
@@ -70,9 +51,7 @@ Choose the smallest gate matching project shape:
 
 |Project shape|Baseline gate|Add when needed|
 |---|---|---|
-|small library / CLI|`basedpyright` + `ruff` check/format + `pytest`|:|
+|small library or CLI|type checker, Ruff lint and format, pytest||
 |API or service with external input|baseline + boundary tests|schema fixtures for request/response shapes|
 |parser / transformer / serializer|baseline + boundary tests|targeted Hypothesis properties|
-|legacy codebase|`basedpyright` on new code first|expand repo-wide once the debt is paid|
-
-Gate order: `basedpyright` -> lint/format -> tests.
+|legacy codebase|the project's configured checks|boundary tests where inputs or contracts change|

@@ -11,7 +11,7 @@ Read upstream source, not memory. Vendored checkouts live at `~/src/vendored/<ho
 | CPython | `github.com/python/cpython` | `Doc/whatsnew/3.N.rst`, `Doc/deprecations/*.rst`, `Doc/deprecations/soft-deprecations.rst`, `Doc/library/`, `Doc/reference/`, `Doc/faq/`, `Doc/howto/` |
 | AnyIO | `github.com/agronholm/anyio` | `docs/versionhistory.rst` |
 | httpx2 | `github.com/pydantic/httpx2` | `src/httpx2/CHANGELOG.md` |
-| basedpyright | `github.com/DetachHead/basedpyright` | release notes, `docs/configuration/config-files.md` |
+| ty | `github.com/astral-sh/ty` | `CHANGELOG.md`, `docs/rules.md`, `docs/reference/versioning.md` |
 | Ruff | `github.com/astral-sh/ruff` | `CHANGELOG.md` (rule renames, removals, new stable rules) |
 | uv | `github.com/astral-sh/uv` | `CHANGELOG.md` (script metadata, `uv_build`, lock behavior) |
 
@@ -23,9 +23,9 @@ git clone --depth 1 https://github.com/agronholm/anyio ~/src/vendored/github.com
 
 ## Stack decisions
 
-Settled by the user on 2026-09-27. A refresh MUST NOT silently reverse them; if upstream evidence argues against one, report it and ask.
+Preserve these defaults during a refresh. Report upstream changes that warrant revisiting them.
 
-1. Type checker: basedpyright, `typeCheckingMode = "all"` for new projects; a repo's configured mode wins. mypy only where already in use
+1. Follow the type checker policy in `SKILL.md`. Review ty minor releases for changes to diagnostics, configuration, and CLI behavior
 2. Lint and format: Ruff `select = ["ALL"]` with narrow justified ignores; `ruff format` only
 3. Async: AnyIO for new code; raw `asyncio` only in inherited asyncio code; tests use AnyIO's pytest plugin
 4. HTTP: `httpx2`; never `requests`, `aiohttp`, or `httpx`
@@ -61,7 +61,7 @@ Settled by the user on 2026-09-27. A refresh MUST NOT silently reverse them; if 
    - Latest released `whatsnew` pages: universal idioms and behavior changes
    - `Doc/deprecations/` and soft deprecations: new Never rows, and removals that make existing rows obsolete
    - Audit every claim and example in `cookbook/modern.md`, `SKILL.md`, and `reference.md` against the docs
-   - Stack changelogs (AnyIO, httpx2, basedpyright, Ruff, uv): renamed options, new defaults, deprecated APIs used in the skill
+   - Stack changelogs (AnyIO, httpx2, ty, Ruff, uv): renamed options, new defaults, deprecated APIs used in the skill
    - Contradiction sweep across `SKILL.md`, `cookbook/`, `references/`, and `harnesses/*/agent/rules/py-*.md`
    - Usage scan of `skills/current/*/` Python code for newly deprecated APIs
 3. Read every scout report once all finish; verify each proposed change against the cited source yourself.

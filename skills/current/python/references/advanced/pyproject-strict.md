@@ -1,83 +1,16 @@
-# Strict pyproject.toml (basedpyright + ruff + uv)
+# Ruff and test configuration
 
+Use this example with the [new project quality gates](../../cookbook/correctness.md#quality-gates-for-new-projects). Set Ruff's target to match the project's minimum Python version.
 
 ## Section index
 
-- [Bootstrap](#bootstrap)
-- [The full pyproject.toml](#the-full-pyprojecttoml)
-- [Why these settings](#why-these-settings)
-  - [basedpyright `typeCheckingMode = "all"`](#basedpyright-typecheckingmode-all)
-  - [ruff `select = ["ALL"]`](#ruff-select-all)
-- [CI gate](#ci-gate)
-- [Enforcement summary](#enforcement-summary)
+- [Configuration](#configuration)
+- [Rule selection](#rule-selection)
 - [Sources](#sources)
 
-The canonical "super strict but sane" config for modern Python projects. Copy-paste, then add your own dependencies.
-
-## Bootstrap
-
-```bash
-# Application
-uv init --app myproject --python 3.14
-cd myproject
-
-# Library (publishable to PyPI)
-uv init --lib mylibrary --python 3.14
-cd mylibrary
-
-# Add dev tools
-uv add --dev basedpyright ruff pytest
-```
-
-Both templates create a packaged `src/` layout, `pyproject.toml`, and `.python-version`. The library template also creates a `py.typed` marker. `--python 3.14` writes a `3.14` runtime pin and sets `requires-python` to `>=3.14`, matching the config below. Replace the generated `pyproject.toml` `[tool.*]` sections with the block below.
-
-## The full pyproject.toml
+## Configuration
 
 ```toml
-[project]
-name = "myproject"
-version = "0.1.0"
-description = "..."
-readme = "README.md"
-requires-python = ">=3.14"
-dependencies = []
-
-[dependency-groups]
-dev = [
-    "basedpyright>=1.21",
-    "ruff>=0.8",
-    "pytest>=8",
-    "pytest-cov>=5",
-]
-
-# ─────────────────────────────────────────────────────────────────
-# basedpyright - typeCheckingMode = "all" sets every report flag to error
-# Source: https://docs.basedpyright.com/latest/configuration/config-files/
-# ─────────────────────────────────────────────────────────────────
-[tool.basedpyright]
-typeCheckingMode = "all"
-pythonVersion = "3.14"
-pythonPlatform = "All"          # default in basedpyright; explicit for clarity
-include = ["src", "tests"]
-exclude = ["**/__pycache__", "**/.venv", "**/build", "**/dist"]
-
-# Strict enforcement extras (most are already "error" under "all" mode,
-# but listing them explicitly documents the intent)
-reportUnusedCallResult = "warning"       # flag ignored return values
-reportUnnecessaryTypeIgnoreComment = "error"  # stale type: ignore comments must die
-reportUnusedVariable = "error"           # unused variables are errors
-reportMissingParameterType = "error"     # every parameter must have a type
-reportMissingReturnType = "error"        # every function must declare its return type
-reportPrivateUsage = "error"             # respect _private convention
-
-# Optional: gradual adoption baseline
-# baselineFile = "./.basedpyright/baseline.json"
-
-# ─────────────────────────────────────────────────────────────────
-# ruff - select = ["ALL"] enables every rule, then we ignore the
-# small set that conflicts with the formatter or is not useful.
-# Source: https://docs.astral.sh/ruff/linter/#rule-selection
-# ─────────────────────────────────────────────────────────────────
 [tool.ruff]
 target-version = "py314"
 line-length = 88                # ruff/black default; 100 or 120 also fine
@@ -141,9 +74,6 @@ indent-style = "space"
 docstring-code-format = true
 docstring-code-line-length = "dynamic"
 
-# ─────────────────────────────────────────────────────────────────
-# pytest
-# ─────────────────────────────────────────────────────────────────
 [tool.pytest.ini_options]
 minversion = "8.0"
 testpaths = ["tests"]
@@ -154,9 +84,7 @@ addopts = [
 ]
 filterwarnings = ["error"]
 
-# ─────────────────────────────────────────────────────────────────
-# coverage
-# ─────────────────────────────────────────────────────────────────
+# Settings for projects that run coverage.
 [tool.coverage.run]
 source = ["src"]
 branch = true
@@ -171,74 +99,11 @@ exclude_lines = [
 ]
 ```
 
-## Why these settings
+## Rule selection
 
-### basedpyright `typeCheckingMode = "all"`
-
-basedpyright's modes, strictest first:
-
-|Mode|Behavior|
-|---|---|
-|`"all"`|Every diagnostic at `error`|
-|`"recommended"`|Same rules; less severe ones at `warning`; `failOnWarnings = true` makes CI still fail|
-|`"strict"`|pyright's strict mode|
-|`"standard"`|Default|
-|`"basic"` / `"off"`|Loose / disabled|
-
-`"all"` enables basedpyright-exclusive rules pyright lacks: `reportImplicitOverride`, `reportImplicitStringConcatenation`, `reportIncompatibleUnannotatedOverride`, `reportUnannotatedClassAttribute`. No need to opt-in to additional flags.
-
-`pythonPlatform = "All"` is basedpyright's default (better than pyright's host-OS default) - it errors on platform-specific imports that fail on other OSes.
-
-### ruff `select = ["ALL"]`
-
-The official docs say *"Use ALL with discretion. Enabling ALL will implicitly enable new rules whenever you upgrade."* For a strict skill that is the intended behavior - every new ruff rule should be considered an error until you justify ignoring it.
-
-The minimal ignore set:
-
-|Rule|Reason|
-|---|---|
-|`COM812`, `ISC001`|Conflict with `ruff format` (ruff itself documents this)|
-|`D203` vs `D211`, `D213` vs `D212`|Mutually-exclusive docstring conventions; pick the modern one|
-|`CPY001`|Most projects don't need a copyright header on every file|
-|`FBT001`, `FBT002`|Boolean flags are ergonomic for CLI/typer; ban makes typer awkward|
-|`TD002`, `TD003`, `FIX002`|TODOs without a JIRA link are fine in solo / internal code|
-
-`ANN101` and `ANN102` were **removed in ruff 0.8.0** (Nov 2024). Do NOT include them in `ignore` - ruff errors on unknown rule codes.
-
-`per-file-ignores` for `tests/**` is the standard pattern from real-world repos like `community-of-python/auto-typing-final` and `Preston-Landers/concurrent-log-handler`.
-
-## CI gate
-
-```bash
-# In CI, fail on any violation:
-uv run basedpyright
-uv run ruff check
-uv run ruff format --check
-uv run pytest
-```
-
-A single `make ci` target combining the four works fine.
-
-## Enforcement summary
-
-The config above, combined with code review, enforces:
-
-|What|How|
-|---|---|
-|Exhaustive match|basedpyright `all` mode + `assert_never`|
-|No `Any`|basedpyright `all` mode|
-|Ignored return values|`reportUnusedCallResult = "warning"`|
-|Immutable default|`@dataclass(frozen=True, slots=True)` by default|
-|No null surprise|basedpyright strict `None` analysis|
-|Constants are const|basedpyright catches `Final` reassignment|
-|Unused variables|`reportUnusedVariable = "error"`|
+`select = ["ALL"]` enables new stable rules when Ruff updates. Review new diagnostics when upgrading the lockfile. Keep ignores specific to the project. Use per-file ignores when an exception applies only to tests.
 
 ## Sources
 
-- basedpyright modes: <https://docs.basedpyright.com/latest/configuration/config-files/#type-check-diagnostics-settings>
-- basedpyright `"all"` vs `"recommended"`: <https://docs.basedpyright.com/latest/configuration/config-files/#recommended-and-all>
-- basedpyright better defaults: <https://docs.basedpyright.com/latest/benefits-over-pyright/better-defaults/>
-- ruff rule selection: <https://docs.astral.sh/ruff/linter/#rule-selection>
-- ruff ANN101/ANN102 removed: <https://github.com/astral-sh/ruff/pull/14384>
-- Real-world ALL config: <https://github.com/community-of-python/auto-typing-final/blob/main/pyproject.toml>
-- PEP 735 dependency-groups: <https://peps.python.org/pep-0735/>
+- [Ruff rule selection](https://docs.astral.sh/ruff/linter/#rule-selection)
+- [Ruff configuration](https://docs.astral.sh/ruff/configuration/)

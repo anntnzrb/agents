@@ -65,7 +65,7 @@ The canonical tooling stack and policy defaults are defined in `SKILL.md` `## St
 ### Typing and safety
 
 - Universal idioms, baseline syntax, and the Never table are defined in `cookbook/modern.md`
-- `basedpyright` in `typeCheckingMode = "all"`. Every public function has full annotations. Internal helpers: annotate return type; parameter types may be inferred
+- Annotate every public function. Annotate return types on internal helpers and let the checker infer parameter types where possible
 - `ruff` with `select = ["ALL"]`. Override specific rules per project in `pyproject.toml`, never globally disable the strict baseline
 - Every new function must have a `docstring` unless its name + signature makes it completely obvious (e.g. `def full_name(first: str, last: str) -> str:`)
 
@@ -259,7 +259,7 @@ Canonical defaults (override only if `pyproject.toml` explicitly picks something
 
 ## pyproject.toml: the one true config
 
-For a new project, start with `uv init --app myproject`, then load `pyproject-strict.md` and adapt its strict defaults to the project rather than using a bundled scaffold.
+For a new project, use the [quality gate setup](../../cookbook/correctness.md#quality-gates-for-new-projects) with the [Ruff and test configuration](pyproject-strict.md).
 
 ## PEP 723: inline script metadata
 
@@ -275,7 +275,7 @@ Load on demand; not all at once.
 
 | Need | Load |
 |---|---|
-| Full pyproject.toml config | `pyproject-strict.md` |
+| Ruff and test configuration | `pyproject-strict.md` |
 | Type patterns (NewType, Final, enums, narrowing) | `type-patterns.md` |
 | Data modeling (container choice, frozen, parse-don't-validate) | `data-modeling.md` |
 | Error handling (typed errors, union returns, exhaustive match) | `error-handling.md` |
@@ -300,12 +300,11 @@ When writing or reviewing ANY network code, **ALWAYS load `httpx2-optimization.m
 ## Quality verification
 
 Run the project quality gates after every edit session:
-- `uv run basedpyright`
+- Run the project's configured type checker
 - `uv run ruff check .`
 - `uv run ruff format --check .`
 - `uv run pytest`
 
-Fix every violation before declaring work done. basedpyright + ruff strict config catches the rest.
 
 ## In tests
 

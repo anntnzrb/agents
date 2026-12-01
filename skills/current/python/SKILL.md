@@ -9,13 +9,13 @@ metadata:
 
 # Python Development
 
-Python: uv-first, basedpyright, typed JSON/data shapes, boundary validation, practical tests, small composable modules.
+Python development with uv, ty, typed data shapes, boundary validation, and behavioral tests.
 
 ## Activation Triggers
 
 - `.py`, `pyproject.toml`, uv commands, Python packaging, inline script metadata
 - pip/pip3/poetry/venv/virtualenv replacement or migration
-- Python typing, basedpyright, inherited mypy, Ruff, pytest, Hypothesis
+- Python typing, ty, Ruff, pytest, Hypothesis
 - TypedDict, Literal, discriminated unions, JSON/API/RPC payloads, pydantic, msgspec, boundary validation
 - Async I/O, data pipelines, CLI tooling, parsing, test strategy
 
@@ -31,13 +31,13 @@ Before writing or reviewing any Python, MUST read `cookbook/modern.md` in full: 
 3. MODEL     -> typed payloads, invariants, boundaries, distinct domain concepts, public API types
 4. COMPOSE   -> functional core, imperative shell, small modules; reuse the first adequate existing tool or helper
 5. VALIDATE  -> parse untrusted input once at the edge; convert inward; make resource ownership, cancellation, timeouts, and errors explicit
-6. VERIFY    -> basedpyright/Ruff/pytest gates appropriate to the repo; test observable behavior and failure paths
+6. VERIFY    -> run the project's type checker, lint, format, and test gates
 ```
 
 ## Core Principles
 
-- Respect the declared Python target first: `requires-python`, CI matrix, Docker image, Ruff `target-version`, basedpyright config
-- Prefer explicit types and error paths; basedpyright with `typeCheckingMode = "all"` is the default for new projects; existing repo configs win
+- Respect the project's Python target in `requires-python`, CI, and tool configuration
+- Prefer explicit types and error paths
 - Keep raw JSON, env, CLI, API, and RPC data at boundaries; validate once with pydantic/msgspec or narrow typed code
 - Model dict-shaped data with `TypedDict`, `Literal`, and discriminated unions while it remains dict-shaped
 - Prefer pure transformations, immutable values, copy-on-write updates, protocols, dataclasses, comprehensions/generators, and small modules when they clarify code
@@ -46,7 +46,6 @@ Before writing or reviewing any Python, MUST read `cookbook/modern.md` in full: 
 - Own resources with context managers and concurrency with explicit cancellation, timeout, and cleanup scopes
 - Keep errors specific and actionable. Catch or translate them only where that layer can make a decision
 - Do not add a dependency, abstraction, parser, normalization step, or defensive branch without a concrete caller, boundary, or failure mode
-- Use mypy only for inherited repos that already use it
 
 ## Stack
 
@@ -55,7 +54,7 @@ Policy defaults for new code. Inherited project configs override defaults.
 | Concern | Tool / Standard | Policy |
 | --- | --- | --- |
 | Packaging | `uv` | uv only; never pip, poetry, conda, or pipenv |
-| Type checker | `basedpyright` | `typeCheckingMode = "all"`; existing config wins; mypy only if inherited |
+| Type checker | `ty` | Use ty defaults for new projects. In existing projects, run the checker configured by the project or its CI. Use one primary checker per project |
 | Linter / format | `ruff` | `select = ["ALL"]` with justified ignores; `ruff format` only |
 | Async | `anyio` | `anyio.run`, `create_task_group()`, structured scopes; raw asyncio only if inherited |
 | HTTP client | `httpx2` | `httpx2[http2,brotli,zstd]`; inherited code retains requests, aiohttp, or httpx until migrated |
@@ -74,12 +73,11 @@ uv 0.13.0 sets Python 3.15 as the default stable release. For a project targetin
 ```bash
 uv run --script example.py
 uv run pytest
-uv run basedpyright
+uv run ty check
 uv run ruff check .
 uv run ruff format --check .
 uv run --with httpx2 --script example.py
 uv add httpx2
-uv add --dev pytest anyio basedpyright ruff
 uv venv
 uv init --script example.py --python 3.14
 uv add --script example.py httpx2 rich
@@ -99,13 +97,7 @@ Use inline script metadata for standalone scripts that need dependencies:
 
 ## Quality Gate Essentials
 
-- New projects: basedpyright (`typeCheckingMode = "all"`), Ruff lint/format, pytest
-- Inherited projects: preserve the existing checker stack unless changing it is part of the task
-- Baseline commands:
-  - `uv run basedpyright`
-  - `uv run ruff check .`
-  - `uv run ruff format --check .`
-  - `uv run pytest`
+- Run the project's configured gates. For new projects, follow [the quality gate setup](cookbook/correctness.md#quality-gates-for-new-projects)
 - Boundary-heavy code needs contract tests for JSON/API/RPC/CLI ingress and failure paths
 - Parser/transform-heavy code should use Hypothesis only for invariants, round-trips, idempotence, and lossless conversion properties
 - Tests should be deterministic, isolated, and behavior-focused. Prefer real values, in-memory fakes, or wire-level fakes; mock only an unavailable external edge
@@ -132,6 +124,7 @@ Always load `cookbook/modern.md`; load the other references only when the task m
 | --- | --- | --- |
 | Async I/O, concurrency, cancellation | `cookbook/async.md` | Async behavior is central (anyio) |
 | Typing and data boundaries | `reference.md`, `cookbook/correctness.md` | JSON, API, RPC, CLI, or validation boundaries matter |
+| New project quality gates | `cookbook/correctness.md`, `references/advanced/pyproject-strict.md` | Adding the type checker, lint, format, and test gates |
 | Design, ownership, error, or test-quality decisions | `references/engineering.md` | Choosing models, error paths, resource lifecycles, abstractions, or behavioral tests |
 | Opinionated stack recipes and deep implementation patterns | `references/advanced/README.md`, then its matching reference | Opinionated recipes that cannot override the policy; inherited projects keep their configured stack |
 | Cross-language code-smell or logging review | `references/advanced/engineering/code-smells.md`, `references/advanced/engineering/logging.md` | Reviewing structure or observability beyond Python-specific mechanics |
