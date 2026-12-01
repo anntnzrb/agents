@@ -1,8 +1,8 @@
 {
   "repo": "cursor/plugins",
   "branch": "main",
-  "commit": "de8ee15dd1194627d21eb5fcd41cb1873208dabb",
+  "commit": "536a3352a050e47cb75f86be497ea304ef342301",
   "trees": {
-    "pstack/skills/swarm": "4a1abb26cce3450f9b14056109f974edaeff4ec1"
+    "pstack/skills/swarm": "926ab8108eab72c37e2e841eaf137a7430146910"
   }
 }
