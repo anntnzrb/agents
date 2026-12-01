@@ -97,7 +97,7 @@ test("failure leaves current intact and removes staging directory", async () => 
   symlinkSync(previous, job.currentLink)
   writeFileSync(path.join(job.sourceRoot, "src", "main.ts"), "this is not valid TypeScript !!!")
   const result = await Effect.runPromise(
-    Effect.result(installRuntimeRelease(job)).pipe(Effect.provide(layer)),
+    installRuntimeRelease(job).pipe(Effect.result, Effect.provide(layer)),
   )
   expect(result._tag).toBe("Failure")
   expect(realpathSync(job.currentLink)).toBe(realpathSync(previous))

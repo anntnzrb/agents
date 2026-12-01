@@ -81,7 +81,8 @@ test("resolves release metadata, permissions, and preserved settings", () => {
       manDestSegments: [".local", "share", "man", "man1"],
     },
   })
-  expect(Effect.runSync(Schema.decodeEffect(Harness)(devin))).toEqual(devin)
+  const decoded = Effect.runSync(Schema.decodeEffect(Harness)(devin))
+  expect(decoded).toEqual(devin)
 })
 
 test("resolves instruction and runtime paths and launcher defaults", () => {

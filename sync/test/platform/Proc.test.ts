@@ -43,7 +43,8 @@ describe("Proc", () => {
         }
       }),
     )
-    expect(Option.getOrUndefined(result.shell)).toBe("/bin/sh")
+    const shell = Option.getOrUndefined(result.shell)
+    expect(shell).toBe("/bin/sh")
     expect(result.missing.exitCode).toBe(127)
     expect(result.outcome).toEqual({ _tag: "MissingCommand" })
   })

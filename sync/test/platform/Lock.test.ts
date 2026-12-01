@@ -49,18 +49,16 @@ test("all-or-none releases earlier locks when a later lock is busy", async () =>
   writeFileSync(first, "first")
   writeFileSync(second, "second")
   await Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const lock = yield* Lock
-        const acquired = yield* lock.tryAcquire(second)
-        expect(Option.isSome(acquired)).toBe(true)
-        const all = yield* lock.tryAcquireAll([first, second])
-        expect(Option.isNone(all)).toBe(true)
-        const reacquired = yield* Effect.scoped(lock.tryAcquire(first))
-        expect(Option.isSome(reacquired)).toBe(true)
-        expect(readFileSync(first, "utf8")).toBe("first")
-      }),
-    ).pipe(Effect.provide(LockPosix)),
+    Effect.gen(function* () {
+      const lock = yield* Lock
+      const acquired = yield* lock.tryAcquire(second)
+      expect(Option.isSome(acquired)).toBe(true)
+      const all = yield* lock.tryAcquireAll([first, second])
+      expect(Option.isNone(all)).toBe(true)
+      const reacquired = yield* Effect.scoped(lock.tryAcquire(first))
+      expect(Option.isSome(reacquired)).toBe(true)
+      expect(readFileSync(first, "utf8")).toBe("first")
+    }).pipe(Effect.scoped, Effect.provide(LockPosix)),
   )
 })
 
@@ -72,7 +70,7 @@ test("lock failures release a partially acquired set", async () => {
     Effect.gen(function* () {
       const lock = yield* Lock
       const missing = pathModule.join(dir, "missing")
-      const result = yield* Effect.result(Effect.scoped(lock.tryAcquireAll([first, missing])))
+      const result = yield* lock.tryAcquireAll([first, missing]).pipe(Effect.scoped, Effect.result)
       expect(result._tag).toBe("Failure")
       const reacquired = yield* Effect.scoped(lock.tryAcquire(first))
       expect(Option.isSome(reacquired)).toBe(true)
@@ -114,14 +112,10 @@ test("failure in the scoped use releases the lock", async () => {
   await Effect.runPromise(
     Effect.gen(function* () {
       const lock = yield* Lock
-      yield* Effect.result(
-        Effect.scoped(
-          Effect.gen(function* () {
-            yield* lock.tryAcquire(path)
-            return yield* Effect.fail("failed")
-          }),
-        ),
-      )
+      yield* Effect.gen(function* () {
+        yield* lock.tryAcquire(path)
+        return yield* Effect.fail("failed")
+      }).pipe(Effect.scoped, Effect.result)
       const reacquired = yield* Effect.scoped(lock.tryAcquire(path))
       expect(Option.isSome(reacquired)).toBe(true)
     }).pipe(Effect.provide(LockPosix)),

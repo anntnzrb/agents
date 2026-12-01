@@ -51,7 +51,7 @@ test("publication rolls back earlier files when a later source is missing", asyn
     { src: join(root, "missing"), dst: join(root, "other"), preserveTopLevels: [] },
   ]
   const program = publishCliproxyEndpointTemplates(targets, deployment, { skipReadiness: true })
-  const result = await Effect.runPromise(Effect.flip(program).pipe(Effect.provide(live)))
+  const result = await Effect.runPromise(program.pipe(Effect.flip, Effect.provide(live)))
   expect(result).toBeDefined()
   expect(readFileSync(dst, "utf8")).toBe("old\n")
 })

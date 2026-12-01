@@ -68,7 +68,7 @@ test("non-missing root env read failures are typed", async () => {
   const dir = home()
   const envPath = path.join(dir, "src/agents/.env")
   mkdirSync(envPath, { recursive: true })
-  const result = await Effect.runPromise(Effect.result(fromHome(dir, "linux")).pipe(Effect.provide(layer)))
+  const result = await Effect.runPromise(fromHome(dir, "linux").pipe(Effect.result, Effect.provide(layer)))
   expect(result._tag).toBe("Failure")
   if (result._tag === "Failure") {
     expect(result.failure._tag).toBe("RootEnvReadError")

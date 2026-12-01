@@ -126,7 +126,7 @@ test("installs, rotates and reuses releases; failed refresh preserves current an
   const fallback = await prepare()
   expect(fallback).toBe(realpathSync(path.join(home, "install/_versions/2.0.0/bin/tool")))
   const failureResult = await Effect.runPromise(
-    Effect.result(refreshStaticRelease(spec, home, 10_000)).pipe(Effect.provide(layer)),
+    refreshStaticRelease(spec, home, 10_000).pipe(Effect.result, Effect.provide(layer)),
   )
   expect(failureResult._tag).toBe("Failure")
 })
@@ -205,7 +205,7 @@ test("rejects an archive containing an escaping symbolic link", async () => {
     runningLayer,
   )
   const failureResult = await Effect.runPromise(
-    Effect.result(refreshStaticRelease(spec, home, 10_000)).pipe(Effect.provide(layer)),
+    refreshStaticRelease(spec, home, 10_000).pipe(Effect.result, Effect.provide(layer)),
   )
   expect(failureResult._tag).toBe("Failure")
   const result = await Effect.runPromise(
@@ -246,7 +246,7 @@ test("reports malformed JSON separately from an invalid manifest", async () => {
     runningLayer,
   )
   const first = await Effect.runPromise(
-    Effect.result(refreshStaticRelease(spec, home, 10_000)).pipe(Effect.provide(layer)),
+    refreshStaticRelease(spec, home, 10_000).pipe(Effect.result, Effect.provide(layer)),
   )
   expect(first._tag).toBe("Failure")
   if (first._tag === "Failure") {
@@ -254,7 +254,7 @@ test("reports malformed JSON separately from an invalid manifest", async () => {
   }
   body = "{}"
   const second = await Effect.runPromise(
-    Effect.result(refreshStaticRelease(spec, home, 10_000)).pipe(Effect.provide(layer)),
+    refreshStaticRelease(spec, home, 10_000).pipe(Effect.result, Effect.provide(layer)),
   )
   expect(second._tag).toBe("Failure")
   if (second._tag === "Failure") {
