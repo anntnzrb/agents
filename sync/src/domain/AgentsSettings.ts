@@ -10,12 +10,24 @@ export const CLI_PROXY_ENDPOINT_PLACEHOLDERS = [
 
 const stripTrailingSlashes = Str.replace(/\/+$/u, "")
 
+const validPort = (value: string): boolean =>
+  value === "" || (/^\d+$/u.test(value) && Number(value) <= 65_535)
+
+const hasUnsafeUrlCharacter = (raw: string): boolean => {
+  for (let index = 0; index < raw.length; index++) {
+    const code = Option.getOrElse(Str.codePointAt(index)(raw), () => 0)
+    if (code <= 32 || code === 127) {
+      return true
+    }
+  }
+  return false
+}
+
 const validGatewayUrl = (raw: string): boolean => {
-  if (raw === "" || raw !== Str.trim(raw) || /[?#]/u.test(raw)) {
+  if (raw === "" || raw !== Str.trim(raw) || /[?#]/u.test(raw) || hasUnsafeUrlCharacter(raw)) {
     return false
   }
-  const url = Str.replaceAll(/[\t\r\n]/gu, "")(raw)
-  const match = /^([a-z][a-z0-9+.-]*):\/\/([^/]*)(.*)$/iu.exec(url)
+  const match = /^([a-z][a-z0-9+.-]*):\/\/([^/]*)(.*)$/iu.exec(raw)
   if (match === null) {
     return false
   }
@@ -25,13 +37,13 @@ const validGatewayUrl = (raw: string): boolean => {
   if ((scheme !== "http" && scheme !== "https") || stripTrailingSlashes(path) !== "/v1") {
     return false
   }
-  const at = Option.getOrElse(Str.lastIndexOf("@")(authority), () => -1)
-  if (at !== -1 && Str.replace(":", "")(Str.slice(0, at)(authority)) !== "") {
+  if (Str.includes("@")(authority)) {
     return false
   }
-  const host = Str.slice(at + 1)(authority)
+  const host = authority
   if (Str.includes("[")(host) || Str.includes("]")(host)) {
-    if (!/^\[[^\]]+\](?::.*)?$/u.test(host)) {
+    const bracketed = /^\[[^\]]+\](?::(.*))?$/u.exec(host)
+    if (bracketed === null || (bracketed[1] !== undefined && !validPort(bracketed[1]))) {
       return false
     }
     const literal = Str.split(host, "]")[0]
@@ -44,7 +56,12 @@ const validGatewayUrl = (raw: string): boolean => {
     }
     return true
   }
-  return Str.split(host, ":")[0] !== ""
+  const separator = Str.indexOf(":")(host)
+  if (Option.isNone(separator)) {
+    return host !== ""
+  }
+  const port = Str.slice(separator.value + 1)(host)
+  return Str.slice(0, separator.value)(host) !== "" && !Str.includes(":")(port) && validPort(port)
 }
 
 const GatewayBaseUrl = Schema.String.check(
