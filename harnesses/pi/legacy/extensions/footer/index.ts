@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { Effect, Schedule } from "effect";
+import { Effect, Option, Schema, Schedule } from "effect";
 import { VERSION } from "@earendil-works/pi-coding-agent";
 import type {
   ExtensionAPI,
@@ -10,12 +10,19 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { getFooterContributions } from "../_shared/footer-contributions.js";
+import {
+  LenientBoolean,
+  LenientFinite,
+  LenientNonNegativeFinite,
+  LenientString,
+} from "../_shared/schema-utils.js";
 
-type ModelLike = {
-  id: string;
-  contextWindow?: number;
-  reasoning?: boolean;
-};
+const ModelSchema = Schema.Struct({
+  id: Schema.String,
+  contextWindow: Schema.optionalKey(LenientFinite),
+  reasoning: Schema.optionalKey(LenientBoolean),
+});
+type ModelLike = typeof ModelSchema.Type;
 
 type ContextUsageLike = {
   tokens: number;
@@ -91,62 +98,42 @@ const getContextLabel = (
   );
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === "object";
+const decodeModel = Schema.decodeUnknownOption(ModelSchema);
 
-const getOptionalNumber = (value: unknown): number | undefined =>
-  typeof value === "number" && Number.isFinite(value) ? value : undefined;
+const getModel = (value: unknown): ModelLike | undefined =>
+  Option.getOrUndefined(decodeModel(value));
 
-const getOptionalBoolean = (value: unknown): boolean | undefined =>
-  typeof value === "boolean" ? value : undefined;
-
-const getModel = (value: unknown): ModelLike | undefined => {
-  if (!isRecord(value) || typeof value["id"] !== "string") return undefined;
-  const model: ModelLike = {
-    id: value["id"],
-  };
-  const contextWindow = getOptionalNumber(value["contextWindow"]);
-  if (contextWindow !== undefined) {
-    model.contextWindow = contextWindow;
-  }
-  const reasoning = getOptionalBoolean(value["reasoning"]);
-  if (reasoning !== undefined) {
-    model.reasoning = reasoning;
-  }
-  return model;
-};
+const ContextUsageSchema = Schema.Struct({
+  tokens: Schema.Finite,
+  contextWindow: Schema.Finite,
+  percent: Schema.optionalKey(LenientFinite),
+});
+const decodeContextUsage = Schema.decodeUnknownOption(ContextUsageSchema);
 
 const getContextUsage = (value: unknown): ContextUsageLike | undefined => {
-  if (!isRecord(value)) return undefined;
-  const tokens = getOptionalNumber(value["tokens"]);
-  const contextWindow = getOptionalNumber(value["contextWindow"]);
-  if (tokens === undefined || contextWindow === undefined) return undefined;
+  const usage = Option.getOrUndefined(decodeContextUsage(value));
+  if (!usage) return undefined;
   return {
-    tokens,
-    contextWindow,
-    percent: getOptionalNumber(value["percent"]) ?? null,
+    tokens: usage.tokens,
+    contextWindow: usage.contextWindow,
+    percent: usage.percent ?? null,
   };
 };
 
-const getEntryType = (entry: unknown): string | undefined =>
-  isRecord(entry) && typeof entry["type"] === "string"
-    ? entry["type"]
-    : undefined;
+const CompactionSettingsSchema = Schema.Struct({
+  compaction: Schema.optionalKey(
+    Schema.Struct({
+      reserveTokens: Schema.optionalKey(LenientNonNegativeFinite),
+    }),
+  ),
+});
+const decodeCompactionSettings = Schema.decodeUnknownOption(
+  CompactionSettingsSchema,
+);
 
-const getCompactionSummary = (entry: unknown): string | undefined =>
-  isRecord(entry) && typeof entry["summary"] === "string"
-    ? entry["summary"]
-    : undefined;
-
-const getCompactionDetailsReserve = (settings: unknown): number | undefined => {
-  if (!isRecord(settings)) return undefined;
-  const compaction = settings["compaction"];
-  if (!isRecord(compaction)) return undefined;
-  const reserveTokens = getOptionalNumber(compaction["reserveTokens"]);
-  return reserveTokens !== undefined && reserveTokens >= 0
-    ? reserveTokens
-    : undefined;
-};
+const getCompactionDetailsReserve = (settings: unknown): number | undefined =>
+  Option.getOrUndefined(decodeCompactionSettings(settings))?.compaction
+    ?.reserveTokens;
 
 const readJsonFileEffect = Effect.fn("readJsonFile")((path: string) =>
   Effect.tryPromise({
@@ -174,14 +161,6 @@ const readReserveTokensEffect = Effect.fn("readReserveTokens")(function*(
   return projectReserve ?? globalReserve;
 });
 
-const getMessageFromEntry = (
-  entry: unknown,
-): Record<string, unknown> | undefined => {
-  if (!isRecord(entry)) return undefined;
-  const message = entry["message"];
-  return isRecord(message) ? message : undefined;
-};
-
 const calculatePollutionPercent = (summary: string): number | null => {
   if (summary.length === 0) return null;
   const blocks = summary.match(
@@ -201,6 +180,21 @@ const getMean = (values: readonly number[]): number | null => {
   return Math.round(sum / values.length);
 };
 
+const CompactionEntrySchema = Schema.Struct({
+  type: Schema.Literal("compaction"),
+  summary: Schema.optionalKey(LenientString),
+});
+const decodeCompactionEntry = Schema.decodeUnknownOption(CompactionEntrySchema);
+
+const ContextOverflowEntrySchema = Schema.Struct({
+  type: Schema.Literal("message"),
+  message: Schema.Struct({
+    role: Schema.Literal("assistant"),
+    errorMessage: Schema.String,
+  }),
+});
+const isContextOverflowEntry = Schema.is(ContextOverflowEntrySchema);
+
 const computeSessionHealthMetrics = (
   entries: readonly unknown[],
 ): SessionHealthMetrics => {
@@ -209,21 +203,17 @@ const computeSessionHealthMetrics = (
   const pollutionSeries: number[] = [];
 
   for (const entry of entries) {
-    const entryType = getEntryType(entry);
-    if (entryType === "compaction") {
+    const compactionEntry = Option.getOrUndefined(decodeCompactionEntry(entry));
+    if (compactionEntry) {
       compactionCount += 1;
-      const summary = getCompactionSummary(entry);
-      if (summary !== undefined) {
-        const pollution = calculatePollutionPercent(summary);
+      if (compactionEntry.summary !== undefined) {
+        const pollution = calculatePollutionPercent(compactionEntry.summary);
         if (pollution !== null) pollutionSeries.push(pollution);
       }
       continue;
     }
-    if (entryType !== "message") continue;
-    const message = getMessageFromEntry(entry);
-    if (!message || message["role"] !== "assistant") continue;
-    if (typeof message["errorMessage"] !== "string") continue;
-    if (message["errorMessage"].includes("context_length_exceeded")) {
+    if (!isContextOverflowEntry(entry)) continue;
+    if (entry.message.errorMessage.includes("context_length_exceeded")) {
       overflowCount += 1;
     }
   }
@@ -418,6 +408,10 @@ const isStaleExtensionError = (error: unknown): boolean =>
 
 export const __test = {
   calculatePollutionPercent,
+  computeSessionHealthMetrics,
+  getCompactionDetailsReserve,
+  getContextUsage,
+  getModel,
   isStaleExtensionError,
   readJsonFileEffect,
 };

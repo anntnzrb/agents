@@ -60,6 +60,86 @@ describe("footer helpers", () => {
     expect("buildGoalBadge" in __test).toBe(false);
   });
 
+  test("parses model and context usage with field-level leniency", () => {
+    expect(
+      __test.getModel({
+        id: "model-1",
+        contextWindow: "bogus",
+        reasoning: "yes",
+      }),
+    ).toEqual({ id: "model-1" });
+    expect(
+      __test.getModel({ id: "model-1", contextWindow: 200, reasoning: true }),
+    ).toEqual({ id: "model-1", contextWindow: 200, reasoning: true });
+    expect(__test.getModel({ contextWindow: 200 })).toBeUndefined();
+    expect(
+      __test.getModel(Object.assign([], { id: "array-model" })),
+    ).toBeUndefined();
+
+    expect(
+      __test.getContextUsage({
+        tokens: 10,
+        contextWindow: 100,
+        percent: "bogus",
+      }),
+    ).toEqual({ tokens: 10, contextWindow: 100, percent: null });
+    expect(
+      __test.getContextUsage({ tokens: 10, contextWindow: 100, percent: 20 }),
+    ).toEqual({ tokens: 10, contextWindow: 100, percent: 20 });
+    expect(__test.getContextUsage({ tokens: 10 })).toBeUndefined();
+    expect(
+      __test.getContextUsage(
+        Object.assign([], { tokens: 10, contextWindow: 100 }),
+      ),
+    ).toBeUndefined();
+  });
+
+  test("parses compaction reserve leniently without accepting negatives", () => {
+    expect(
+      __test.getCompactionDetailsReserve({
+        compaction: { reserveTokens: 128 },
+      }),
+    ).toBe(128);
+    expect(
+      __test.getCompactionDetailsReserve({
+        compaction: { reserveTokens: -1 },
+      }),
+    ).toBeUndefined();
+    expect(
+      __test.getCompactionDetailsReserve({
+        compaction: { reserveTokens: "128" },
+      }),
+    ).toBeUndefined();
+    expect(__test.getCompactionDetailsReserve({ compaction: null })).toBeUndefined();
+    expect(__test.getCompactionDetailsReserve([])).toBeUndefined();
+  });
+
+  test("computes health metrics with lenient entry fields", () => {
+    const summary = "abc<read-files>one</read-files>";
+    const metrics = __test.computeSessionHealthMetrics([
+      { type: "compaction", summary },
+      { type: "compaction", summary: 42 },
+      Object.assign([], { type: "compaction", summary }),
+      {
+        type: "message",
+        message: {
+          role: "assistant",
+          errorMessage: "boom context_length_exceeded boom",
+        },
+      },
+      {
+        type: "message",
+        message: { role: "user", errorMessage: "context_length_exceeded" },
+      },
+    ]);
+
+    expect(metrics.compactionCount).toBe(2);
+    expect(metrics.overflowCount).toBe(1);
+    expect(metrics.pollutionPercent).toBe(
+      __test.calculatePollutionPercent(summary),
+    );
+  });
+
   test("treats malformed settings JSON as absent", async () => {
     const dir = await mkdtemp(join(tmpdir(), "footer-settings-"));
     const path = join(dir, "settings.json");
