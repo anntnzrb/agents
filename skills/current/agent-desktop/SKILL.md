@@ -70,6 +70,7 @@ agent-desktop snapshot --root @s8f3k2p9:e3 -i --compact        # verify by obser
 
 <critical>
 - Refs are `@<snapshot_id>:e<N>` and valid for one snapshot. After any UI change, re-drill the region or take a new snapshot. On `STALE_REF`, `AMBIGUOUS_TARGET`, or `SNAPSHOT_NOT_FOUND`, observe again; NEVER guess a ref.
+- After an action opens a menu, sheet, alert, or popover, run `agent-desktop snapshot --surface <surface>` and use its refs. Refs from the underlying window target the wrong UI.
 - Retry or substitute an action only when `disposition.retry` is `safe`. Any other delivery value means the action may have landed: read live state with `get`, `is`, or a fresh snapshot, then decide. A blind repeat can submit twice or undo a `toggle`.
 - Success codes do not prove an effect. Verify every state-changing action by observation.
 - Use `wait` after async steps, not a fixed sleep.
