@@ -1,4 +1,4 @@
-import type { Theme } from "@oh-my-pi/pi-tui/theme";
+import type { Theme } from "@oh-my-pi/pi-tui";
 
 /**
  * Maps a collapsed card's stock rows to the rows smolui draws. Returning

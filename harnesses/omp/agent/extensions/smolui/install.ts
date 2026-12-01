@@ -7,7 +7,7 @@
 // card shape, or a view that throws leaves the stock rows on screen, so an omp
 // update can make cards noisier but never hides or breaks them.
 import { type Component, visibleWidth } from "@oh-my-pi/pi-tui";
-import type { Theme } from "@oh-my-pi/pi-tui/theme";
+import type { Theme } from "@oh-my-pi/pi-tui";
 import { type RenderResultOptions, type ToolRenderer, toolRenderers } from "@oh-my-pi/pi-tui/tools";
 import bash from "./bash.ts";
 import evaluate from "./eval.ts";
