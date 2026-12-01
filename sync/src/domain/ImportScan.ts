@@ -173,15 +173,73 @@ function scanSlash(content: string, start: number, tokens: Token[]): number {
   return start + 1
 }
 
+const hexDigit = (ch: string | undefined): number => {
+  if (ch === undefined) {
+    return -1
+  }
+  const value = Number.parseInt(ch, 16)
+  return Number.isNaN(value) ? -1 : value
+}
+
+const simpleEscapes: Readonly<Record<string, string>> = {
+  "0": "\0",
+  b: "\b",
+  f: "\f",
+  n: "\n",
+  r: "\r",
+  t: "\t",
+  v: "\v",
+}
+
+function readStringEscape(content: string, start: number): { value: string; end: number } {
+  const i = start + 1
+  const marker = content[i] ?? ""
+  if (marker === "\n" || marker === "\u2028" || marker === "\u2029") {
+    return { value: "", end: i + 1 }
+  }
+  if (marker === "\r") {
+    return { value: "", end: content[i + 1] === "\n" ? i + 2 : i + 1 }
+  }
+  if (marker === "x") {
+    const first = hexDigit(content[i + 1])
+    const second = hexDigit(content[i + 2])
+    if (first !== -1 && second !== -1) {
+      return { value: String.fromCodePoint(first * 16 + second), end: i + 3 }
+    }
+  }
+  if (marker === "u") {
+    if (content[i + 1] === "{") {
+      let end = i + 2
+      while (hexDigit(content[end]) !== -1) {
+        end++
+      }
+      const digits = Str.slice(i + 2, end)(content)
+      const point = digits === "" ? Infinity : Number.parseInt(digits, 16)
+      if (content[end] === "}" && point <= 1_114_111) {
+        return { value: String.fromCodePoint(point), end: end + 1 }
+      }
+    } else {
+      const digits = Str.slice(i + 1, i + 5)(content)
+      if (digits.length === 4 && Arr.every<string>((ch) => hexDigit(ch) !== -1)(Str.split(digits, ""))) {
+        return { value: String.fromCodePoint(Number.parseInt(digits, 16)), end: i + 5 }
+      }
+    }
+  }
+  return { value: simpleEscapes[marker] ?? marker, end: i + 1 }
+}
+
 function scanString(content: string, start: number, tokens: Token[]): number {
   const quote = content[start]
   let i = start + 1
   let value = ""
   while (i < content.length && content[i] !== quote) {
     if (content[i] === "\\" && i + 1 < content.length) {
-      i++
+      const escape = readStringEscape(content, i)
+      value += escape.value
+      i = escape.end
+    } else {
+      value += content[i++] ?? ""
     }
-    value += content[i++] ?? ""
   }
   tokens.push({ kind: "STRING", value })
   return i < content.length ? i + 1 : i
