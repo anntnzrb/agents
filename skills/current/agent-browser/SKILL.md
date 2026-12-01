@@ -160,6 +160,8 @@ Symptom-first diagnostics; verify each cause before applying its fix.
   as empty, and combo boxes may display uncommitted text. Hover or inspect the
   disabled control itself: tooltips often name the exact missing requirement,
   which beats guessing field by field.
+- **The CDP session detached because the tab closed:** run `agent-browser tab`,
+  switch to a remaining tab, and take a fresh snapshot.
 
 ## Maintenance
 
