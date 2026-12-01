@@ -45,7 +45,7 @@ export const Harness = Schema.Struct({
   preserveJsonKeys: StringArrayMap,
   cliproxyTemplates: Schema.Array(Schema.String),
   cliproxyPreserveTopLevels: StringArrayMap,
-  pythonEnvSegments: Schema.NullOr(Schema.Array(Schema.String)),
+  pythonEnvSegments: Schema.String.pipe(Schema.Array, Schema.NullOr),
   hooks: Schema.Array(ExtensionDepsHook),
 })
 export type Harness = typeof Harness.Type

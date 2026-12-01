@@ -11,8 +11,8 @@ export const StaticRelease = Schema.Struct({
   installSegments: Schema.Array(Schema.String),
   executableSegments: Schema.Array(Schema.String),
   targets: Schema.Record(Schema.String, Schema.String),
-  manSegments: Schema.NullOr(Schema.Array(Schema.String)),
-  manDestSegments: Schema.NullOr(Schema.Array(Schema.String)),
+  manSegments: Schema.String.pipe(Schema.Array, Schema.NullOr),
+  manDestSegments: Schema.String.pipe(Schema.Array, Schema.NullOr),
 })
 export type StaticRelease = typeof StaticRelease.Type
 export const ExtensionDepsHook = Schema.Struct({
