@@ -18,6 +18,13 @@ describe("agents settings", () => {
     const settings = parseAgentsSettings({ gateway: { base_url: "https://gateway.example.test:9443/v1///" } })
     expect(settings.gateway.base_url).toBe("https://gateway.example.test:9443/v1")
     expect(cliproxyModelsUrl(settings)).toBe("https://gateway.example.test:9443/v1/models")
+    for (const base_url of [
+      "http://127.0.0.1:8080/v1",
+      "https://[::1]:8443/v1",
+      "https://gateway.example.test:/v1",
+    ]) {
+      expect(() => parseAgentsSettings({ gateway: { base_url } })).not.toThrow()
+    }
   })
 
   test("rejects malformed settings and forbidden endpoints", () => {
@@ -36,6 +43,14 @@ describe("agents settings", () => {
           "https://host/v1?",
           "https://host/v1#",
           "https://user:pass@host/v1",
+          "https://@host/v1",
+          "https://:@host/v1",
+          "https://host\ninjected=1/v1",
+          "https://host\t/v1",
+          "https://host:abc/v1",
+          "https://host:65536/v1",
+          "https://host:80:90/v1",
+          "https://[::1]:abc/v1",
           "ftp://host/v1",
           "https:///v1",
         ],

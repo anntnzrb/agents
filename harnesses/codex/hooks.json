@@ -9,6 +9,40 @@
             "type": "command"
           }
         ]
+      },
+      {
+        "matcher": "startup|clear|compact|fork",
+        "hooks": [
+          {
+            "command": "[ -n \"$T3CODE_HOME\" ] || exit 0; printf '%s' '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"This session runs inside T3 Code. Use the Skill tool to invoke t3c now, before any other action, and follow it for the rest of the session. After a clear, compaction, or fork, invoke it again before continuing.\"}}'",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "command": "[ -n \"$T3CODE_HOME\" ] || exit 0; python3 -c 'import json, sys; data=json.load(sys.stdin); command=data.get(\"tool_input\", {}).get(\"command\", \"\"); raise SystemExit(0 if not command.lstrip().startswith(\"sleep\") else 1)' || printf '%s' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"A foreground Bash command that starts with sleep blocks the T3 session until the Bash timeout. Use a terminating monitor loop in the background instead.\"}}'",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "command": "[ -n \"$T3CODE_HOME\" ] || exit 0; python3 -c 'import json, sys; data=json.load(sys.stdin); raise SystemExit(0 if data.get(\"tool_input\", {}).get(\"run_in_background\") is True else 1)' || exit 0; printf '%s' '{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"T3 Code treats background Bash as a long-lived process. Leave servers and other long-lived processes there. If you are waiting for a result, use a terminating monitor loop or the T3 pull-request watcher instead of polling.\"}}'",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
       }
     ]
   }

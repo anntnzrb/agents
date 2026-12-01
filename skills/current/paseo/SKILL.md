@@ -12,7 +12,7 @@ Paseo sets `PASEO_AGENT_ID` in every agent it launches. An agent you create from
 
 ## Connected hosts
 
-Call `list_hosts` to discover the calling daemon and registered destinations. Use a destination's `serverId`, not its display label, with `create_workspace`, `list_workspaces`, `create_agent`, `send_agent_prompt`, `get_agent_status`, `get_agent_activity`, or `list_agents`. Omit `serverId` for the calling daemon; other injected tools operate there.
+Call `list_hosts` to discover the calling daemon and registered destinations. Use a destination's `serverId`, not its display label, with `create_workspace`, `list_workspaces`, `update_workspace`, `create_agent`, `send_agent_prompt`, `get_agent_status`, `get_agent_activity`, or `list_agents`. Omit `serverId` for the calling daemon; other injected tools operate there.
 
 Keep each agent's `serverId` and `agentId` together. For a remote agent, first list or create a workspace on that host, then pass its `workspaceId` and `serverId` to `create_agent`. Paths and workspace IDs belong to the destination. Remote `list_agents` does not default to the caller's directory; pass `cwd` to filter it.
 
@@ -21,6 +21,8 @@ Manage host registrations with `paseo host`; use the returned `registrationId` f
 ## Workspaces
 
 For `create_workspace`, use `path` for a local directory or source checkout and `projectId` for the owning project. A worktree can resolve its source from `projectId` when `path` is omitted. Worktree checkout modes are `branch-off`, `checkout-branch`, and `checkout-pr`.
+
+With injected tools, pass `metadata` in `create_workspace` to attach initial structured JSON metadata. Use `update_workspace` to change a workspace title or patch metadata later. Metadata patching is top-level. Keys replace their values, and `null` removes a key. Omit `workspaceId` for your current workspace on the calling daemon; pass it when targeting a remote host. Prefer `update_workspace` over `rename_workspace` for new work.
 
 Background workspaces remain durable but are hidden from default lists and the sidebar. When `background` is omitted, the new workspace inherits the calling workspace's value. Without a caller, the value defaults to `false`. Override it only at the user's request. Set `includeBackground: true` in `list_workspaces` or `list_agents` to include them.
 
@@ -37,6 +39,7 @@ Background workspaces remain durable but are hidden from default lists and the s
 paseo run --no-wait --title "<title>" --provider <provider>/<model> [--thinking <id>] "<prompt>"
 paseo run --no-wait --new-workspace worktree --worktree-mode branch-off --new-branch <branch> --base origin/main --provider <provider>/<model> "<prompt>"
 paseo send <agent-id> "<follow-up>"
+paseo send <agent-id> --behavior steer "<urgent follow-up>"
 paseo agent wait <agent-id> --timeout <seconds>
 paseo logs <agent-id>
 paseo ls
@@ -48,18 +51,21 @@ paseo heartbeat delete <heartbeat-id>
 - Pass `--base origin/main`, not `main`; Paseo fetches remote refs, while local `main` can be stale.
 - Give a worktree when parallel workers edit files; share the workspace for read-only workers.
 - Discover other commands with `paseo <command> --help`.
-- Agent-scoped `send_agent_prompt` and `paseo send` default to `steer`; top-level sends default to `interrupt`. Override with `activeTurnBehavior` or CLI `--behavior steer|interrupt`. Steering falls back to interruption when unavailable. Agent-scoped sends return a queued receipt; top-level sends return after dispatch acknowledgement.
+- `send_agent_prompt` and agent-scoped `paseo send` default to `queue`; top-level sends default to `interrupt`. Leave the behavior unset for routine follow-ups.
+- Use `activeTurnBehavior` or CLI `--behavior queue|steer|interrupt` only when delivery timing matters. `steer` joins a running turn when the provider supports it, otherwise it interrupts. `interrupt` stops the turn and starts a new one.
+- Read `guidance` in the send response. When a message is queued and cannot wait, send a short follow-up with `steer` or `interrupt`; do not resend the original message.
+- An unread `steer` is lost if the turn stops or is interrupted. For a message that must arrive, use `queue` or `interrupt`.
 
 ## Waiting
 
 - Agents routinely take 10 to 30 minutes. Injected tools notify you on completion, errors, or permission requests, including across hosts. Do not poll `list_agents` or `get_agent_status`. When an explicit reply is needed instead of a callback, ask the sender to check `list_hosts` for the recipient's server before setting `notifyOnFinish: false`.
 - From the CLI, block with `paseo agent wait` only when your next step needs the result; otherwise keep working.
 
-## Heartbeats
+## Schedules and heartbeats
 
 A heartbeat re-prompts the same agent on a cron cadence and keeps its conversation. Use one for unattended goals: state the next small step, the checks to run each time, and that the agent deletes the heartbeat when done. Always set `--expires-in` or `--max-runs`. Heartbeats cannot be edited beyond their cadence; delete and recreate to change the task.
 
-For a fresh agent on each run, use `paseo schedule create` instead.
+For a fresh agent on each run, use `paseo schedule create` instead. Schedule runs archive their workspace by default; use CLI `--no-archive-on-finish` or tool input `archiveOnFinish: false` when someone reads or answers the run afterward.
 
 ## Required follow-up reads
 

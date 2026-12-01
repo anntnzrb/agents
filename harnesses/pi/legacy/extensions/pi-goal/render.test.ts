@@ -99,6 +99,29 @@ describe("goal rendering", () => {
     ).toContain("1m");
   });
 
+  test("keeps trusted partial goal snapshots renderable", () => {
+    const partialGoal = {
+      objective: "trusted partial snapshot",
+      status: "paused",
+      timeUsedSeconds: 90,
+    } as GoalState;
+
+    expect(
+      buildGoalEventText(
+        { details: { kind: "paused", goal: partialGoal } },
+        {},
+        plainTheme,
+      ),
+    ).toBe("‖ goal · paused · 1m\n  ↳ trusted partial snapshot");
+  });
+
+  test("rejects array-valued details instead of treating them as records", () => {
+    const details = Object.assign([], { kind: "paused", goal: goal() });
+    expect(buildGoalEventText({ details }, {}, plainTheme)).toBe(
+      "⚑ goal · continuing",
+    );
+  });
+
   test("truncates objective previews", () => {
     expect(previewObjective("one   two\nthree", 20)).toBe("one two three");
     expect(previewObjective("x".repeat(25), 10)).toBe("xxxxxxxxx…");

@@ -34,7 +34,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ -n \"$T3CODE_HOME\" ] || exit 0; printf '%s' '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"This session runs inside T3 Code. Load the t3c skill with the Skill tool before your first other action, and follow it for the rest of the session.\"}}'"
+            "command": "[ -n \"$T3CODE_HOME\" ] || exit 0; printf '%s' '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"This session runs inside T3 Code. Use the Skill tool to invoke t3c now, before any other action, and follow it for the rest of the session. After a clear, compaction, or fork, invoke it again before continuing.\"}}'"
           }
         ]
       }

@@ -132,7 +132,7 @@ test("resolves latest from the registry document and falls back to npm view", as
     fetch: (request) => {
       requested.push(new URL(request.url).pathname)
       return registryUp
-        ? Response.json({ name: "@scope/tool", version: "3.1.4" })
+        ? Response.json({ name: "@scope/tool", version: "3.1.4-alpha-beta+build-info" })
         : new Response("", { status: 503 })
     },
   })
@@ -203,7 +203,9 @@ test("resolves latest from the registry document and falls back to npm view", as
     expect(fromRegistry).toBe(true)
     expect(requested).toEqual(["/npm/@scope%2ftool/latest"])
     expect(Arr.some<string[]>((cmd) => cmd[1] === "view")(commands)).toBe(false)
-    expect(readlinkSync(npmCacheLayout(spec, options).currentLink)).toBe("versions/3.1.4")
+    expect(readlinkSync(npmCacheLayout(spec, options).currentLink)).toBe(
+      "versions/3.1.4-alpha-beta+build-info",
+    )
     registryUp = false
     await Effect.runPromise(refreshNpmPackage(spec, options).pipe(Effect.provide(layer)))
     expect(Arr.some<string[]>((cmd) => cmd[1] === "view")(commands)).toBe(true)

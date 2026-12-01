@@ -7,6 +7,7 @@ import {
   readdirSync,
   realpathSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs"
@@ -75,6 +76,17 @@ test("installs a compiled release, reuses it, and publishes changed sources atom
     pruneUnreferencedReleases(job.releasesRoot, job.currentLink, 60_000).pipe(Effect.provide(layer)),
   )
   expect(existsSync(first)).toBe(false)
+})
+
+test("rebuilds a cached release whose executable cannot run", async () => {
+  const job = fixture()
+  await Effect.runPromise(installRuntimeRelease(job).pipe(Effect.provide(layer)))
+  const first = realpathSync(job.currentLink)
+  writeFileSync(path.join(first, "sync"), "#!/bin/sh\nexit 127\n")
+  expect(statSync(path.join(first, "sync")).size).toBeLessThan(1024)
+  await Effect.runPromise(installRuntimeRelease(job).pipe(Effect.provide(layer)))
+  expect(realpathSync(job.currentLink)).toBe(first)
+  expect(statSync(path.join(first, "sync")).size).toBeGreaterThan(1024)
 })
 
 test("failure leaves current intact and removes staging directory", async () => {

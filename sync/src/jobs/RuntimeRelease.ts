@@ -74,7 +74,7 @@ const copyTree = Effect.fn("RuntimeRelease.copyTree")(function* (
   }
 })
 
-const complete = Effect.fn("RuntimeRelease.complete")(function* (directory: string) {
+const structurallyComplete = Effect.fn("RuntimeRelease.structurallyComplete")(function* (directory: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const marker = path.join(directory, ".release-complete")
@@ -83,6 +83,24 @@ const complete = Effect.fn("RuntimeRelease.complete")(function* (directory: stri
     return false
   }
   return (yield* fs.stat(binary)).type === "File"
+})
+
+const complete = Effect.fn("RuntimeRelease.complete")(function* (directory: string, timeoutMs: number) {
+  const path = yield* Path.Path
+  const proc = yield* Proc
+  if (!(yield* structurallyComplete(directory))) {
+    return false
+  }
+  const binary = path.join(directory, "sync")
+  const result = yield* Effect.result(
+    proc.run([binary, "--help"], { cwd: directory, timeoutMs: Math.min(timeoutMs, 10_000) }),
+  )
+  return (
+    result._tag === "Success" &&
+    !result.success.timedOut &&
+    !result.success.outputLimited &&
+    result.success.exitCode === 0
+  )
 })
 
 const publish = Effect.fn("RuntimeRelease.publish")(function* (current: string, release: string) {
@@ -184,13 +202,13 @@ const buildRelease = Effect.fn("RuntimeRelease.buildRelease")(function* (
         yield* fs.remove(path.join(stage, input), { recursive: true, force: true })
       }
       yield* fs.writeFileString(path.join(stage, ".release-complete"), `${id}\n`)
-      if (!(yield* complete(stage))) {
+      if (!(yield* structurallyComplete(stage))) {
         return yield* RuntimeReleaseError.make({
           message: "runtime install did not produce a complete release",
         })
       }
       if (yield* fs.exists(release)) {
-        if (yield* complete(release)) {
+        if (yield* complete(release, job.timeoutMs)) {
           return
         }
         yield* fs.remove(release, { recursive: true, force: true })
@@ -208,7 +226,7 @@ export const installRuntimeRelease = Effect.fn("RuntimeRelease.install")(functio
   const id = yield* releaseId(job)
   const release = path.join(job.releasesRoot, id)
   yield* fs.makeDirectory(job.releasesRoot, { recursive: true })
-  if (!(yield* complete(release))) {
+  if (!(yield* complete(release, job.timeoutMs))) {
     yield* buildRelease(job, id, release)
   }
   yield* publish(job.currentLink, release)
@@ -250,7 +268,7 @@ const pruneEntries = Effect.fn("RuntimeRelease.pruneEntries")(function* (
       }
       continue
     }
-    if (name !== current && /^[a-f0-9]{64}$/iu.test(name) && (yield* complete(entry))) {
+    if (name !== current && /^[a-f0-9]{64}$/iu.test(name) && (yield* structurallyComplete(entry))) {
       yield* fs
         .remove(entry, { recursive: true, force: true })
         .pipe(

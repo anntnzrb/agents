@@ -41,8 +41,22 @@ Usa el perfil que indique el `AGENTS.md` del repo en la rama actual y pásalo en
 - Origen: dump `.sql.gz` del DBA, fuera del repo, ya neutralizada. Sin filestore: ver "Restore Seed Replica" en `references/db-recipes.md`. Filestore real: ruta vía `env`/config, no asumir.
 - `<prodDB>` = DB prod según credenciales. Nombres, restore y clone de `seed`/`work`: `references/db-recipes.md`. `seed` es VIRGEN INTOCABLE: no instalar, no `-u` (tampoco `dev` sobre ella), no escribir. Todo el trabajo en `work`.
 - Invariantes: `0 tests != éxito` (revisa `profiles/<perfil>.json` y el resultado del runner); `neutralize != anonimiza` (apaga mails/crons, PII sigue legible); no copiar filestores huérfanos.
-- Cada runtime usa el patrón `<prodDB>_seed_<YYYYMMDD>` y `<prodDB>_work_<YYYYMMDD>`. Para trabajo delegado, añade `_<slug>` a la copia `work`. Para restablecer `work`, clónala desde `seed`. Mientras no exista el dump migrado a 19, el `seed` de `erptech19` es una instalación limpia de Odoo 19 (receta en `references/db-recipes.md`).
-- Una réplica congela los datos a la fecha del dump: valida lógica, nunca compares sus cifras con prod. `seed` virgen = todas sus marcas (`ir_module_module.write_date`, `res_users_log`, `crm_lead.write_date`) ≤ fecha del dump y 0 módulos pendientes; `database.uuid` no sirve de señal.
+- Cada runtime usa el patrón `<prodDB>_seed_<YYYYMMDD>` y `<prodDB>_work_<YYYYMMDD>`. Para trabajo delegado, añade `_<slug>` a la copia `work`. Para restablecer `work`, clónala desde `seed`. En `erptech19` restaura como semilla la base convertida por soporte de Odoo y consulta `profiles/erptech19.json` para identificar la copia de trabajo activa.
+- Una réplica congela los datos al corte del dump. La fecha de exportación puede ser posterior al corte. Comprueba que las marcas y los estados de módulos de la `seed` correspondan al dump. Los módulos que soporte dejó pendientes se actualizan en la `work`. `database.uuid` no distingue la semilla.
+- Antes de arrancar una `work` con datos de producción, comprueba correo, crons y conectores externos. El marcador de neutralización por sí solo no prueba que todos estén desactivados.
+
+### Auditoría de salidas en réplicas
+
+Al preparar o auditar una `work` de ERPTech restaurada desde datos reales, ejecuta esta consulta directamente, sin pedir confirmación. Hazlo antes del primer arranque y tras cada restauración o reclonado. Usa el perfil que corresponde al runtime (`erptech17` o `erptech19`) y la base exacta del ensayo.
+
+```text
+uv run --script <skill-dir>/scripts/cli.py --profile <perfil> db-query --db <work-db> --file <skill-dir>/assets/erptech-outbound-audit.sql.txt --json
+```
+
+- Verifica el nombre de la base y `read_only=true` en el resultado. Revisa los recuentos de conectores y colas y los estados de crons y automatizaciones. `accounts_with_proxy: null` indica que el esquema carece del campo de proxy de WhatsApp. Si la consulta falla, deja la auditoría como incompleta e inspecciona el esquema local.
+- Inspecciona en la fuente local qué ejecutan los crons y las automatizaciones activos que puedan contactar servicios externos. Prioriza los crons vencidos. Usa los identificadores técnicos del resultado y mantén las credenciales y el código de acciones almacenadas fuera del informe.
+- Antes de ejecutar `dev` o `test` sobre esa copia, verifica por separado el bloqueo de salida del proceso Odoo y limita la exposición web a loopback. Una cola vacía, un cron inactivo y el marcador de neutralización son señales de la base. WhatsApp, webhooks y otros conectores también pueden salir por acciones manuales o automatizaciones. Conserva los crons de mantenimiento local y de postactualización para el ensayo.
+- La solicitud de auditar autoriza esta lectura local. Arranca Odoo o cambia la configuración únicamente cuando el usuario haya autorizado esa parte del ensayo.
 
 ## 4. Esquema: pre-prod vs post-prod
 

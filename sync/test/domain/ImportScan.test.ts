@@ -43,6 +43,11 @@ test("distinguishes regex literals from division and scans nested template expre
   expect(extractImportSpecifiers(source)).toEqual(["after-div", "nested", "last"])
 })
 
+test("decodes JavaScript string escapes in import specifiers", () => {
+  const source = String.raw`require("esc\u002dedpkg"); require("hex\x2dedpkg"); require("brace\u{2d}edpkg");`
+  expect(extractImportSpecifiers(source)).toEqual(["esc-edpkg", "hex-edpkg", "brace-edpkg"])
+})
+
 test("normalizes and filters package roots and returns missing roots sorted and unique", () => {
   expect(packageRootFromSpecifier(" @scope/pkg/deep ")).toBe("@scope/pkg")
   for (const value of [

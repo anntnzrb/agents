@@ -367,7 +367,7 @@ class InventoryTests(_Sandbox):
         self.assertLess(
             prompt.index("CORRECTION REQUIRED"), prompt.index("USER INSTRUCTIONS")
         )
-        self.assertIn("ADVISORY REPOSITORY POLICY", prompt)
+        self.assertIn("ADVISORY POLICY FROM THE TARGET REPOSITORY", prompt)
         self.assertIn("hunk 1:", prompt)
         self.assertIn("ZERO-DIFF-SENTINEL", prompt)
         self.assertLess(
@@ -1135,8 +1135,8 @@ class ModelContractTests(unittest.TestCase):
     def test_planner_contract_keeps_policy_subjects_and_opinionated_limits(
         self,
     ) -> None:
-        self.assertIn("matching repository policy", PLAN_SYSTEM)
-        self.assertIn("reuse their prefixes, scopes, and language", PLAN_SYSTEM)
+        self.assertIn("matching the target repository's policy", PLAN_SYSTEM)
+        self.assertIn("subject prefixes, scopes, and language", PLAN_SYSTEM)
         self.assertIn("NEVER more than 72", PLAN_SYSTEM)
         self.assertIn("the count is never limited", PLAN_SYSTEM)
         self.assertIn("RFC 2119", PLAN_SYSTEM)
@@ -1144,8 +1144,8 @@ class ModelContractTests(unittest.TestCase):
     def test_documented_planner_mirror_carries_the_same_rules(self) -> None:
         mirror = (SKILL_ROOT / "references" / "prompts.md").read_text(encoding="utf-8")
 
-        self.assertIn("matching repository policy", mirror)
-        self.assertIn("reuse their prefixes, scopes, and language", mirror)
+        self.assertIn("matching the target repository's policy", mirror)
+        self.assertIn("subject prefixes, scopes, and language", mirror)
         self.assertIn("NEVER more than 72", mirror)
         self.assertIn("the count is never limited", mirror)
 

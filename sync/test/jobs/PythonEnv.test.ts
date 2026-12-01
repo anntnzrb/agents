@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
 import { BunFileSystem, BunPath } from "@effect/platform-bun"
-import { Effect, Layer } from "effect"
+import { Effect, Layer, String as Str } from "effect"
 
 import { ensurePythonEnv } from "#jobs/PythonEnv"
 import { Proc } from "#platform/Proc"
@@ -24,7 +24,14 @@ test("python bootstrap skips an existing environment and warns if uv is missing"
     commandExists: () => Effect.succeed(false),
     resolveExecutable: () => Effect.succeedNone,
     runAttached: () => Effect.succeed(0),
-    run: () => Effect.succeed({ exitCode: 0, stdout: "", stderr: "", timedOut: false, outputLimited: false }),
+    run: (args) =>
+      Effect.sync(() => ({
+        exitCode: args[0] !== undefined && Str.endsWith("/python")(args[0]) && !existsSync(args[0]) ? 1 : 0,
+        stdout: "",
+        stderr: "",
+        timedOut: false,
+        outputLimited: false,
+      })),
     outcome: () => Effect.succeed({ _tag: "Success" }),
   })
   const output = Output.of({

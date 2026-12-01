@@ -14,12 +14,10 @@
   },
   "workflows": {
     "crm": {
-      "database": "espoltecherp_work_20261124",
+      "database": "espoltecherp_work_20261128",
       "modules": [
         "admin_units",
         "contact_extension",
-        "budget",
-        "budget_hr",
         "crm_espol",
         "custom_event_ticket",
         "project_details",
@@ -50,7 +48,7 @@
       ]
     },
     "base": {
-      "database": "espoltecherp_work_20261124",
+      "database": "espoltecherp_work_20261128",
       "modules": [
         "web"
       ],

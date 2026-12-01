@@ -3,6 +3,12 @@ import { Effect, Schema } from "effect";
 import type { Message } from "@earendil-works/pi-ai";
 import type { InheritedCliArgs } from "./cli.js";
 import { buildPiArgs, formatModelArg, getPiInvocation } from "./cli.js";
+import {
+  getCostTotal,
+  messageHasToolCall,
+  parseChildEvent,
+  type ChildEvent,
+} from "./events.js";
 import { getAssistantText, summarizeToolCall } from "./results.js";
 import {
   cloneChildRunResult,
@@ -152,20 +158,6 @@ export const killActiveChildProcesses = (
   for (const pid of activeChildPids) killProcessGroupOrChild(pid, signalName);
 };
 
-type ChildEvent =
-  | { type: "agent_start" }
-  | { type: "agent_end" }
-  | {
-      type: "tool_execution_start";
-      toolName: string;
-      args: Record<string, unknown>;
-    }
-  | { type: "tool_execution_end" }
-  | { type: "message_end"; message: Message };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
-
 const parseDepth = (raw: string | undefined): number => {
   if (!raw || !/^\d+$/.test(raw)) return 0;
   const parsed = Number(raw);
@@ -188,10 +180,6 @@ export const getDepthGuard = (): {
 const isAssistantMessage = (message: Message): boolean =>
   message.role === "assistant";
 
-const messageHasToolCall = (message: Message): boolean =>
-  Array.isArray(message.content) &&
-  message.content.some((part) => isRecord(part) && part["type"] === "toolCall");
-
 const isFinalAssistantStop = (message: Message): boolean =>
   isAssistantMessage(message) &&
   (message as { stopReason?: string }).stopReason === "stop" &&
@@ -199,12 +187,6 @@ const isFinalAssistantStop = (message: Message): boolean =>
 
 const getNumber = (value: unknown): number =>
   typeof value === "number" && Number.isFinite(value) ? value : 0;
-
-const getCostTotal = (value: unknown): number => {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (!isRecord(value)) return 0;
-  return getNumber(value["total"]);
-};
 
 const clearCurrentTool = ({
   currentTool: _currentTool,
@@ -249,43 +231,6 @@ const appendMessage = (
     ...(message.errorMessage ? { errorMessage: message.errorMessage } : {}),
     ...(latestText ? { latestText } : {}),
   };
-};
-
-const parseChildEvent = (line: string): ChildEvent | null => {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(line);
-  } catch {
-    return null;
-  }
-
-  if (!isRecord(parsed)) return null;
-  const eventType = parsed["type"];
-  if (typeof eventType !== "string") return null;
-
-  switch (eventType) {
-    case "agent_start":
-      return { type: "agent_start" };
-    case "agent_end":
-      return { type: "agent_end" };
-    case "tool_execution_start":
-      return {
-        type: "tool_execution_start",
-        toolName:
-          typeof parsed["toolName"] === "string" ? parsed["toolName"] : "tool",
-        args: isRecord(parsed["args"])
-          ? (parsed["args"] as Record<string, unknown>)
-          : {},
-      };
-    case "tool_execution_end":
-      return { type: "tool_execution_end" };
-    case "message_end":
-      return isRecord(parsed["message"])
-        ? { type: "message_end", message: parsed["message"] as Message }
-        : null;
-    default:
-      return null;
-  }
 };
 
 const applyChildEvent = (

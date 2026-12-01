@@ -24,6 +24,15 @@ Generated homes are overwritten on every sync, so an edit there is lost and the 
 - The machine configuration owns every long-running service and its update logic, including services that run sync-managed wrappers; this repository ships no service code. It may schedule `sync job` with the installed runtime.
 - `agents.toml` holds settings shared by several harnesses and tools; sync validates it and installs a copy under the runtime root.
 
+## Artifact independence
+
+- Shared skills, tool sources, harness sources, prompts, examples, and default configuration are project-independent artifacts.
+- Project-independent artifacts MUST NOT depend at runtime on this repository's layout or apply its project policy, including commit-message rules, to target projects.
+- Harness sources MAY encode harness-specific behavior.
+- Per-instance settings belong in documented configuration files.
+- Target projects own project-local conventions.
+- Explicit invocation context may refine project-local conventions.
+
 ## Skills
 
 Skills are modified here, in the SSOT. Always run against the skill gate: `./docs/skills.md`. New skills follow its "Create a skill" procedure.

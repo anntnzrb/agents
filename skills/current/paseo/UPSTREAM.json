@@ -1,9 +1,9 @@
 {
   "repo": "getpaseo/paseo",
-  "release": "v0.15.4",
-  "commit": "1c00b365c9e0b74c1580eba33d905d693125ae21",
+  "release": "v0.18.2",
+  "commit": "7762ce06398a365a31befd507da9319d0175b6b6",
   "trees": {
-    "skills/paseo": "eb9b4918c091894d0d3985ef5dc3681c00a2341d",
+    "skills/paseo": "ab8872e81f131db61c2ef5b279a9845e960aca10",
     "skills/paseo-advisor": "21f0d1581554cf031a5d2a85d3422b792ea16e17",
     "skills/paseo-committee": "25681860b927497f250bb30a34574980306becb4",
     "skills/paseo-handoff": "7d2e381f530056bb07dc715329b4f677426563e1"
