@@ -1,8 +1,8 @@
 {
   "repo": "cursor/plugins",
   "branch": "main",
-  "commit": "de8ee15dd1194627d21eb5fcd41cb1873208dabb",
+  "commit": "536a3352a050e47cb75f86be497ea304ef342301",
   "trees": {
-    "pstack/skills/blast-radius": "9437b18aef01b61d24b57d0fd3de24386398b643"
+    "pstack/skills/blast-radius": "88d9b57545971959dd93878d6c6ac7f3a84737b8"
   }
 }

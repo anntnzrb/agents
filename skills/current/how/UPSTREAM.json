@@ -1,8 +1,8 @@
 {
   "repo": "cursor/plugins",
   "branch": "main",
-  "commit": "de8ee15dd1194627d21eb5fcd41cb1873208dabb",
+  "commit": "536a3352a050e47cb75f86be497ea304ef342301",
   "trees": {
-    "pstack/skills/how": "3fd1c05ec675e7225d51e19e8ec80b92217adfbf"
+    "pstack/skills/how": "9c370cd686f570877a24997e9ccfba0f49096f00"
   }
 }
