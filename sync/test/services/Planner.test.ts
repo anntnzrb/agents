@@ -86,7 +86,10 @@ test("preserves devin keys and publishes only declared templates with placeholde
   )
   writeFileSync(path.join(env.paths.harnessesHome, "codex/config.toml"), 'url = "ordinary"')
   const plan = await run(buildSyncPlan(env))
-  expect(Option.getOrUndefined(Arr.findFirst(plan.jobs, (job) => job._tag === "PreserveJsonKeys"))).toEqual({
+  const preserveJsonKeys = Arr.findFirst(plan.jobs, (job) => job._tag === "PreserveJsonKeys").pipe(
+    Option.getOrUndefined,
+  )
+  expect(preserveJsonKeys).toEqual({
     _tag: "PreserveJsonKeys",
     src: path.join(env.paths.harnessesHome, "devin/config.json"),
     dst: path.join(env.paths.home, ".config/devin/config.json"),
