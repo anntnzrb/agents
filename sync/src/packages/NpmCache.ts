@@ -43,7 +43,7 @@ export class NpmCacheError extends Schema.TaggedError<NpmCacheError, { readonly 
   },
 ) {}
 
-const versionPattern = /^\d+\.\d+\.\d+(-[\w.]+)?(\+[\w.]+)?$/u
+const versionPattern = /^\d+\.\d+\.\d+(-[\w.-]+)?(\+[\w.-]+)?$/u
 const component = /^[A-Za-z0-9._~-]+$/u
 const packagePattern = /^(?:@[A-Za-z0-9._~-]+\/)?[A-Za-z0-9._~-]+$/u
 const fail = (message: string) => NpmCacheError.make({ message })
