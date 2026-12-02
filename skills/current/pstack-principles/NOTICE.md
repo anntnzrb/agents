@@ -1,14 +1,14 @@
 # NOTICE
 
 Portions of this skill derive from pstack (https://github.com/cursor/plugins/tree/main/pstack),
-Copyright (c) Lauren Tan and pstack contributors, licensed under the MIT License.
+Copyright (c) 2026 Lauren Tan, licensed under the MIT License.
 
 This skill as a whole is licensed under AGPL-3.0-or-later. The MIT-licensed
 portions retain their original copyright and permission notice below.
 
 MIT License
 
-Copyright (c) Lauren Tan and pstack contributors
+Copyright (c) 2026 Lauren Tan
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
