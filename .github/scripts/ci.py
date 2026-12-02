@@ -19,7 +19,7 @@ HARNESS_ROOTS = {
     "opencode": Path("harnesses/opencode"),
     "pi": Path("harnesses/pi/agent/extensions"),
 }
-SKILL_SHARDS = 12
+SKILL_SHARDS = 4
 
 
 def run(command: list[str], *, cwd: Path, env: dict[str, str] | None = None) -> None:
