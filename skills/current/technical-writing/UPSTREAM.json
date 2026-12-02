@@ -1,8 +1,8 @@
 {
   "repo": "cursor/plugins",
   "branch": "main",
-  "commit": "de8ee15dd1194627d21eb5fcd41cb1873208dabb",
+  "commit": "93b916d4a1e806507e22f4716b352fa91f2b227e",
   "trees": {
-    "pstack/skills/technical-writing": "f35560fd015d95ae92eb3c7414d3a48065299dfa"
+    "pstack/skills/technical-writing": "545f2339fc1812c1b8343dec8937054a0dc29155"
   }
 }
