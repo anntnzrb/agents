@@ -266,16 +266,16 @@ def test_dependency_merge_requires_current_open_bot_head(
     ("count", "groups"),
     [
         (0, []),
-        (1, [["alpha"]]),
-        (4, [["alpha"], ["beta"], ["delta"], ["epsilon"]]),
-        (7, [["alpha", "eta"], ["beta", "gamma"], ["delta", "zeta"], ["epsilon"]]),
+        (1, [["skill-00"]]),
+        (4, [[f"skill-{i:02}"] for i in range(4)]),
+        (13, [["skill-00", "skill-12"], *[[f"skill-{i:02}"] for i in range(1, 12)]]),
     ],
 )
 def test_plan_emits_balanced_nonempty_shards(
     repo: Path, count: int, groups: list[list[str]]
 ) -> None:
     git(repo, "rm", "-r", "skills/current")
-    names = ["alpha", "beta", "delta", "epsilon", "eta", "gamma", "zeta"][:count]
+    names = [f"skill-{i:02}" for i in range(count)]
     for name in reversed(names):
         write(repo, f"skills/current/{name}/SKILL.md")
         write(repo, f"skills/current/{name}/scripts/cli.py")
