@@ -1,8 +1,8 @@
 {
   "repo": "cursor/plugins",
   "branch": "main",
-  "commit": "de8ee15dd1194627d21eb5fcd41cb1873208dabb",
+  "commit": "93b916d4a1e806507e22f4716b352fa91f2b227e",
   "trees": {
-    "pstack/skills/unslop": "4e572dd70e5557f490e3991c52ea58f0dcee8936"
+    "pstack/skills/unslop": "3319d5baa095167501a128703a008446dd099d0c"
   }
 }
