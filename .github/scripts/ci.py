@@ -10,6 +10,7 @@ import os
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
@@ -130,12 +131,13 @@ def prose(root: Path) -> None:
         raise ValueError(f"{len(findings)} dash finding(s) in repository prose")
 
 
-def skills(root: Path, raw: str) -> None:
-    """Run one shard sequentially, reusing uv's tool and dependency caches."""
+def skills(root: Path, raw: str, *, parallel: bool = False) -> None:
+    """Run one shard, reusing uv's tool and dependency caches."""
     names: object = json.loads(raw)
     if not is_str_list(names) or not names:
         raise ValueError("SKILLS must be a nonempty array of skill names")
-    for name in names:
+
+    def check_owner(name: str) -> None:
         started = perf_counter()
         run(
             [
@@ -150,6 +152,19 @@ def skills(root: Path, raw: str) -> None:
             cwd=root,
         )
         print(f"{name}: {perf_counter() - started:.2f}s", flush=True)
+
+    if not parallel or len(names) == 1:
+        for name in names:
+            check_owner(name)
+        return
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        checks = [pool.submit(check_owner, name) for name in names]
+        try:
+            for check in as_completed(checks):
+                check.result()
+        finally:
+            for check in checks:
+                check.cancel()
 
 
 def harness(root: Path, name: str) -> None:
@@ -237,7 +252,8 @@ def main() -> int:
     selection = commands.add_parser("plan")
     selection.add_argument("--base")
     commands.add_parser("metadata")
-    commands.add_parser("skills")
+    skill_checks = commands.add_parser("skills")
+    skill_checks.add_argument("--parallel", action="store_true")
     commands.add_parser("required")
     branch = commands.add_parser("local")
     branch.add_argument("--base", default="origin/main")
@@ -273,7 +289,7 @@ def main() -> int:
         elif args.command == "metadata":
             metadata(root)
         elif args.command == "skills":
-            skills(root, os.environ["SKILLS"])
+            skills(root, os.environ["SKILLS"], parallel=args.parallel)
         elif args.command == "required":
             required(os.environ["CI_NEEDS"])
         elif args.command == "local":

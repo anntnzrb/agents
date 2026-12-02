@@ -357,6 +357,50 @@ def test_skill_shard_runs_each_owner_and_stops_on_failure(
     ]
 
 
+@pytest.mark.parametrize("fail", [False, True])
+def test_parallel_skill_shard_overlaps_owners_and_propagates_failure(
+    repo: Path, fail: bool
+) -> None:
+    binary = repo / "bin/uv"
+    write(
+        repo,
+        "bin/uv",
+        f"#!{sys.executable}\n"
+        "import os, sys, time\n"
+        "from pathlib import Path\n"
+        "owner = Path(sys.argv[-2]).name\n"
+        "peer = 'beta' if owner == 'alpha' else 'alpha'\n"
+        "Path(owner).touch()\n"
+        "deadline = time.monotonic() + 5\n"
+        "while not Path(peer).exists() and time.monotonic() < deadline:\n"
+        "    time.sleep(0.01)\n"
+        "if not Path(peer).exists():\n"
+        "    sys.exit(2)\n"
+        "sys.exit(1 if os.environ['FAIL'] == '1' and owner == 'beta' else 0)\n",
+    )
+    binary.chmod(0o755)
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "skills", "--parallel"],
+        cwd=repo,
+        env=os.environ
+        | {
+            "PATH": f"{binary.parent}{os.pathsep}{os.environ['PATH']}",
+            "SKILLS": json.dumps(["alpha", "beta"]),
+            "FAIL": str(int(fail)),
+        },
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert result.returncode == int(fail), result.stderr
+    assert "alpha:" in result.stdout
+    if fail:
+        assert "skills/current/beta" in result.stderr
+        assert "non-zero exit status 1" in result.stderr
+    else:
+        assert "beta:" in result.stdout
+
+
 def test_missing_base_fails_instead_of_silently_skipping(repo: Path) -> None:
     result = subprocess.run(
         [sys.executable, str(SCRIPT), "plan", "--base", "missing-ref"],
