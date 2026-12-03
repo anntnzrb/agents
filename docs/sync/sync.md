@@ -1,6 +1,6 @@
 # Sync reference
 
-Sync reconciles the repository at `~/src/agents` with harness homes and installed runtime state on macOS and Linux. The source entrypoint is `sync/src/main.ts`, run with Bun.
+The repository at `~/src/agents` declares the desired state for files that sync manages. Sync reconciles harness homes and the installed runtime with that state on macOS and Linux. The source entrypoint is `sync/src/main.ts`, run with Bun.
 
 ## Command syntax
 
@@ -37,9 +37,9 @@ Directory jobs use one of two scopes:
 - A tree job makes the destination tree match its source.
 - A children job reconciles managed top-level entries inside an existing harness home, preserving unrelated top-level entries while making each managed subdirectory match its source.
 
-Managed JSON configuration jobs copy the source file over the generated file and re-inject only the adapter-declared dot-paths from the previous file. See the [Harness adapter reference](harnesses.md#preserved-json-keys).
+Managed JSON configuration starts with the source file. Sync can retain values from the previous generated file at adapter-declared dot-paths. See the [Harness adapter reference](harnesses.md#preserved-json-keys) for precedence and merge rules.
 
-Recorded ownership limits cleanup to safe top-level names. Sync preserves unmanaged wrapper conflicts and reports each conflict.
+Sync uses its ownership records to remove stale top-level entries in harness homes. It checks each recorded name before using it as a cleanup path. Sync preserves unmanaged wrapper conflicts and reports each conflict.
 
 ## Missing sources and errors
 
