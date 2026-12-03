@@ -1,0 +1,8 @@
+{
+  "repo": "cursor/plugins",
+  "branch": "main",
+  "commit": "6c011afe77bfca5e31f6b007b85547565a9a4105",
+  "trees": {
+    "pstack/skills/interrogate": "3a49e73a4ffd56f682288dd145be9345bfec7434"
+  }
+}
