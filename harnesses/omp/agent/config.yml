@@ -17,11 +17,8 @@ modelRoles:
   web: web/parallel
   judge: opencode-zen-jev/jev-1.13-free
 
-  opus: cliproxy/claude-opus-5-5:medium
-  haiku: cliproxy/opencode-zen/claude-haiku-5-5:xhigh
-  ds: cliproxy/opencode-go/deepseek-v4.1-flash:max
-  muse: cliproxy/opencode-go/muse-spark-1.3-contributor:xhigh
   sol: cliproxy/gpt-6.2-sol:medium
+  opus: cliproxy/claude-opus-5-5:medium
   terra: cliproxy/gpt-6.1-terra:high
   luna: cliproxy/gpt-6-luna:xhigh
   swe: cliproxy/devin/swe-2-1:xhigh
@@ -29,12 +26,9 @@ modelRoles:
 cycleOrder:
   - default
   - opus
-  - haiku
-  - ds
   - sol
   - terra
   - luna
-  - muse
   - swe
 
 defaultThinkingLevel: auto
