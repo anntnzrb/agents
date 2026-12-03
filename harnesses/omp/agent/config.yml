@@ -24,6 +24,7 @@ modelRoles:
   sol: cliproxy/gpt-6.2-sol:medium
   terra: cliproxy/gpt-6.1-terra:high
   luna: cliproxy/gpt-6-luna:xhigh
+  swe: cliproxy/devin/swe-2-1:xhigh
 
 cycleOrder:
   - default
@@ -34,6 +35,7 @@ cycleOrder:
   - terra
   - luna
   - muse
+  - swe
 
 defaultThinkingLevel: auto
 hideThinkingBlock: true
