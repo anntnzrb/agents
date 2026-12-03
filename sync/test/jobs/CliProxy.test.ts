@@ -76,3 +76,39 @@ test("readiness requests models with no-cache headers and requires data", async 
     await server.stop(true)
   }
 })
+test("readiness tolerates a slow gateway within the default budget", async () => {
+  const server = Bun.serve({
+    port: 0,
+    async fetch() {
+      await Bun.sleep(600)
+      return Response.json({ data: [{ id: "model" }] })
+    },
+  })
+  try {
+    const settings = { gateway: { base_url: `${server.url.origin}/v1` } }
+    const ready = await Effect.runPromise(
+      isCliproxyTargetReady(settings).pipe(Effect.provide(FetchHttpClient.layer)),
+    )
+    expect(ready).toBe(true)
+  } finally {
+    await server.stop(true)
+  }
+})
+test("readiness fails when the gateway exceeds the timeout", async () => {
+  const server = Bun.serve({
+    port: 0,
+    async fetch() {
+      await Bun.sleep(300)
+      return Response.json({ data: [{ id: "model" }] })
+    },
+  })
+  try {
+    const settings = { gateway: { base_url: `${server.url.origin}/v1` } }
+    const ready = await Effect.runPromise(
+      isCliproxyTargetReady(settings, 100).pipe(Effect.provide(FetchHttpClient.layer)),
+    )
+    expect(ready).toBe(false)
+  } finally {
+    await server.stop(true)
+  }
+})

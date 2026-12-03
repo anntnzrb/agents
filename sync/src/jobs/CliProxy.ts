@@ -34,7 +34,7 @@ export const isCliproxyTargetReady = Effect.fn("CliProxy.isCliproxyTargetReady")
     return isObjDict(payload) && Arr.isArray(payload["data"]) && payload["data"].length > 0
   }).pipe(
     Effect.timeoutOrElse({
-      duration: Duration.millis(timeoutMs ?? 500),
+      duration: Duration.millis(timeoutMs ?? 4000),
       orElse: () => Effect.succeed(false),
     }),
     Effect.orElseSucceed(() => false),
