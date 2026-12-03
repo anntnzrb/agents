@@ -10,9 +10,10 @@
 role = "implementation"
 use_for = "Parallel logic slices with disjoint files, implementation or debugging whose context the orchestrator has not loaded, and any slice the scout failed, each checked with one targeted command for its own slice"
 not_for = "Changes whose context the orchestrator already holds, full test suites, and CI gates"
-provider = "codex"
-model = "gpt-6.1-terra"
-options = { reasoningEffort = "high" }
+provider = "acpRegistry_devin"
+model = "swe-2-1-medium"
+# bypass requires a full-access parent thread.
+options = { mode = "bypass", thought_level = "xhigh", speed = "standard" }
 
 [reviewer]
 role = "review"
