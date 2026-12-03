@@ -6,14 +6,14 @@
 # ─────────────────────────────────────────────────────────────────────────────
 
 modelRoles:
-  default: "@opus"
+  default: "@sol"
   slow: "@sol"
-  smol: "@haiku"
-  vision: "@haiku"
-  commit: "@haiku"
+  smol: "@luna"
+  vision: "@swe"
+  commit: "@luna"
   task: "@terra"
-  advisor: "@haiku"
-  tiny: local/lfm2.5-230m,@haiku
+  advisor: "@swe"
+  tiny: local/lfm2.5-230m,@swe
   web: web/parallel
   judge: opencode-zen-jev/jev-1.13-free
 
