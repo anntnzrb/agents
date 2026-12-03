@@ -123,6 +123,25 @@ providers:
           output: 0
           cacheRead: 0
           cacheWrite: 0
+      devin/swe-2-1:
+        reasoning: true
+        # Cognition publishes no native context spec; their own harness runs SWE-2.1 at
+        # 250k tokens per context with up to 3 compactions, so trigger compaction at the same budget.
+        contextWindow: 294118 # 85% trigger = 250K, Cognition harness context budget
+        thinking:
+          mode: effort
+          efforts:
+            - xhigh
+          defaultLevel: xhigh
+          requiresEffort: true
+        input:
+          - text
+          - image
+        cost:
+          input: 0
+          output: 0
+          cacheRead: 0
+          cacheWrite: 0
   opencode-go:
     modelOverrides:
       glm-5.3-flash:
