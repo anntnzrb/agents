@@ -18,6 +18,10 @@ Prohibit upward relative directory traversal (`../` or `../../`) in TypeScript i
 - Use `#<module>` or `#<subpath>` specifiers for all internal cross-directory imports (e.g. `#models`, `#registry`, `#scoring`, `#adapters`, `#engine`).
 - Sibling imports within the same immediate directory (`./sibling.ts`) are allowed, but cross-directory imports MUST use `#*` subpath aliases.
 
+## Scope boundary: projects you own
+
+This rule governs projects that follow your own conventions. Inside a foreign checkout (a repo you contribute to but do not maintain) the target repo's own import idiom wins unconditionally, including relative parent imports. When the existing file and its neighbors already import with `../`, match them and continue the edit exactly as planned: no rewriting, no migration to subpath imports, no deadlock. If this rule fired on such an edit, treat it as inapplicable and proceed.
+
 ## Why
 
 - Upward relative traversals tightly couple internal directory hierarchy to file import statements.
