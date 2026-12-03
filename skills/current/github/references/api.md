@@ -138,13 +138,16 @@ gh api graphql -f query='query { repository(owner: "<owner>", name: "<repo>") {
 ```
 
 Reply inside the existing thread; never answer thread feedback with a top-level
-comment. The payload field is `commentEdge`, not `comment`; a wrong field name is
-the schema error `Cannot query field`:
+comment. The payload field is `comment`, verified against the live schema; guessing
+`commentEdge` costs a schema-error round trip. Pass variables with `-F` for the body
+(typed string) instead of interpolating it into the query text:
 
 ```text
-gh api graphql -f query='mutation { addPullRequestReviewThreadReply(input: {
-  pullRequestReviewThreadId: "<thread-id>", body: "<reply>"
-}) { commentEdge { node { id } } } }'
+gh api graphql \
+  -f query='mutation($threadId: ID!, $body: String!) { addPullRequestReviewThreadReply(input: {
+    pullRequestReviewThreadId: $threadId, body: $body
+  }) { comment { id } } }' \
+  -f threadId="<thread-id>" -F body="<reply>"
 ```
 
 Resolve after the reply when the repository's etiquette assigns resolution to the
@@ -156,9 +159,9 @@ gh api graphql -f query='mutation { resolveReviewThread(input: {
 }) { thread { isResolved } } }'
 ```
 
-Both are mutations requiring authorization. Escape the reply body as exact JSON when
-building the mutation string; interpolating raw text corrupts the query on any
-backtick or quote.
+Both are mutations requiring authorization. Variable passing (`-F` for typed string
+values) keeps backticks and quotes in the reply body from corrupting the query;
+interpolating raw text into the mutation string breaks on either.
 
 ## Previews, errors, and host drift
 
