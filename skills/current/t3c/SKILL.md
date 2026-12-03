@@ -57,6 +57,7 @@ When waiting on pull requests in T3:
 - Group small dependent slices into one delegation while the resulting diff stays reviewable. Split smaller only when the risk justifies it.
 - `delegate_task` defaults to `isolation: "shared"`: the child works in this thread's checkout and sees its uncommitted edits. Keep implementers and gate scouts shared when the scout must verify uncommitted work. Use `isolation: "worktree"` only when the child needs a separate checkout or PR from the parent commit; uncommitted edits stay out.
 - Run shared slices in parallel only when their file sets are disjoint and each delegate has its own stateful resources: its own copy of any shared database, service, or port it mutates or tests against. Otherwise run them one after another.
+- Prefer at most three concurrent implementers. Use more only when each extra implementer has its own isolated worktree and independent stateful resources.
 - Assign a single integrator for a target branch and publication. Never let multiple delegates or threads contend to push or integrate into the same target ref.
 - With disjoint shared slices or isolated checkouts, review slice N while slice N+1 runs.
 - Before dispatching implementers, call `t3_worktree_status` to confirm the branch and path they inherit.
