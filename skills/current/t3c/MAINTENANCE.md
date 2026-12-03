@@ -50,11 +50,11 @@ Recheck each fact against its anchor after a T3 update. If one no longer holds, 
 
 ## Settled decisions
 
-The user settled decisions 1 to 11 on 2026-10-11 and 12 to 15 on 2026-10-15, and amended 3, 4, 5, 6, 7, 8, and 15 on 2026-10-29 and 3, 7, and 8 on 2026-11-18. A refresh MUST NOT silently reverse them. If evidence argues against one, report it and ask.
+The user settled decisions 1 to 11 on 2026-10-11 and 12 to 15 on 2026-10-15, amended 3, 4, 5, 6, 7, 8, and 15 on 2026-10-29, amended 3, 7, and 8 on 2026-11-18, and amended 3 on 2026-12-03. A refresh MUST NOT silently reverse them. If evidence argues against one, report it and ask.
 
 1. The orchestrator is the thread the user chats with: Claude Opus 5.5 at medium effort, the only effort the user has for Opus. It never appears in `roles.toml`.
 2. No role uses `max` effort.
-3. The scout runs on the `opencode` driver. The implementer and reviewer run on the `codex` driver. The scout is the only delegated role an Anthropic model may serve.
+3. The scout runs on the `opencode` driver. The implementer runs on the `acpRegistry` driver through the Devin provider instance. The reviewer runs on the `codex` driver. The scout is the only delegated role an Anthropic model may serve.
 4. Three roles, ordered by importance: implementer, reviewer, scout. The scout does both read-only recon and gate runs. Both need the same model, driver, and options, so a separate runner role only added a routing decision. The orchestrator runs at most one quick targeted check itself and sends full suites and CI gates to the scout. The implementer runs only one targeted check. Escalation is one implementer retry, not a separate role. The retry uses `retry_options` when `roles.toml` defines them.
 5. The scout stays read-only and also reviews prose-only or mechanical diffs when the user asks. The orchestrator makes mechanical and prose edits itself. The reviewer reviews only code diffs that change behavior.
 6. Escalation stops after one retry. The orchestrator then takes over when its context makes the fix clear. Otherwise it reports to the user. Infrastructure failures, such as a driver crash, a transport error, `provider_unavailable`, or `model_unavailable`, do not spend that retry.
