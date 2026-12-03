@@ -8,6 +8,7 @@
 - [Deliberately gated mutation example](#deliberately-gated-mutation-example)
 - [Pagination and response shape](#pagination-and-response-shape)
 - [GraphQL](#graphql)
+  - [Review thread lifecycle](#review-thread-lifecycle)
 - [Previews, errors, and host drift](#previews-errors-and-host-drift)
 - [Official references](#official-references)
 
@@ -121,6 +122,43 @@ string `null` as the cursor, and even a typed null is not the documented form.
 GraphQL uses POST for the query; it is still a read when the query has no mutation
 field. Do not call a GraphQL mutation without explicit authorization. Handle a 200
 response containing a nonempty `errors` array as a failure even if `gh` exits zero.
+
+### Review thread lifecycle
+
+Review threads need their node IDs from a query before any mutation; the IDs are not
+visible in the web URL or the REST API. One batched query covers threads and their
+comments:
+
+```text
+gh api graphql -f query='query { repository(owner: "<owner>", name: "<repo>") {
+  pullRequest(number: <n>) {
+    reviewThreads(first: 30) { nodes { id isResolved path line
+      comments(first: 5) { nodes { author { login } body } } } }
+  } } }'
+```
+
+Reply inside the existing thread; never answer thread feedback with a top-level
+comment. The payload field is `commentEdge`, not `comment`; a wrong field name is
+the schema error `Cannot query field`:
+
+```text
+gh api graphql -f query='mutation { addPullRequestReviewThreadReply(input: {
+  pullRequestReviewThreadId: "<thread-id>", body: "<reply>"
+}) { commentEdge { node { id } } } }'
+```
+
+Resolve after the reply when the repository's etiquette assigns resolution to the
+contributor:
+
+```text
+gh api graphql -f query='mutation { resolveReviewThread(input: {
+  threadId: "<thread-id>"
+}) { thread { isResolved } } }'
+```
+
+Both are mutations requiring authorization. Escape the reply body as exact JSON when
+building the mutation string; interpolating raw text corrupts the query on any
+backtick or quote.
 
 ## Previews, errors, and host drift
 
