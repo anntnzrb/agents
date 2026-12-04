@@ -18,8 +18,7 @@ sync/src/
 sync/test/           bun:test suites organized by source area
 ```
 
-Subpath imports (`#domain/*`, `#platform/*`, ...) are declared in `package.json`. Never use `../` across
-top-level `src/` directories.
+Internal cross-directory imports use the `#*` aliases declared in `package.json`; CI enforces this boundary.
 
 ## Rules
 
@@ -28,13 +27,9 @@ top-level `src/` directories.
 - Every on-disk or network payload is decoded exactly once with `Schema` at the service boundary.
 - Every expected failure is a `Schema.TaggedError` declared in the module that owns the capability, with
   the context needed to print the same message the user sees (`sync: <message>` on stderr).
-- I/O goes through services only: `FileSystem`, `Path`, `ChildProcessSpawner` from Effect, and the sync
-  platform services below. No `node:fs`, `Bun.file`, `process.env`, `console`, `Date.now()`, or
-  `fetch` outside a platform Layer.
-- Resources (locks, staging directories, child processes, temp files) use `Effect.acquireRelease` and a
-  `Scope`. Cleanup must run on success, failure, and interruption.
-- Use Effect timeouts for effectful operations and the configured deadlines at process boundaries.
-- Use `Effect.fn("Module.name")` for every named effectful function.
+- I/O uses Effect services and platform layers. The forbidden host API boundary is enforced by `.github/scripts/ci.py sync-architecture` and `.oxlintrc.json`.
+- Resources use `Effect.acquireRelease` and `Scope`; cleanup behavior is covered by the owning tests.
+- Effectful operations use configured timeouts and named `Effect.fn` wrappers.
 
 ## Platform services (`src/platform/`)
 
