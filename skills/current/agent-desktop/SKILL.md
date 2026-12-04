@@ -49,12 +49,15 @@ Use these headless paths instead:
 
 | Need | Headless path |
 | --- | --- |
-| Start an app | `launch <app>`; it stays in the background |
+| Start an app | `launch <app>`; it stays in the background. Use this only when the user explicitly asked to start/open that app; it is a state-changing action, not an inspection primitive |
+| Inspect an app that may already be running | `snapshot --app <app> -i`; do this before any `launch` |
 | A document window | `launch <app>`, then click its File > New item from `snapshot --app <app> --surface menubar -i` |
 | A menu command or shortcut | Click the menu item by ref; NEVER `press` a shortcut for it |
 | Text entry | `type @ref`, `set-value @ref`, or `type @ref --stdin` |
 | A single key | `press <key> --app <app>`; it posts to that process without focusing it |
 | Window placement | `move-window`, `resize-window`; do not raise windows |
+
+**Do not launch an app merely to inspect it.** `launch` can create a background-only process and leave a Dock “Running in Background” indicator even when no useful window exists. For a suspected stale indicator, verify the process state first, then refresh the relevant desktop surface; do not relaunch the app as a diagnostic step.
 
 Set `AGENT_DESKTOP_ATTENDED=1` for a command only when the user explicitly allows interruptions for the current task. NEVER set it to recover from a refusal.
 
