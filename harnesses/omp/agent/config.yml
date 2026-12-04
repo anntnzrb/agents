@@ -260,7 +260,4 @@ dev:
 # 12. COLLABORATION & REMOTE ACCESS
 # ─────────────────────────────────────────────────────────────────────────────
 
-collab:
-  webUrl: https://my.omp.sh
-  displayName: джаг
 setupVersion: 2
