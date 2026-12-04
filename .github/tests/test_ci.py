@@ -527,6 +527,35 @@ def test_metadata_rejects_dashes_in_repository_prose(tmp_path: Path) -> None:
     assert "node_modules" not in result.stdout
 
 
+def architecture(root: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), "sync-architecture"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_sync_architecture_allows_host_apis_in_platform_layer(tmp_path: Path) -> None:
+    write(tmp_path, "sync/src/platform/Host.ts", 'const env = process.env\nimport "node:fs"\n')
+    write(tmp_path, "sync/src/domain/value.ts", "export const value = 1\n")
+    result = architecture(tmp_path)
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    "source",
+    ['import "node:fs"', "const value = Bun.file(path)", "const value = process.env.HOME"],
+)
+def test_sync_architecture_rejects_direct_host_io_outside_platform(
+    tmp_path: Path, source: str
+) -> None:
+    write(tmp_path, "sync/src/services/Invalid.ts", source + "\n")
+    result = architecture(tmp_path)
+    assert result.returncode == 1
+    assert "sync/src/services/Invalid.ts:1" in result.stdout
+
+
 def test_local_runs_only_the_planned_owners_then_metadata(repo: Path) -> None:
     calls = repo.parent / "calls.jsonl"
     bin_dir = repo.parent / "bin"

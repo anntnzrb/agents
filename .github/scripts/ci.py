@@ -7,6 +7,7 @@
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -20,13 +21,40 @@ HARNESS_ROOTS = {
     "opencode": Path("harnesses/opencode"),
     "pi": Path("harnesses/pi/agent/extensions"),
 }
-SKILL_SHARDS = 4
 
 
 def run(command: list[str], *, cwd: Path, env: dict[str, str] | None = None) -> None:
     """Run a bounded check and propagate failure to the workflow."""
     print(f"+ {' '.join(command)}", flush=True)
     subprocess.run(command, cwd=cwd, env=env, check=True, timeout=1200)
+
+FORBIDDEN_SYNC_IMPORT = re.compile(
+    r'''(?:from\s+|import\s*\(\s*|^\s*import\s+)[^"\n]*["'](node:[^"']+)["']'''
+)
+FORBIDDEN_SYNC_API = re.compile(
+    r'''Bun\.file\s*\(|process\.env\b|console\.\w+\s*\(|Date\.now\s*\(|\bfetch\s*\('''
+)
+
+
+
+def sync_architecture(root: Path) -> None:
+    """Reject direct host I/O from sync modules outside the platform boundary."""
+    source = root / "sync/src"
+    findings: list[str] = []
+    for path in sorted(source.rglob("*.ts")):
+        if path.relative_to(source).parts[:1] == ("platform",):
+            continue
+        relative = path.relative_to(root)
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            imported = FORBIDDEN_SYNC_IMPORT.search(line)
+            if imported:
+                module = next(group for group in imported.groups() if group is not None)
+                findings.append(f"{relative}:{number}: direct import {module}")
+            if FORBIDDEN_SYNC_API.search(line):
+                findings.append(f"{relative}:{number}: direct host API")
+    if findings:
+        print("\n".join(findings), flush=True)
+        raise ValueError(f"{len(findings)} sync architecture violation(s)")
 
 
 def plan(root: Path, base: str | None) -> dict[str, list[str]]:
@@ -93,6 +121,7 @@ def metadata(root: Path) -> None:
     run(["uv", "run", "--script", validator, "lint", *relative], cwd=root)
     print(f"Validated {len(skills)} active skills", flush=True)
     prose(root)
+    sync_architecture(root)
 
 
 DASHES = {"\N{EN DASH}": "U+2013 en dash", "\N{EM DASH}": "U+2014 em dash"}
@@ -252,6 +281,7 @@ def main() -> int:
     selection = commands.add_parser("plan")
     selection.add_argument("--base")
     commands.add_parser("metadata")
+    commands.add_parser("sync-architecture")
     skill_checks = commands.add_parser("skills")
     skill_checks.add_argument("--parallel", action="store_true")
     commands.add_parser("required")
@@ -288,6 +318,8 @@ def main() -> int:
                     stream.write(f"skill-shards={json.dumps(shards)}\n")
         elif args.command == "metadata":
             metadata(root)
+        elif args.command == "sync-architecture":
+            sync_architecture(root)
         elif args.command == "skills":
             skills(root, os.environ["SKILLS"], parallel=args.parallel)
         elif args.command == "required":
