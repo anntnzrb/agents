@@ -8,9 +8,9 @@
 modelRoles:
   default: "@sol"
   slow: "@sol"
-  smol: "@luna"
+  smol: "@swe"
   vision: "@swe"
-  commit: "@luna"
+  commit: "@swe"
   task: "@terra"
   advisor: "@swe"
   tiny: local/lfm2.5-230m,@swe
@@ -20,7 +20,6 @@ modelRoles:
   sol: cliproxy/gpt-6.2-sol:medium
   opus: cliproxy/claude-opus-5-5:medium
   terra: cliproxy/gpt-6.1-terra:high
-  luna: cliproxy/gpt-6-luna:xhigh
   swe: cliproxy/devin/swe-2-1:xhigh
 
 cycleOrder:
@@ -28,7 +27,6 @@ cycleOrder:
   - opus
   - sol
   - terra
-  - luna
   - swe
 
 defaultThinkingLevel: auto
