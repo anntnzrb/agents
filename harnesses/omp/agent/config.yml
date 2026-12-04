@@ -77,6 +77,9 @@ error:
 recap:
   enabled: true
 
+advisor:
+  enabled: true
+
 
 features:
   # Pinned at its default: smart misreads "say X and I'll do Y" handoffs as stalls (Jev 1.13: 0.53-0.78 >= 0.5 threshold) and injects retry nudges
