@@ -199,22 +199,9 @@ function reportActions(): AuditReport["actions"] {
       id: "focus-follow-up",
       description:
         "Use a focused alias or a second snapshot before drawing conclusions from a point-in-time measurement.",
-      rank: 1,
+      rank: 90,
       impact: "low",
       requiresConsent: false,
-    },
-  ];
-}
-
-function reportHypotheses(): AuditReport["hypotheses"] {
-  return [
-    {
-      id: "point-in-time",
-      statement:
-        "This report describes point-in-time observations and does not establish a sustained fault or root cause.",
-      confidence: "high",
-      supportingObservationIds: [],
-      contradictingObservationIds: [],
     },
   ];
 }
@@ -225,7 +212,21 @@ function selectCollectors(
   if (selection === "all") {
     return Effect.tryPromise(() => collectAll());
   }
+  if (selection === "disk-usage") {
+    return Effect.tryPromise(() => collectDiskUsage().then((result) => [result]));
+  }
   return Effect.tryPromise(() => probeCollectors[selection]().then((result) => [result]));
+}
+
+function pointInTimeHypothesis(): AuditReport["hypotheses"][number] {
+  return {
+    id: "point-in-time",
+    statement:
+      "This report describes point-in-time observations and does not establish a sustained fault or root cause.",
+    confidence: "high",
+    supportingObservationIds: [],
+    contradictingObservationIds: [],
+  };
 }
 
 function collectReport(
@@ -238,16 +239,24 @@ function collectReport(
     const collected = yield* selectCollectors(selection);
     const probes: readonly ProbeResult[] = [baseline.probe, ...collected];
     const completedAt = yield* Effect.sync(() => new Date().toISOString());
+    const correlation = correlateProbes(probes, startedAt);
     const limitations = [
       ...baseline.limitations,
       "Measurements are local, read-only, and bounded; unavailable platform sources remain explicitly limited.",
+      "ps CPU percentages are per-process lifetime averages, not current samples; sustained-consumer hypotheses only cite multi-hour processes.",
+      "RSS sums across an application's processes overcount shared memory; treat group totals as relative rankings, not exact footprints.",
       ...(mode === "doctor"
         ? [
             "Doctor mode provides evidence collection only; it does not perform remediation or active network checks.",
           ]
         : []),
     ];
-    const observations: readonly Observation[] = baseline.observations;
+    const observations: readonly Observation[] = [
+      ...baseline.observations,
+      ...correlation.observations,
+    ];
+    const factSummary =
+      correlation.summaryFacts.length > 0 ? ` Facts: ${correlation.summaryFacts.join("; ")}.` : "";
     return {
       schemaVersion: "1",
       reportId: `sysdiag-${startedAt}`,
@@ -258,12 +267,12 @@ function collectReport(
       mode,
       summary:
         mode === "doctor"
-          ? "Bounded system evidence was collected for diagnosis; no root cause is asserted."
-          : "Bounded, read-only system observations were collected.",
+          ? `Bounded system evidence was collected for diagnosis; no root cause is asserted.${factSummary}`
+          : `Bounded, read-only system observations were collected.${factSummary}`,
       observations,
       probes,
-      hypotheses: reportHypotheses(),
-      actions: reportActions(),
+      hypotheses: [pointInTimeHypothesis(), ...correlation.hypotheses],
+      actions: [...correlation.actions, ...reportActions()],
       limitations,
       sources: sourceList(),
     };

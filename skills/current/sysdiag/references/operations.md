@@ -1,5 +1,16 @@
 # Operations, evidence, and diagnosis
 
+## Section index
+
+- [Supported operating modes](#supported-operating-modes)
+- [Safety and consent matrix](#safety-and-consent-matrix)
+- [Evidence model](#evidence-model)
+- [Correlation rules](#correlation-rules)
+- [Interpretation notes for current collectors](#interpretation-notes-for-current-collectors)
+- [Diagnosis guidance for current reports](#diagnosis-guidance-for-current-reports)
+- [Resource and human-inspection routing](#resource-and-human-inspection-routing-not-cli-commands)
+- [Implementation and evolution guidance](#implementation-and-evolution-guidance)
+
 Read this reference before designing commands, orchestrating diagnosis, changing output schemas, adding active probes, or writing user-facing operational guidance. It defines the safe operating contract and where a user should look next.
 
 ## Supported operating modes
@@ -53,16 +64,45 @@ Human reports should lead with:
 4. **What to do next**: safe, reversible checks first; label actions that need consent or privilege.
 5. **Limits**: missing/denied/stale metrics, platform caveats, and redactions.
 
-Use “not measured,” “unavailable,” or “stale” rather than `0`, `false`, or healthy-looking defaults. Machine output must be stable, versioned, deterministic in field names, and suitable for later `explain` without requiring the original host.
+Use "not measured," "unavailable," or "stale" rather than `0`, `false`, or healthy-looking defaults. Machine output must be stable, versioned, deterministic in field names, and suitable for later `explain` without requiring the original host.
 After the runtime refactor, report JSON is runtime-encoded and runtime-decoded with Effect Schema at the process boundary, and `explain` decodes its supplied JSON input through Effect Schema before wrapping it. This runtime validation does not expand the supported command or capability set.
+
+## Correlation rules
+
+Correlation is a pure function over collected probe payloads. It derives normalized observations, ranked hypotheses, and safe next actions; it never asserts a root cause. Current rules and their evidence:
+
+- **sustained-cpu-consumers**: a process with lifetime-average CPU at or above 5% over at least one hour of elapsed life. The lifetime-average semantic makes long-lived values meaningful and short-lived ones noise; the rule exists because of that floor, not despite it.
+- **idle-memory-cruft**: a non-root process idle (CPU under 0.5%) for 12+ hours while holding 100 MB or more resident memory. Ownership (numeric uid) decides user vs system, because user applications can live in any path, including /nix/store.
+- **memory-pressure-elevated**: Darwin `pressureFreePercent` (kern.memorystatus_level) below 30%, or Linux MemAvailable-derived percentage below 30%; swap usage ratio is supporting evidence. Never use os.freemem-style free bytes as a pressure signal.
+- **long-uptime-memory-churn**: uptime of 7+ days combined with memory-pressure evidence; low confidence, advisory only.
+- **load-exceeds-cores**: 1-minute load average above logical CPU count; low confidence because load is a queue length, not utilization.
+- **root-volume-low-space**: root filesystem available bytes below 15% of capacity. On APFS this is shared-container free space; say so.
+- **volume-remnant**: a mount under /Volumes, /media, or /run/media not backed by the system disk device, with capacity under 10 GiB; consistent with a leftover installer image or removable device; low confidence.
+- **sleep-prevention-active**: Darwin pmset assertions of type PreventSystemSleep, PreventUserIdleSystemSleep, or PreventUserIdleDisplaySleep currently held, with owning process names. Direct measurement, high confidence; it answers "what is keeping this Mac awake" without inference.
+
+Rules emit evidence-cited hypotheses only when their inputs exist; missing probes produce no hypotheses, not healthy silence.
+
+## Interpretation notes for current collectors
+
+### Processes
+
+The process collector ranks by lifetime-average CPU and resident memory, caps each ranked list, and aggregates per-application groups keyed by the first `.app` bundle in the executable path or by executable basename. CPU percentages are lifetime averages per process, not current samples: a 15% value over 30 hours is a sustained drain, while the same value over one minute is startup noise. RSS sums across one application's processes overcount shared memory; treat group totals as relative rankings.
+
+### System identity
+
+The system probe reports `distributionId` (os-release ID machine token), `distributionLike` (os-release ID_LIKE family, omitted when empty), `initSystem` ("launchd" on Darwin, the /proc/1/comm name on Linux), `nixStorePresent`, and `systemManager` ("nixos" or "nix-darwin"). These facts decide which inspection paths are valid: systemd-only tooling (journalctl, systemctl, loginctl) does not exist on sysvinit/runit/OpenRC/busybox systems, and Nix-managed systems keep packages and services in immutable /nix/store paths, so executable-path heuristics never imply ownership or system-ness there; the numeric uid does. Distro families differ in package management and file layout; use `distributionId`/`distributionLike` rather than parsing PRETTY_NAME.
+
+### Memory
+
+On Darwin the collector reads kern.memorystatus_level (`pressureFreePercent`), vm.swapusage, and vm_stat counters. vm_stat counter rows are cumulative since boot; "Pages occupied by compressor" times the page size is current memory held compressed. On Linux the collector reads /proc/meminfo; MemAvailable is the honest availability signal. Never substitute os.freemem for either.
+
+### Storage
+
+`df` capacity rows are observations, not answers. On APFS every volume in one container reports the same shared free space, and purgeable data or snapshots can differ from `df` figures. The `disk-usage` command exists because `df` cannot say what consumes space; prefer it over hand-rolled du pipelines.
 
 ## Diagnosis guidance for current reports
 
-The current commands produce bounded point-in-time evidence; the guidance below describes interpretation limits, not additional collectors or commands. Use `snapshot` or `doctor` first, then a focused alias when the question is narrower. Keep each conclusion tied to observed probe data and its status.
-
-### General diagnosis
-
-Treat uptime, load average, logical CPU count, runtime memory totals/free memory, interface metadata, storage rows, process rows, and battery rows as observations only when the corresponding probe is present and not skipped. Do not claim a root cause from one high load, low free-memory estimate, process row, full filesystem, or battery percentage. State the source, timestamp, and limitations.
+Use `snapshot` or `doctor` first, then a focused alias when the question is narrower. Keep each conclusion tied to observed probe data and its status. Do not claim a root cause from one high load, one process row, one full filesystem, or one battery percentage. State the source, timestamp, and limitations.
 
 ### Slowness
 
