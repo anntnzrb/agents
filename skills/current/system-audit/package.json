@@ -1,0 +1,32 @@
+{
+  "name": "system-audit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "module": "src/main.ts",
+  "scripts": {
+    "dev": "bun run src/main.ts",
+    "typecheck": "bunx tsc --project tsconfig.json --noEmit",
+    "effect:diagnostics": "bunx @effect/tsgo diagnostics --project tsconfig.json",
+    "lint": "bunx oxlint src test",
+    "format": "bunx oxfmt src test",
+    "format:check": "bunx oxfmt --check src test",
+    "test": "bun test"
+  },
+  "imports": {
+    "#domain": "./src/domain.ts",
+    "#probes": "./src/probes.ts",
+    "#runner": "./src/runner.ts"
+  },
+  "dependencies": {
+    "effect": "^4.0.0",
+    "@effect/platform-bun": "^4.0.0"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "latest",
+    "@types/bun": "latest",
+    "oxfmt": "latest",
+    "oxlint": "latest",
+    "typescript": "latest"
+  }
+}

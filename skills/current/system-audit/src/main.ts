@@ -1,0 +1,353 @@
+import { Effect, FileSystem, Schema, Stdio, Stream } from "effect";
+import { Argument, Command } from "effect/cli";
+import * as BunRuntime from "@effect/platform-bun/BunRuntime";
+import * as BunServices from "@effect/platform-bun/BunServices";
+import {
+  decodeAuditReport,
+  encodeAuditReport,
+  type AuditReport,
+  type Observation,
+  type ProbeResult,
+} from "./domain.ts";
+import { collectBaseline, detectPlatform } from "./runner.ts";
+import {
+  collectAll,
+  collectBattery,
+  collectCpuLoad,
+  collectMemory,
+  collectNetworkInterfaces,
+  collectStorage,
+} from "./probes.ts";
+
+const VERSION = "0.1.0";
+const MAX_EXPLAIN_BYTES = 1024 * 1024;
+
+type ReportMode = "snapshot" | "doctor" | "capabilities";
+type ProbeSelection = "all" | "cpu-load" | "memory" | "storage" | "network-interfaces" | "battery";
+
+const probeCollectors: Readonly<
+  Record<Exclude<ProbeSelection, "all">, () => Promise<ProbeResult>>
+> = {
+  "cpu-load": collectCpuLoad,
+  memory: collectMemory,
+  storage: collectStorage,
+  "network-interfaces": collectNetworkInterfaces,
+  battery: collectBattery,
+};
+
+const capabilityDefinitions = [
+  {
+    id: "baseline.runtime",
+    status: "supported",
+    cost: "low",
+    active: false,
+    description: "Portable runtime and operating-system facts",
+  },
+  {
+    id: "system",
+    status: "partial",
+    cost: "low",
+    active: false,
+    description: "Kernel and runtime identity",
+  },
+  {
+    id: "cpu-load",
+    status: "partial",
+    cost: "low",
+    active: false,
+    description: "Logical CPU count and load average",
+  },
+  {
+    id: "memory",
+    status: "partial",
+    cost: "low",
+    active: false,
+    description: "Memory totals and available-memory signals",
+  },
+  {
+    id: "processes",
+    status: "partial",
+    cost: "low",
+    active: false,
+    description: "Bounded process metadata without command arguments",
+  },
+  {
+    id: "storage",
+    status: "partial",
+    cost: "low",
+    active: false,
+    description: "Filesystem capacity metadata",
+  },
+  {
+    id: "network-interfaces",
+    status: "partial",
+    cost: "low",
+    active: false,
+    description: "Interface metadata without network traffic",
+  },
+  {
+    id: "battery",
+    status: "partial",
+    cost: "low",
+    active: false,
+    description: "Battery state when exposed by the operating system",
+  },
+  {
+    id: "active-network",
+    status: "unavailable",
+    cost: "high",
+    active: true,
+    description: "Network-generating latency and reachability checks are disabled",
+  },
+  {
+    id: "active-power",
+    status: "unavailable",
+    cost: "high",
+    active: true,
+    description: "Privileged or sustained power sampling is disabled",
+  },
+] as const;
+
+function sourceList(): AuditReport["sources"] {
+  return [
+    { id: "node-os", description: "Portable runtime operating-system APIs", kind: "runtime" },
+    {
+      id: "bounded-command",
+      description: "Allowlisted subprocesses with bounded output and timeout",
+      kind: "command",
+    },
+    {
+      id: "read-only-files",
+      description: "Read-only pseudo-filesystem and metadata sources",
+      kind: "file",
+    },
+  ];
+}
+
+function reportActions(): AuditReport["actions"] {
+  return [
+    {
+      id: "focus-follow-up",
+      description:
+        "Use a focused alias or a second snapshot before drawing conclusions from a point-in-time measurement.",
+      rank: 1,
+      impact: "low",
+      requiresConsent: false,
+    },
+  ];
+}
+
+function reportHypotheses(): AuditReport["hypotheses"] {
+  return [
+    {
+      id: "point-in-time",
+      statement:
+        "This report describes point-in-time observations and does not establish a sustained fault or root cause.",
+      confidence: "high",
+      supportingObservationIds: [],
+      contradictingObservationIds: [],
+    },
+  ];
+}
+
+function selectCollectors(
+  selection: ProbeSelection,
+): Effect.Effect<readonly ProbeResult[], unknown> {
+  if (selection === "all") {
+    return Effect.tryPromise(() => collectAll());
+  }
+  return Effect.tryPromise(() => probeCollectors[selection]().then((result) => [result]));
+}
+
+function collectReport(
+  mode: ReportMode,
+  selection: ProbeSelection,
+): Effect.Effect<AuditReport, unknown> {
+  return Effect.gen(function* () {
+    const startedAt = yield* Effect.sync(() => new Date().toISOString());
+    const baseline = yield* Effect.sync(collectBaseline);
+    const collected = yield* selectCollectors(selection);
+    const probes: readonly ProbeResult[] = [baseline.probe, ...collected];
+    const completedAt = yield* Effect.sync(() => new Date().toISOString());
+    const limitations = [
+      ...baseline.limitations,
+      "Measurements are local, read-only, and bounded; unavailable platform sources remain explicitly limited.",
+      ...(mode === "doctor"
+        ? [
+            "Doctor mode provides evidence collection only; it does not perform remediation or active network checks.",
+          ]
+        : []),
+    ];
+    const observations: readonly Observation[] = baseline.observations;
+    return {
+      schemaVersion: "1",
+      reportId: `system-audit-${startedAt}`,
+      startedAt,
+      completedAt,
+      hostScope: "local",
+      platform: baseline.platform,
+      mode,
+      summary:
+        mode === "doctor"
+          ? "Bounded system evidence was collected for diagnosis; no root cause is asserted."
+          : "Bounded, read-only system observations were collected.",
+      observations,
+      probes,
+      hypotheses: reportHypotheses(),
+      actions: reportActions(),
+      limitations,
+      sources: sourceList(),
+    };
+  });
+}
+
+function capabilitiesReport(): Effect.Effect<AuditReport, never> {
+  return Effect.sync(() => {
+    const startedAt = new Date().toISOString();
+    const platform = detectPlatform();
+    const observations: Observation[] = capabilityDefinitions.map((capability) => ({
+      id: `capability.${capability.id}`,
+      kind: "capability",
+      value: {
+        status: capability.status,
+        cost: capability.cost,
+        active: capability.active,
+        description: capability.description,
+      },
+      unit: null,
+      source: capability.active ? "operations.policy" : "collector.registry",
+      observedAt: startedAt,
+      freshness: { status: "fresh", freshUntil: null },
+      scope: "host",
+      confidence: "high",
+      redactions: [],
+      probeId: "capabilities",
+    }));
+    return {
+      schemaVersion: "1",
+      reportId: `system-audit-${startedAt}`,
+      startedAt,
+      completedAt: new Date().toISOString(),
+      hostScope: "local",
+      platform,
+      mode: "capabilities",
+      summary: "Read-only capability registry for the current platform and safe operating policy.",
+      observations,
+      probes: [
+        {
+          probeId: "capabilities",
+          status: "ok",
+          reason: null,
+          durationMs: 0,
+          cost: "low",
+          active: false,
+          source: "collector.registry",
+        },
+      ],
+      hypotheses: [],
+      actions: [],
+      limitations: [
+        "Capability status describes availability policy; it does not guarantee every optional source is readable.",
+      ],
+      sources: sourceList(),
+    };
+  });
+}
+
+function writeJson(value: unknown): Effect.Effect<void, unknown, Stdio.Stdio> {
+  return Effect.gen(function* () {
+    const stdio = yield* Stdio.Stdio;
+    const text = `${JSON.stringify(value)}\n`;
+    yield* Stream.run(Stream.make(text), stdio.stdout({ endOnDone: false }));
+  });
+}
+
+function errorJson(error: unknown): {
+  readonly schemaVersion: "1";
+  readonly error: { readonly message: string };
+} {
+  const message = error instanceof Error ? error.message : String(error);
+  return { schemaVersion: "1", error: { message } };
+}
+
+function readJson(path: string): Effect.Effect<unknown, unknown, FileSystem.FileSystem> {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const chunks = yield* Stream.runCollect(fs.stream(path, { bytesToRead: MAX_EXPLAIN_BYTES }));
+    let total = 0;
+    const bytes = new Uint8Array(MAX_EXPLAIN_BYTES);
+    for (const chunk of chunks) {
+      const remaining = MAX_EXPLAIN_BYTES - total;
+      if (remaining <= 0) break;
+      const copy = chunk.subarray(0, remaining);
+      bytes.set(copy, total);
+      total += copy.byteLength;
+    }
+    const text = new TextDecoder().decode(bytes.subarray(0, total));
+    return yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(text);
+  });
+}
+
+function writeReport(report: AuditReport): Effect.Effect<void, unknown, Stdio.Stdio> {
+  return encodeAuditReport(report).pipe(Effect.flatMap(writeJson));
+}
+
+const snapshot = Command.make("snapshot", {}, () =>
+  collectReport("snapshot", "all").pipe(Effect.flatMap(writeReport)),
+);
+const doctor = Command.make("doctor", {}, () =>
+  collectReport("doctor", "all").pipe(Effect.flatMap(writeReport)),
+);
+const capabilities = Command.make("capabilities", {}, () =>
+  capabilitiesReport().pipe(Effect.flatMap(writeReport)),
+);
+const explain = Command.make("explain", { input: Argument.String("input") }, ({ input }) =>
+  readJson(input).pipe(
+    Effect.flatMap((report) => decodeAuditReport(report)),
+    Effect.map((report) => ({
+      schemaVersion: "1" as const,
+      mode: "explain" as const,
+      report,
+      limitations: [
+        "Evidence was read from the supplied JSON file; no host recollection was performed.",
+      ],
+    })),
+    Effect.flatMap(writeJson),
+  ),
+);
+
+function alias(name: string, selection: Exclude<ProbeSelection, "all">) {
+  return Command.make(name, {}, () =>
+    collectReport("snapshot", selection).pipe(Effect.flatMap(writeJson)),
+  );
+}
+
+const app = Command.make("system-audit").pipe(
+  Command.withSubcommands([
+    snapshot,
+    doctor,
+    capabilities,
+    explain,
+    alias("cpu", "cpu-load"),
+    alias("memory", "memory"),
+    alias("storage", "storage"),
+    alias("network", "network-interfaces"),
+    alias("battery", "battery"),
+  ]),
+);
+
+function writeError(error: unknown): Effect.Effect<void, unknown, Stdio.Stdio> {
+  return Effect.gen(function* () {
+    process.exitCode = 1;
+    yield* writeJson(errorJson(error));
+  });
+}
+
+const program = Command.runWith(app, { version: VERSION, renderErrors: false })(
+  Bun.argv.slice(2),
+).pipe(
+  Effect.catch((error) => writeError(error)),
+  Effect.provide(BunServices.layer),
+);
+
+BunRuntime.runMain({ disableErrorReporting: true })(program);
