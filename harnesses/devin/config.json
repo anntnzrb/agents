@@ -25,7 +25,8 @@
     "cloud": true
   },
   "agent": {
-    "model": "swe-2-1-xhigh"
+    "model": "swe-2-1-xhigh",
+    "subagent_model": "swe-2-1-high"
   },
   "permissions": {
     "allow": [
