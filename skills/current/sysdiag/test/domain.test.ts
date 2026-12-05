@@ -673,3 +673,165 @@ describe("schema boundaries and shared probe contract", () => {
     });
   });
 });
+
+describe("system identity collection", () => {
+  test("parses distribution, init system, and NixOS management on linux", async () => {
+    const result = await collectSystem({
+      platform: "linux",
+      readText: async (path) => {
+        if (path === "/etc/os-release") {
+          return 'PRETTY_NAME="NixOS 26.05 (Yarara)"\nID=nixos\nID_LIKE=""\nVERSION_ID="26.05"\n';
+        }
+        if (path === "/proc/1/comm") return "systemd\n";
+        throw new Error(`unexpected read: ${path}`);
+      },
+      pathExists: async (path) =>
+        ["/nix/store", "/etc/NIXOS", "/run/current-system"].includes(path),
+    });
+
+    expect(result.status).toBe("ok");
+    expect(result.data).toMatchObject({
+      distribution: "NixOS 26.05 (Yarara)",
+      distributionId: "nixos",
+      initSystem: "systemd",
+      systemManager: "nixos",
+      nixStorePresent: true,
+    });
+    // Empty ID_LIKE on NixOS must not surface as noise.
+    expect(result.data).not.toHaveProperty("distributionLike");
+  });
+
+  test("reports a non-Nix distribution family without nix fields", async () => {
+    const result = await collectSystem({
+      platform: "linux",
+      readText: async (path) => {
+        if (path === "/etc/os-release") {
+          return 'PRETTY_NAME="Ubuntu 24.04 LTS"\nID=ubuntu\nID_LIKE=debian\nVERSION_ID="24.04"\n';
+        }
+        if (path === "/proc/1/comm") return "init\n";
+        throw new Error(`unexpected read: ${path}`);
+      },
+      pathExists: async () => false,
+    });
+
+    expect(result.data).toMatchObject({
+      distributionId: "ubuntu",
+      distributionLike: "debian",
+      initSystem: "init",
+    });
+    expect(result.data).not.toHaveProperty("systemManager");
+    expect(result.data).not.toHaveProperty("nixStorePresent");
+  });
+
+  test("detects nix-darwin management on darwin", async () => {
+    const result = await collectSystem({
+      platform: "darwin",
+      runCommand: async () => ({ stdout: "26.1\n", stderr: "", exitCode: 0 }),
+      pathExists: async (path) => path === "/run/current-system" || path === "/nix/store",
+    });
+
+    expect(result.data).toMatchObject({
+      initSystem: "launchd",
+      systemManager: "nix-darwin",
+      nixStorePresent: true,
+    });
+  });
+
+  test("emits a system identity observation in correlation", () => {
+    const correlation = correlateProbes(
+      [
+        probeFixture("system", {
+          platform: "linux",
+          arch: "x86_64",
+          kernel: "6.12.0",
+          hostname: "redacted",
+          runtime: "bun",
+          runtimeVersion: "1.4.4",
+          distributionId: "nixos",
+          initSystem: "systemd",
+          systemManager: "nixos",
+          nixStorePresent: true,
+          uptimeSeconds: 3600,
+        }),
+      ],
+      observedAt,
+    );
+    const identity = correlation.observations.find(
+      (observation) => observation.kind === "system.identity",
+    );
+    expect(identity?.value).toMatchObject({
+      distributionId: "nixos",
+      initSystem: "systemd",
+      systemManager: "nixos",
+    });
+    expect(correlation.summaryFacts.some((fact) => fact.includes("nixos"))).toBe(true);
+  });
+});
+
+describe("clean remediation", () => {
+  test("parses nix garbage-collector freed-bytes output with units", async () => {
+    expect(parseNixGcFreedBytes("1423 store paths deleted, 4310.27 MiB freed\n")).toBe(
+      Math.round(4310.27 * 1024 ** 2),
+    );
+    expect(parseNixGcFreedBytes("10 store paths deleted, 1.5 GiB freed")).toBe(
+      Math.round(1.5 * 1024 ** 3),
+    );
+    expect(parseNixGcFreedBytes("nothing to do")).toBeUndefined();
+  });
+
+  test("resolves target selection for plan, one target, all, and unknown", async () => {
+    expect(resolveCleanSelection(undefined)).toEqual({ ids: [] });
+    expect(resolveCleanSelection("uv-cache")).toEqual({ ids: ["uv-cache"] });
+    const all = resolveCleanSelection("all");
+    expect("ids" in all && all.ids.length).toBe(CLEAN_TARGETS.length);
+    expect("error" in resolveCleanSelection("rm -rf ~")).toBe(true);
+  });
+
+  test("measures and executes deletion only inside the injected home", async () => {
+    const { mkdtemp, mkdir, writeFile, access } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+
+    const home = await mkdtemp(join(tmpdir(), "sysdiag-clean-test-"));
+    const cacheDir = join(home, ".cache", "uv");
+    await mkdir(cacheDir, { recursive: true });
+    await writeFile(join(cacheDir, "blob"), "x".repeat(4096));
+
+    const measured = await measureCleanTargets({ home, platform: "linux" });
+    const uv = measured.find((target) => target.id === "uv-cache");
+    expect(uv?.totalBytes).toBeGreaterThan(0);
+    expect(uv?.skippedReason).toBeUndefined();
+    const firefox = measured.find((target) => target.id === "firefox-cache");
+    expect(firefox?.skippedReason).toBeDefined();
+
+    // A symlinked parent escaping home must be refused even under home.
+    const outside = await mkdtemp(join(tmpdir(), "sysdiag-outside-"));
+    expect(await deletionAllowed(join(outside, "anything"), home)).toBe(false);
+    expect(await deletionAllowed(home, home)).toBe(false);
+    expect(await deletionAllowed(join(home, ".cache", "uv"), home)).toBe(true);
+    const outcomes = await executeClean({ ids: ["uv-cache"], home, platform: "linux" });
+    const outcome = outcomes.find((entry) => entry.id === "uv-cache");
+    expect(outcome?.status).toBe("cleaned");
+    expect(outcome?.freedBytes).toBeGreaterThan(0);
+    await expect(access(cacheDir)).rejects.toThrow();
+
+    const again = await executeClean({ ids: ["uv-cache"], home, platform: "linux" });
+    expect(again.find((entry) => entry.id === "uv-cache")?.status).toBe("missing");
+  });
+
+  test("refuses a target whose parent symlink escapes the home directory", async () => {
+    const { mkdtemp, writeFile, symlink, access } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+
+    const home = await mkdtemp(join(tmpdir(), "sysdiag-clean-escape-"));
+    const outside = await mkdtemp(join(tmpdir(), "sysdiag-escape-target-"));
+    await writeFile(join(outside, "loot"), "precious");
+    await symlink(outside, join(home, "evil-link"));
+
+    // home/evil-link/loot is textually inside home but resolves outside.
+    expect(await deletionAllowed(join(home, "evil-link", "loot"), home)).toBe(false);
+    // The escaped file is untouched: access throwing would fail the test.
+    await access(join(outside, "loot"));
+  });
+});

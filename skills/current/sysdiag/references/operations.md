@@ -110,20 +110,18 @@ The CLI does not implement `watch` or sustained sampling. A report can describe 
 
 ### Power and battery
 
-The `battery` alias reports battery state when the implemented platform source exposes it. Do not infer battery health, thermal state, power efficiency, cycle wear, or wake causes from the available percentage/status fields. `power` and `thermal` are unsupported; route those requests as unsupported.
-
-### Memory and storage
-
-The `memory` alias reports runtime totals/free memory and platform fields when available; free memory is an instantaneous estimate, not pressure or reclaimable memory. The `storage` alias reports bounded filesystem capacity metadata from its source. It does not recursively scan user files, establish inode pressure, inspect snapshots/quotas, or measure storage latency.
+The `battery` alias reports battery state when the implemented platform source exposes it. Do not infer battery health, thermal state, power efficiency, cycle wear, or wake causes from the available percentage/status fields. On Darwin, sleep-prevention assertions are collected in `snapshot` and `doctor` through `pmset -g assertions` and surface as the `sleep-prevention-active` hypothesis with owning process names; there is no separate command for them. `power` as a broader command and `thermal` remain unsupported: powermetrics, thermal sampling, and energy-impact attribution are not implemented; route those requests as unsupported. Sustained-CPU hypotheses are the closest available battery-drain evidence.
 
 ### Network
 
 The `network` alias reports interface metadata without network traffic. It does not implement addresses, routes, sockets, DNS, latency, throughput, or reachability checks. Redact any private address data exposed by a source, and route requests for those future commands as unsupported. A lack of interface evidence does not prove that the network is down.
+
 ## Resource and human-inspection routing (not CLI commands)
 
-The current CLI has no `resources` or `where-to-look` command. When users request either future command, route it as unsupported; this reference only records safe guidance for a future implementation. For current reports, map symptoms to the nearest supported command: `snapshot` or `doctor` for a bounded overview, and `cpu`, `memory`, `storage`, `network`, or `battery` for a focused collector. Deeper sources remain conceptual routing, not behavior this CLI performs: CPU/load → runtime APIs and bounded process evidence; memory → runtime totals and platform memory sources; storage → `df` and mount metadata; network → interface metadata without traffic; battery → platform battery sources.
+The current CLI has no `resources` or `where-to-look` command. When users request either future command, route it as unsupported; this reference only records safe guidance for a future implementation. For current reports, map symptoms to the nearest supported command: `snapshot` or `doctor` for a bounded overview, `processes` for CPU/memory offenders, `memory` for pressure detail, `storage` and `disk-usage` for capacity and consumption, `network` for interface metadata, `battery` for battery state.
 
-Human inspection may use macOS Activity Monitor, Console, Disk Utility, System Settings Battery/Energy, or Linux `top`/`htop`, `free`, `vmstat`, `iostat`, `df`, `journalctl`, `systemctl`, `/proc`, and `/sys` as applicable. State which tools are optional and which output may contain sensitive data. Never recommend BSD/Windows-specific paths as current support.
+Human inspection may use macOS Activity Monitor, Console, Disk Utility, System Settings Battery/Energy, or Linux `top`/`htop`, `free`, `vmstat`, `iostat`, `df`, `/proc`, and `/sys` as applicable. Log and service inspection depends on the init system reported in the system identity evidence: `journalctl`/`systemctl` apply only when pid 1 is systemd; on sysvinit, runit, OpenRC, or busybox systems, inspect `/var/log` files and the init's own service tooling instead. On declaratively managed systems (`systemManager` nixos or nix-darwin) configuration is rebuilt declaratively, not edited in place, and `/run/current-system` points at the active system closure. State which tools are optional and which output may contain sensitive data. Never recommend BSD/Windows-specific paths as current support.
+
 ## Implementation and evolution guidance
 
 Collectors must be idempotent, bounded, cancellable, and independently reportable. Correlation should be pure and preserve evidence IDs. Keep platform adapters separate from shared schemas; add a capability entry before wiring a probe. A change is complete only when it documents source, units, permissions, active/noisy classification, timeout, freshness, fallback, redaction, and supported Darwin/Linux fixture coverage. Prefer a small new focused command over expanding `doctor` into an expensive omnibus scan.

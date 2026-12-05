@@ -398,9 +398,66 @@ const explain = Command.make("explain", { input: Argument.String("input") }, ({ 
 
 function alias(name: string, selection: Exclude<ProbeSelection, "all">) {
   return Command.make(name, {}, () =>
-    collectReport("snapshot", selection).pipe(Effect.flatMap(writeJson)),
+    collectReport("snapshot", selection).pipe(Effect.flatMap(writeReport)),
   );
 }
+
+class CleanError extends Schema.TaggedError<CleanError>()("CleanError", {
+  message: Schema.String,
+}) {}
+
+const clean = Command.make(
+  "clean",
+  { target: Argument.optional(Argument.String("target")) },
+  ({ target }) => {
+    const selection = resolveCleanSelection(Option.isSome(target) ? target.value : undefined);
+    if ("error" in selection) return writeError(new CleanError({ message: selection.error }));
+    const ids = selection.ids;
+    return Effect.tryPromise({
+      try: async () => {
+        const platform = detectPlatform();
+        const startedAt = new Date().toISOString();
+        if (ids.length === 0) {
+          // No target is the dry-run contract: measure, never mutate.
+          const targets = await measureCleanTargets();
+          const totalBytes = targets.reduce((sum, entry) => sum + entry.totalBytes, 0);
+          return {
+            schemaVersion: "1" as const,
+            mode: "clean-plan" as const,
+            startedAt,
+            completedAt: new Date().toISOString(),
+            platform,
+            targets,
+            totalBytes,
+            summary: `Clean plan (no deletion performed): ${humanBytes(totalBytes)} measured across ${targets.filter((entry) => entry.skippedReason === undefined).length} applicable target(s). Execute with \`sysdiag clean <id>\` or \`sysdiag clean all\`.`,
+            limitations: [
+              "Only curated regenerable-cache targets exist; arbitrary paths are never accepted.",
+              "Command targets (nix-garbage, brew-cleanup) cannot be pre-measured; their freed bytes are parsed from tool output at execution time.",
+            ],
+          };
+        }
+        const outcomes = await executeClean({ ids });
+        const totalFreedBytes = outcomes.reduce((sum, entry) => sum + (entry.freedBytes ?? 0), 0);
+        return {
+          schemaVersion: "1" as const,
+          mode: "clean" as const,
+          startedAt,
+          completedAt: new Date().toISOString(),
+          platform,
+          outcomes,
+          totalFreedBytes,
+          summary: `Clean executed: ${humanBytes(totalFreedBytes)} verified freed across ${outcomes.filter((entry) => entry.status === "cleaned").length} target(s); invocation of this command is the explicit consent.`,
+          limitations: [
+            "Deletion targets are verified to resolve inside the user home before removal.",
+            "This output is the audit record; freedBytes is omitted where the tool does not report it.",
+          ],
+        };
+      },
+      catch: (cause) =>
+        new CleanError({ message: cause instanceof Error ? cause.message : String(cause) }),
+    }).pipe(Effect.flatMap(writeJson));
+  },
+);
 
 const app = Command.make("sysdiag").pipe(
   Command.withSubcommands([
@@ -408,11 +465,14 @@ const app = Command.make("sysdiag").pipe(
     doctor,
     capabilities,
     explain,
+    clean,
     alias("cpu", "cpu-load"),
     alias("memory", "memory"),
     alias("storage", "storage"),
     alias("network", "network-interfaces"),
     alias("battery", "battery"),
+    alias("processes", "processes"),
+    alias("disk-usage", "disk-usage"),
   ]),
 );
 
