@@ -21,11 +21,15 @@ Portable fallbacks MUST not imply unsupported OS support. The baseline can repor
 ### Safe baseline probes
 
 - `sysctl -n hw.logicalcpu hw.physicalcpu hw.memsize kern.osproductversion kern.boottime` for CPU, memory, OS, and boot facts; query keys individually or validate all output fields.
-- `sysctl -n vm.swapusage` for swap totals/used/free; treat missing or protected keys as partial.
-- `vm_stat` for page counters; parse the page size from its header and convert pages to bytes. Do not compare raw page counts to Linux bytes.
-- `memory_pressure -Q` when available for pressure/available-memory summaries; classify command absence or permission failure as unavailable.
-- `ps -axo pid,ppid,pcpu,pmem,rss,state,etime,comm` for a bounded process snapshot. Never expose full arguments by default.
-- `df -Pk` for filesystem blocks and `mount` for mount topology; distinguish logical capacity from snapshots, quotas, and sparse files.
+- Init is always launchd on Darwin; the system probe reports `initSystem: "launchd"` and detects nix-darwin management via `/run/current-system` plus `/nix/store` presence.
+- `sysctl -n vm.swapusage` for swap totals/used/free; treat missing or protected keys as partial. Implemented: parsed with unit conversion into bytes.
+- `sysctl -n kern.memorystatus_level` for the memory-pressure free percentage. Implemented as `pressureFreePercent`; this is the same metric `memory_pressure` prints as system-wide free percentage, in machine-readable form. Prefer it over spawning `memory_pressure`; treat a missing key as partial.
+- `vm_stat` for page counters; parse the page size from its header and convert pages to bytes. Do not compare raw page counts to Linux bytes. Implemented keys: `Pages occupied by compressor` (current compressed memory, times page size), `Compressions`, `Pageouts`, `Swapouts` (all cumulative since boot). Never present cumulative counters as current occupancy.
+- `memory_pressure -Q` when available for pressure/available-memory summaries; classify command absence or permission failure as unavailable. Not needed when kern.memorystatus_level is readable.
+- `ps -axo pid,uid,ppid,pcpu,pmem,rss,state,etime,comm` for a ranked process snapshot. Implemented: parse all rows, select top-N by lifetime-average CPU and top-N by resident memory, aggregate per-application groups keyed by the first `.app` bundle. The uid column is numeric only; never collect user names. CPU percentages are lifetime averages, not samples; document that semantic wherever the data appears. Never expose full arguments by default.
+- `pmset -g assertions` for sleep-prevention state. Implemented: system-wide prevention flags plus owning-process assertion lines (pid, process name, assertion type, assertion name). Read-only, unprivileged, low cost.
+- `du -xkd 1 <root>` for depth-1 disk-usage scans. Implemented only in the explicit opt-in `disk-usage` command: fixed hot-spot roots (home, Library, Library/Caches, .cache on Darwin), parallel scans, per-root 60-second timeout, partial output kept on timeout with the scan marked incomplete. Never in `snapshot` or `doctor`.
+- `df -Pk` for filesystem blocks and `mount` for mount topology; distinguish logical capacity from snapshots, quotas, and sparse files. Implemented: correlation classifies mounts under /Volumes by device base against the root device to flag installer-image-like remnants.
 - `diskutil list -plist` or `diskutil info -plist <safe device>` only for explicitly selected local devices; parse plist, do not scrape human prose.
 - `ifconfig` for interface state and addresses, `netstat -rn` for routes, and `scutil --dns` for resolver configuration. Redact addresses unless the user requests them.
 - `pmset -g batt` for battery state and `pmset -g custom` only for read-only power profiles; parse the current battery line defensively.
@@ -43,11 +47,13 @@ Portable fallbacks MUST not imply unsupported OS support. The baseline can repor
 
 ### Safe baseline probes
 
-- `/etc/os-release` for distribution identity; parse key/value with shell escaping rules and do not execute it.
-- `/proc/sys/kernel/hostname`, `/proc/uptime`, `/proc/loadavg`, `/proc/stat`, `/proc/meminfo`, `/proc/swaps`, and `/proc/pressure/{cpu,memory,io}` when readable. Parse labels and units, and account for jiffies and kernel configuration.
+- `/etc/os-release` for distribution identity; parse key/value with shell escaping rules and do not execute it. Implemented: `distributionId` (ID), `distributionLike` (ID_LIKE, omitted when empty; NixOS declares it empty), PRETTY_NAME/VERSION_ID. The ID is the machine token agents must key on ("nixos", "arch", "debian", "ubuntu", "fedora"); families differ in package management, service layout, and log locations.
+- `/proc/1/comm` for the init system name. Implemented as `initSystem`: "systemd", "init" (sysvinit), "runit", "openrc-init", "busybox", or a container supervisor. It decides whether journalctl/systemctl or /var/log files are the correct inspection path. In containers pid 1 may be arbitrary; report it as-is.
+- `/etc/NIXOS` and `/run/current-system` existence for NixOS detection, `/run/current-system` on Darwin for nix-darwin, `/nix/store` existence for Nix package presence. Implemented as `systemManager` and `nixStorePresent`. On Nix-managed systems packages and services live in immutable store paths, so path-based ownership heuristics are invalid; numeric uid decides.
+- `/proc/sys/kernel/hostname`, `/proc/uptime`, `/proc/loadavg`, `/proc/stat`, `/proc/meminfo`, `/proc/swaps`, and `/proc/pressure/{cpu,memory,io}` when readable. Parse labels and units, and account for jiffies and kernel configuration. Implemented: /etc/os-release, /proc/loadavg, /proc/meminfo (MemAvailable as the availability signal, swap used derived as total minus free). PSI files are not yet collected.
 - `/sys/devices/system/cpu/online` and `/sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq` when present for online CPUs and frequency; missing frequency is normal on some governors/architectures.
 - `/proc/<pid>/stat` and `/proc/<pid>/status` for selected process facts only after bounded PID enumeration; avoid command-line/environment files by default.
-- `ps -eo pid,ppid,pcpu,pmem,rss,state,etimes,comm --sort=-pcpu` when available; detect BusyBox/procps dialects before flags.
+- `ps -eo pid,uid,ppid,pcpu,pmem,rss,state,etimes,comm` for a ranked process snapshot; detect BusyBox/procps dialects before flags. Implemented with the same ranking, aggregation, and numeric-uid rules as Darwin.
 - `df -P` and `/proc/mounts` or `/etc/mtab` for filesystem capacity and mounts; exclude pseudo-filesystems from storage conclusions unless asked.
 - `/sys/class/thermal/thermal_zone*/{type,temp}` and `/sys/class/power_supply/*/{type,status,capacity,energy_now,energy_full,charge_now,charge_full,cycle_count}` for thermal/battery facts; validate millidegree and microwatt-hour/microamp-hour units.
 - `/sys/class/net/*/{operstate,speed,mtu,address}` and `/proc/net/route` for interface and route facts; use `ip -j address`, `ip -j route`, and `ss -H -j` where available, with strict size bounds.

@@ -16,7 +16,9 @@
   "imports": {
     "#domain": "./src/domain.ts",
     "#probes": "./src/probes.ts",
-    "#runner": "./src/runner.ts"
+    "#runner": "./src/runner.ts",
+    "#correlate": "./src/correlate.ts",
+    "#clean": "./src/clean.ts"
   },
   "dependencies": {
     "effect": "^4.0.0",

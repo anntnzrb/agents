@@ -5,9 +5,34 @@ import {
   decodeAuditReport,
   encodeAuditReport,
   type AuditReport,
+  type ProbeResult,
   unknownFreshness,
 } from "#domain";
-import { collectBattery, collectMemory, collectProcesses, type CommandOutput } from "#probes";
+import {
+  aggregateProcessGroups,
+  collectBattery,
+  collectDiskUsage,
+  collectMemory,
+  collectPowerAssertions,
+  collectProcesses,
+  parseDuOutput,
+  parseElapsedSeconds,
+  parsePowerAssertions,
+  parseSwapusage,
+  parseVmStat,
+  processGroupKey,
+  type CommandOutput,
+} from "#probes";
+import { correlateProbes } from "#correlate";
+import { collectSystem } from "#probes";
+import {
+  CLEAN_TARGETS,
+  deletionAllowed,
+  executeClean,
+  measureCleanTargets,
+  parseNixGcFreedBytes,
+  resolveCleanSelection,
+} from "#clean";
 import { collectBaseline } from "#runner";
 
 describe("domain and baseline contracts", () => {

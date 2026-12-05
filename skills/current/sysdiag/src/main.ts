@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Schema, Stdio, Stream } from "effect";
+import { Effect, FileSystem, Option, Schema, Stdio, Stream } from "effect";
 import { Argument, Command } from "effect/cli";
 import * as BunRuntime from "@effect/platform-bun/BunRuntime";
 import * as BunServices from "@effect/platform-bun/BunServices";
@@ -14,25 +14,38 @@ import {
   collectAll,
   collectBattery,
   collectCpuLoad,
+  collectDiskUsage,
   collectMemory,
   collectNetworkInterfaces,
+  collectProcesses,
   collectStorage,
 } from "./probes.ts";
+import { correlateProbes, humanBytes } from "./correlate.ts";
+import { executeClean, measureCleanTargets, resolveCleanSelection } from "./clean.ts";
 
-const VERSION = "0.1.0";
+const VERSION = "0.3.0";
 const MAX_EXPLAIN_BYTES = 1024 * 1024;
 
 type ReportMode = "snapshot" | "doctor" | "capabilities";
-type ProbeSelection = "all" | "cpu-load" | "memory" | "storage" | "network-interfaces" | "battery";
+type ProbeSelection =
+  | "all"
+  | "cpu-load"
+  | "memory"
+  | "storage"
+  | "network-interfaces"
+  | "battery"
+  | "processes"
+  | "disk-usage";
 
 const probeCollectors: Readonly<
-  Record<Exclude<ProbeSelection, "all">, () => Promise<ProbeResult>>
+  Record<Exclude<ProbeSelection, "all" | "disk-usage">, () => Promise<ProbeResult>>
 > = {
   "cpu-load": collectCpuLoad,
   memory: collectMemory,
   storage: collectStorage,
   "network-interfaces": collectNetworkInterfaces,
   battery: collectBattery,
+  processes: collectProcesses,
 };
 
 const capabilityDefinitions = [
@@ -69,7 +82,39 @@ const capabilityDefinitions = [
     status: "partial",
     cost: "low",
     active: false,
-    description: "Bounded process metadata without command arguments",
+    description:
+      "Process ranking by lifetime-average CPU and resident memory, with per-application aggregation; no command arguments exposed",
+  },
+  {
+    id: "process-groups",
+    status: "supported",
+    cost: "low",
+    active: false,
+    description: "Per-application memory and CPU rollup derived from the process snapshot",
+  },
+  {
+    id: "memory-pressure",
+    status: "partial",
+    cost: "low",
+    active: false,
+    description:
+      "Memory-pressure level, swap usage, and vm_stat counters on Darwin; MemAvailable and swap on Linux",
+  },
+  {
+    id: "disk-usage",
+    status: "partial",
+    cost: "high",
+    active: false,
+    description:
+      "Opt-in bounded depth-1 du scan of well-known hot spots; only via the explicit disk-usage command, never in snapshot",
+  },
+  {
+    id: "correlation",
+    status: "supported",
+    cost: "low",
+    active: false,
+    description:
+      "Pure evidence correlation: ranked hypotheses and safe next actions derived from probe data",
   },
   {
     id: "storage",
@@ -91,6 +136,30 @@ const capabilityDefinitions = [
     cost: "low",
     active: false,
     description: "Battery state when exposed by the operating system",
+  },
+  {
+    id: "power-assertions",
+    status: "partial",
+    cost: "low",
+    active: false,
+    description:
+      "Darwin pmset sleep-prevention assertions with owning processes; skipped on other platforms",
+  },
+  {
+    id: "clean",
+    status: "supported",
+    cost: "high",
+    active: false,
+    description:
+      "Explicit remediation command over curated regenerable-cache targets only: dry-run plan by default, deletion or tool execution on explicit target selection; never part of any report",
+  },
+  {
+    id: "system-identity",
+    status: "supported",
+    cost: "low",
+    active: false,
+    description:
+      "Distribution id/family, init system (launchd, systemd, others), and Nix store/declarative-system detection; determines valid log, service, and path semantics",
   },
   {
     id: "active-network",

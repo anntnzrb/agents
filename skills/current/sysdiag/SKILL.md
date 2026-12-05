@@ -1,12 +1,12 @@
 ---
 name: sysdiag
-description: "Use for sysdiag system diagnosis: TypeScript/Bun Unix on Darwin/Linux; slow, power, CPU, memory, network, storage."
+description: "Use when diagnosing a slow, hot, or full Mac/Linux machine: CPU, memory pressure, processes to kill, disk usage."
 license: AGPL-3.0-or-later
 ---
 
 # Sysdiag skill
 
-Build an evidence-first, read-mostly cross-platform Unix audit CLI. This skill guides diagnosis and contains the executable CLI, including its implementation and patching guidance. Keep the user’s question visible: collect the smallest useful evidence, explain likely causes and confidence, and show the next safe action.
+Build an evidence-first, read-mostly cross-platform Unix audit CLI. This skill guides diagnosis and contains the executable CLI, including its implementation and patching guidance. Keep the user's question visible: collect the smallest useful evidence, explain likely causes and confidence, and show the next safe action.
 
 ## Public entrypoint
 
@@ -14,7 +14,7 @@ Build an evidence-first, read-mostly cross-platform Unix audit CLI. This skill g
 bun run <skill-dir>/src/main.ts <command>
 ```
 
-The CLI emits JSON only, including errors. Supported commands are `snapshot`, `doctor`, `capabilities`, `explain <input>` (a JSON report file), and the focused aliases `cpu`, `memory`, `storage`, `network`, and `battery`.
+The CLI emits JSON only, including errors. Supported commands are `snapshot`, `doctor`, `capabilities`, `explain <input>` (a JSON report file), `clean [target]`, and the focused aliases `cpu`, `memory`, `storage`, `network`, `battery`, `processes`, and `disk-usage`.
 
 ## Support boundary
 

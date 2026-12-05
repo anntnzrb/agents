@@ -14,14 +14,31 @@
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
     "types": ["bun"],
-    "plugins": [{
-      "name": "@effect/language-service",
-      "diagnostics": true
-    }],
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "diagnostics": true,
+        // effect/cli, effect/Stdio, effect/FileSystem, and the platform-bun
+        // runtime edge carry an upstream @stability unstable tag in v4, but they
+        // are the intended CLI-boundary and runtime APIs this skill mandates
+        // (SKILL.md implementation conventions); no stable alternative exists
+        // for them. Allowing them here is a scoped, documented acceptance of
+        // upstream instability, not a suppression of misuse findings.
+        "allowedUnstableApis": [
+          "effect/cli",
+          "effect/Stdio",
+          "effect/FileSystem",
+          "@effect/platform-bun/BunServices",
+          "@effect/platform-bun/BunRuntime"
+        ]
+      }
+    ],
     "paths": {
       "#domain": ["./src/domain.ts"],
       "#probes": ["./src/probes.ts"],
-      "#runner": ["./src/runner.ts"]
+      "#runner": ["./src/runner.ts"],
+      "#correlate": ["./src/correlate.ts"],
+      "#clean": ["./src/clean.ts"]
     }
   },
   "include": ["src/**/*.ts", "test/**/*.ts"]

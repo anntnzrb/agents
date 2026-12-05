@@ -1,7 +1,8 @@
-import type { ProbeCost, ProbeResult, ProbeStatus } from "./domain.ts";
+import type { CommandResult, ProbeCost, ProbeResult, ProbeStatus } from "./domain.ts";
 
 import * as os from "node:os";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
+import { runCommand } from "./runner.ts";
 
 export interface CommandOutput {
   stdout: string;
@@ -22,6 +23,7 @@ export interface ProbeContext {
   maxItems?: number;
   runCommand?: CommandRunner;
   readText?: (path: string, maxBytes?: number) => Promise<string>;
+  pathExists?: (path: string) => Promise<boolean>;
   now?: () => number;
 }
 
@@ -41,6 +43,24 @@ export interface SystemInfo {
   runtimeVersion: string;
   osVersion?: string;
   distribution?: string;
+  /** os-release ID: the lowercase machine token ("nixos", "arch", "debian",
+   * "ubuntu", "fedora"). Distro families differ in package management, service
+   * layout, and log locations; PRETTY_NAME alone is not parseable. */
+  distributionId?: string;
+  /** os-release ID_LIKE: the family token ("debian" for Ubuntu), when declared. */
+  distributionLike?: string;
+  /** Init system in charge of services and logs: "launchd" on Darwin; the
+   * /proc/1/comm name on Linux ("systemd", "init", "runit", "openrc-init",
+   * "busybox", ...). Determines whether journalctl, systemctl, or plain
+   * /var/log files are the correct inspection path. */
+  initSystem?: string;
+  /** A /nix/store exists: packages and services can live outside FHS paths, so
+   * path-based ownership heuristics are unreliable on this host. */
+  nixStorePresent?: boolean;
+  /** Declaratively managed system: "nixos" (os-release ID or /etc/NIXOS) or
+   * "nix-darwin" (/run/current-system on Darwin). On these hosts the running
+   * configuration is rebuilt, not edited in place. */
+  systemManager?: "nixos" | "nix-darwin";
   uptimeSeconds: number;
 }
 
@@ -56,19 +76,70 @@ export interface MemoryInfo {
   freeBytes: number;
   availableBytes?: number;
   swapTotalBytes?: number;
+  swapUsedBytes?: number;
   swapFreeBytes?: number;
+  /** kern.memorystatus_level on Darwin: percent of memory the memory-pressure
+   * subsystem considers free. This is the honest pressure signal; freeBytes is not. */
+  pressureFreePercent?: number;
+  pageSizeBytes?: number;
+  /** Current bytes of RAM occupied by the compressor (vm_stat "Pages occupied
+   * by compressor" times page size). Real memory held in compressed form now. */
+  compressorBytes?: number;
+  /** Cumulative compression operations since boot (vm_stat "Compressions"). */
+  compressionsCumulative?: number;
+  pageoutsCumulative?: number;
+  swapoutsCumulative?: number;
   source: string;
 }
 
 export interface ProcessInfo {
   pid: number;
+  /** Numeric effective uid. A number, never a user name: zero is root/system. */
+  userId?: number;
   parentPid?: number;
   cpuPercent?: number;
   memoryPercent?: number;
   residentBytes?: number;
   state?: string;
   elapsed?: string;
+  elapsedSeconds?: number;
   command: string;
+}
+
+export interface ProcessGroup {
+  /** First `.app` bundle name without the suffix, or the executable basename. */
+  key: string;
+  processCount: number;
+  totalResidentBytes: number;
+  /** Sum of per-process lifetime-average CPU percentages. */
+  totalCpuPercent: number;
+  maxResidentBytes: number;
+}
+
+export interface ProcessSnapshot {
+  totalCount: number;
+  /** ps %CPU is a lifetime average per process, not a current sample. Long-lived
+   * processes with high values are sustained consumers; short-lived ones are noise. */
+  cpuSemantic: "lifetime-average";
+  topByCpu: readonly ProcessInfo[];
+  topByMemory: readonly ProcessInfo[];
+  groups: readonly ProcessGroup[];
+}
+
+export interface DiskUsageEntry {
+  path: string;
+  bytes: number;
+}
+
+export interface DiskUsageScan {
+  root: string;
+  complete: boolean;
+  entries: readonly DiskUsageEntry[];
+}
+
+export interface DiskUsageInfo {
+  scans: readonly DiskUsageScan[];
+  note: string;
 }
 
 export interface StorageVolume {
@@ -101,6 +172,22 @@ export interface BatteryInfo {
   source: string;
 }
 
+export interface PowerAssertion {
+  pid: number;
+  process: string;
+  type: string;
+  name: string;
+}
+
+export interface PowerAssertionsInfo {
+  preventSystemSleep?: boolean;
+  preventUserIdleSystemSleep?: boolean;
+  preventUserIdleDisplaySleep?: boolean;
+  assertions: readonly PowerAssertion[];
+  totalCount: number;
+  source: string;
+}
+
 const DEFAULT_TIMEOUT = 1500;
 const DEFAULT_MAX_ITEMS = 64;
 const MAX_OUTPUT_BYTES = 256 * 1024;
@@ -117,6 +204,8 @@ const COMMAND_PATHS: Readonly<Record<string, readonly string[]>> = {
   ps: ["/bin/ps", "/usr/bin/ps"],
   df: ["/bin/df", "/usr/bin/df"],
   pmset: ["/usr/bin/pmset"],
+  vm_stat: ["/usr/bin/vm_stat"],
+  du: ["/usr/bin/du", "/bin/du"],
 };
 
 class Unavailable extends Error {}
@@ -320,26 +409,67 @@ function bytesFromKiB(value: string | undefined): number | undefined {
   return parsed === undefined ? undefined : parsed * 1024;
 }
 
+async function defaultPathExists(path: string): Promise<boolean> {
+  try {
+    await stat(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function exists(ctx: ResolvedProbeContext, path: string): Promise<boolean> {
+  return (ctx.pathExists ?? defaultPathExists)(path);
+}
+
 export async function collectSystem(context?: ProbeContext): Promise<ProbeResult<SystemInfo>> {
   return probe("system", "low", context, async (ctx) => {
     const platform = ctx.platform;
     let osVersion: string | undefined;
     let distribution: string | undefined;
+    let distributionId: string | undefined;
+    let distributionLike: string | undefined;
+    let initSystem: string | undefined;
+    let systemManager: SystemInfo["systemManager"];
+    const missing: string[] = [];
     if (platform === "darwin") {
+      initSystem = "launchd";
       try {
         osVersion = await darwinSysctl(ctx, "kern.osproductversion");
       } catch {
-        // Runtime release remains useful when sysctl is unavailable.
+        missing.push("kern.osproductversion");
       }
+      if (await exists(ctx, "/run/current-system")) systemManager = "nix-darwin";
     } else if (platform === "linux") {
+      let releaseId: string | undefined;
       try {
         const release = parseKeyValues(await readText(ctx, "/etc/os-release", 32 * 1024));
         distribution = release.PRETTY_NAME ?? release.NAME;
         osVersion = release.VERSION_ID;
+        distributionId = release.ID;
+        // ID_LIKE is empty on NixOS and space-separated elsewhere; empty is noise.
+        distributionLike =
+          release.ID_LIKE !== undefined && release.ID_LIKE.trim().length > 0
+            ? release.ID_LIKE
+            : undefined;
+        releaseId = release.ID;
       } catch {
-        // Distribution files are optional in containers.
+        missing.push("/etc/os-release");
       }
+      try {
+        const pid1 = (await readText(ctx, "/proc/1/comm", 256)).trim();
+        if (pid1.length > 0) initSystem = pid1;
+      } catch {
+        missing.push("/proc/1/comm");
+      }
+      if (
+        releaseId === "nixos" ||
+        (await exists(ctx, "/etc/NIXOS")) ||
+        (await exists(ctx, "/run/current-system"))
+      )
+        systemManager = "nixos";
     }
+    const nixStorePresent = await exists(ctx, "/nix/store");
     const data: SystemInfo = {
       platform,
       arch: os.arch(),
@@ -349,6 +479,11 @@ export async function collectSystem(context?: ProbeContext): Promise<ProbeResult
       runtimeVersion: Bun.version,
       ...(osVersion === undefined ? {} : { osVersion }),
       ...(distribution === undefined ? {} : { distribution }),
+      ...(distributionId === undefined ? {} : { distributionId }),
+      ...(distributionLike === undefined ? {} : { distributionLike }),
+      ...(initSystem === undefined ? {} : { initSystem }),
+      ...(nixStorePresent ? { nixStorePresent } : {}),
+      ...(systemManager === undefined ? {} : { systemManager }),
       uptimeSeconds: os.uptime(),
     };
     return {
@@ -359,13 +494,13 @@ export async function collectSystem(context?: ProbeContext): Promise<ProbeResult
       data,
       reason:
         osVersion === undefined && (platform === "darwin" || platform === "linux")
-          ? "platform version source unavailable; runtime kernel data reported"
+          ? `platform version source unavailable; runtime kernel data reported (missing: ${missing.join(", ") || "none"})`
           : undefined,
       source:
         platform === "darwin"
-          ? "node:os + sysctl"
+          ? "node:os + sysctl + /run/current-system"
           : platform === "linux"
-            ? "node:os + /etc/os-release"
+            ? "node:os + /etc/os-release + /proc/1/comm"
             : "node:os",
     };
   });
@@ -424,6 +559,63 @@ export async function collectCpuLoad(context?: ProbeContext): Promise<ProbeResul
   });
 }
 
+const SWAP_SIZE_UNITS: Readonly<Record<string, number>> = {
+  K: 1024,
+  M: 1024 ** 2,
+  G: 1024 ** 3,
+  T: 1024 ** 4,
+};
+
+function swapSizeBytes(value: string | undefined, unit: string | undefined): number | undefined {
+  const parsed = number(value);
+  const multiplier = unit === undefined ? undefined : SWAP_SIZE_UNITS[unit];
+  if (parsed === undefined || multiplier === undefined) return undefined;
+  return Math.round(parsed * multiplier);
+}
+
+/** Parse `total = 2048.00M  used = 425.75M  free = 1622.25M  (encrypted)`. */
+export function parseSwapusage(text: string): {
+  totalBytes?: number;
+  usedBytes?: number;
+  freeBytes?: number;
+} {
+  const match =
+    /total\s*=\s*([\d.]+)([KMGT])\s+used\s*=\s*([\d.]+)([KMGT])\s+free\s*=\s*([\d.]+)([KMGT])/.exec(
+      text,
+    );
+  if (match === null) return {};
+  const totalBytes = swapSizeBytes(match[1], match[2]);
+  const usedBytes = swapSizeBytes(match[3], match[4]);
+  const freeBytes = swapSizeBytes(match[5], match[6]);
+  return {
+    ...(totalBytes === undefined ? {} : { totalBytes }),
+    ...(usedBytes === undefined ? {} : { usedBytes }),
+    ...(freeBytes === undefined ? {} : { freeBytes }),
+  };
+}
+
+/** Parse vm_stat counters, converting pages with the header's own page size.
+ * Counter values are cumulative since boot; occupancy rows are current. */
+export function parseVmStat(text: string): {
+  pageSizeBytes?: number;
+  counters: Record<string, number>;
+} {
+  const pageSize = number(/page size of (\d+) bytes/.exec(text)?.[1]);
+  const counters: Record<string, number> = {};
+  for (const line of text.split("\n")) {
+    const match = /^([^:]+):\s+(\d+)\.?\s*$/.exec(line.trim());
+    if (match?.[1] !== undefined && match[2] !== undefined) {
+      const key = match[1].trim().toLowerCase().replace(/\s+/g, " ");
+      const value = Number(match[2]);
+      if (Number.isFinite(value)) counters[key] = value;
+    }
+  }
+  return {
+    ...(pageSize === undefined ? {} : { pageSizeBytes: pageSize }),
+    counters,
+  };
+}
+
 export async function collectMemory(context?: ProbeContext): Promise<ProbeResult<MemoryInfo>> {
   return probe("memory", "low", context, async (ctx) => {
     const totalBytes = os.totalmem();
@@ -435,6 +627,10 @@ export async function collectMemory(context?: ProbeContext): Promise<ProbeResult
         const availableBytes = bytesFromKiB(fields.MemAvailable);
         const swapTotalBytes = bytesFromKiB(fields.SwapTotal);
         const swapFreeBytes = bytesFromKiB(fields.SwapFree);
+        const swapUsedBytes =
+          swapTotalBytes !== undefined && swapFreeBytes !== undefined
+            ? swapTotalBytes - swapFreeBytes
+            : undefined;
         source = "node:os + /proc/meminfo";
         return {
           status: availableBytes === undefined ? "limited" : "ok",
@@ -443,6 +639,7 @@ export async function collectMemory(context?: ProbeContext): Promise<ProbeResult
             freeBytes,
             ...(availableBytes === undefined ? {} : { availableBytes }),
             ...(swapTotalBytes === undefined ? {} : { swapTotalBytes }),
+            ...(swapUsedBytes === undefined ? {} : { swapUsedBytes }),
             ...(swapFreeBytes === undefined ? {} : { swapFreeBytes }),
             source,
           },
@@ -459,15 +656,81 @@ export async function collectMemory(context?: ProbeContext): Promise<ProbeResult
       }
     }
     if (ctx.platform === "darwin") {
-      try {
-        const memsize = number(await darwinSysctl(ctx, "hw.memsize"));
-        if (memsize !== undefined) {
-          source = "node:os + sysctl";
-          return { status: "ok", data: { totalBytes: memsize, freeBytes, source }, source };
-        }
-      } catch {
-        // Runtime memory values are still safe and useful.
-      }
+      const missing: string[] = [];
+      const [memsizeResult, swapResult, pressureResult, vmStatResult] = await Promise.all([
+        darwinSysctl(ctx, "hw.memsize").then(
+          (value) => number(value),
+          () => undefined,
+        ),
+        darwinSysctl(ctx, "vm.swapusage").then(
+          (value) => parseSwapusage(value),
+          () => undefined,
+        ),
+        darwinSysctl(ctx, "kern.memorystatus_level").then(
+          (value) => number(value),
+          () => undefined,
+        ),
+        command(ctx, "vm_stat", []).then(
+          (output) => parseVmStat(output.stdout),
+          () => undefined,
+        ),
+      ]);
+      if (memsizeResult === undefined) missing.push("hw.memsize");
+      if (swapResult === undefined) missing.push("vm.swapusage");
+      if (pressureResult === undefined) missing.push("kern.memorystatus_level");
+      if (vmStatResult === undefined) missing.push("vm_stat");
+      source =
+        missing.length === 0 ? "node:os + sysctl + vm_stat" : "node:os + partial platform sources";
+      const swap = swapResult ?? {};
+      // Zabbix/psutil cross-platform formula: available = inactive + free
+      // pages, converted with the vm_stat header page size. This makes the
+      // Darwin memory shape symmetric with Linux MemAvailable.
+      const inactivePages = vmStatResult?.counters["pages inactive"];
+      const freePages = vmStatResult?.counters["pages free"];
+      const availableBytes =
+        inactivePages !== undefined &&
+        freePages !== undefined &&
+        vmStatResult?.pageSizeBytes !== undefined
+          ? (inactivePages + freePages) * vmStatResult.pageSizeBytes
+          : undefined;
+      const data: MemoryInfo = {
+        totalBytes: memsizeResult ?? totalBytes,
+        freeBytes,
+        ...(availableBytes === undefined ? {} : { availableBytes }),
+        ...(swap.totalBytes === undefined ? {} : { swapTotalBytes: swap.totalBytes }),
+        ...(swap.usedBytes === undefined ? {} : { swapUsedBytes: swap.usedBytes }),
+        ...(swap.freeBytes === undefined ? {} : { swapFreeBytes: swap.freeBytes }),
+        ...(pressureResult === undefined ? {} : { pressureFreePercent: pressureResult }),
+        ...(vmStatResult?.pageSizeBytes === undefined
+          ? {}
+          : { pageSizeBytes: vmStatResult.pageSizeBytes }),
+        ...(vmStatResult?.counters["pages occupied by compressor"] === undefined ||
+        vmStatResult.pageSizeBytes === undefined
+          ? {}
+          : {
+              compressorBytes:
+                vmStatResult.counters["pages occupied by compressor"] * vmStatResult.pageSizeBytes,
+            }),
+        ...(vmStatResult?.counters["compressions"] === undefined
+          ? {}
+          : { compressionsCumulative: vmStatResult.counters["compressions"] }),
+        ...(vmStatResult?.counters["pageouts"] === undefined
+          ? {}
+          : { pageoutsCumulative: vmStatResult.counters["pageouts"] }),
+        ...(vmStatResult?.counters["swapouts"] === undefined
+          ? {}
+          : { swapoutsCumulative: vmStatResult.counters["swapouts"] }),
+        source,
+      };
+      return {
+        status: missing.length === 0 ? "ok" : "limited",
+        data,
+        reason:
+          missing.length === 0
+            ? undefined
+            : `platform memory sources incomplete: ${missing.join(", ")}`,
+        source,
+      };
     }
     return {
       status: "limited",
@@ -487,40 +750,125 @@ function parseMeminfo(text: string): Record<string, string> {
   return result;
 }
 
-function parseProcesses(text: string, maxItems: number): ProcessInfo[] {
+/** Parse ps elapsed time into seconds. Accepts Darwin `etime` shapes
+ * (`dd-hh:mm:ss`, `hh:mm:ss`, `mm:ss`) and Linux `etimes` plain seconds. */
+export function parseElapsedSeconds(text: string | undefined): number | undefined {
+  if (text === undefined) return undefined;
+  const trimmed = text.trim();
+  if (/^\d+$/.test(trimmed)) return Number(trimmed);
+  const match = /^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)$/.exec(trimmed);
+  if (match === null) return undefined;
+  const days = Number(match[1] ?? 0);
+  const hours = Number(match[2] ?? 0);
+  const minutes = Number(match[3]);
+  const seconds = Number(match[4]);
+  if (![days, hours, minutes, seconds].every(Number.isFinite)) return undefined;
+  return days * 86400 + hours * 3600 + minutes * 60 + seconds;
+}
+
+function parseProcessRows(text: string): ProcessInfo[] {
   const rows: ProcessInfo[] = [];
   for (const line of text.split("\n")) {
     const fields = line.trim().split(/\s+/);
-    if (fields.length < 7 || !/^\d+$/.test(fields[0] ?? "")) continue;
+    if (fields.length < 8 || !/^\d+$/.test(fields[0] ?? "")) continue;
     const pid = Number(fields[0]);
-    const parentPid = number(fields[1]);
-    const cpuPercent = number(fields[2]);
-    const memoryPercent = number(fields[3]);
-    const residentKb = number(fields[4]);
+    const userId = number(fields[1]);
+    const parentPid = number(fields[2]);
+    const cpuPercent = number(fields[3]);
+    const memoryPercent = number(fields[4]);
+    const residentKb = number(fields[5]);
     if (!Number.isFinite(pid)) continue;
+    const elapsedSeconds = parseElapsedSeconds(fields[7]);
     rows.push({
       pid,
+      ...(userId === undefined ? {} : { userId }),
       ...(parentPid === undefined ? {} : { parentPid }),
       ...(cpuPercent === undefined ? {} : { cpuPercent }),
       ...(memoryPercent === undefined ? {} : { memoryPercent }),
       ...(residentKb === undefined ? {} : { residentBytes: residentKb * 1024 }),
-      ...(fields[5] === undefined ? {} : { state: fields[5] }),
-      ...(fields[6] === undefined ? {} : { elapsed: fields[6] }),
-      command: fields.slice(7).join(" ") || "unknown",
+      ...(fields[6] === undefined ? {} : { state: fields[6] }),
+      ...(fields[7] === undefined ? {} : { elapsed: fields[7] }),
+      ...(elapsedSeconds === undefined ? {} : { elapsedSeconds }),
+      command: fields.slice(8).join(" ") || "unknown",
     });
-    if (rows.length >= maxItems) break;
   }
   return rows;
 }
 
+/** Group key: the first `.app` bundle in the executable path (so helpers and
+ * plugin containers inside a bundle merge into the owning app), otherwise the
+ * executable basename. */
+export function processGroupKey(command: string): string {
+  const bundle = /([^/]+)\.app(?:\/|$)/.exec(command);
+  if (bundle?.[1] !== undefined) return bundle[1];
+  const base = command.split("/").at(-1)?.trim();
+  return base === undefined || base.length === 0 ? "unknown" : base;
+}
+
+export function aggregateProcessGroups(rows: readonly ProcessInfo[]): ProcessGroup[] {
+  const groups = new Map<
+    string,
+    {
+      processCount: number;
+      totalResidentBytes: number;
+      totalCpuPercent: number;
+      maxResidentBytes: number;
+    }
+  >();
+  for (const row of rows) {
+    const key = processGroupKey(row.command);
+    const group = groups.get(key) ?? {
+      processCount: 0,
+      totalResidentBytes: 0,
+      totalCpuPercent: 0,
+      maxResidentBytes: 0,
+    };
+    group.processCount += 1;
+    group.totalResidentBytes += row.residentBytes ?? 0;
+    group.totalCpuPercent += row.cpuPercent ?? 0;
+    group.maxResidentBytes = Math.max(group.maxResidentBytes, row.residentBytes ?? 0);
+    groups.set(key, group);
+  }
+  return [...groups.entries()]
+    .map(([key, group]) => ({ key, ...group }))
+    .sort((a, b) => b.totalResidentBytes - a.totalResidentBytes);
+}
+
+function byCpuDesc(a: ProcessInfo, b: ProcessInfo): number {
+  return (b.cpuPercent ?? 0) - (a.cpuPercent ?? 0);
+}
+
+function byMemoryDesc(a: ProcessInfo, b: ProcessInfo): number {
+  return (b.residentBytes ?? 0) - (a.residentBytes ?? 0);
+}
+
+const TOP_LIST_CAP = 25;
+const GROUP_CAP = 15;
+
+export function selectProcessSnapshot(
+  rows: readonly ProcessInfo[],
+  cap = TOP_LIST_CAP,
+): ProcessSnapshot {
+  const topByCpu = [...rows].sort(byCpuDesc).slice(0, cap);
+  const topByMemory = [...rows].sort(byMemoryDesc).slice(0, cap);
+  const groups = aggregateProcessGroups(rows).slice(0, GROUP_CAP);
+  return {
+    totalCount: rows.length,
+    cpuSemantic: "lifetime-average",
+    topByCpu,
+    topByMemory,
+    groups,
+  };
+}
+
 export async function collectProcesses(
   context?: ProbeContext,
-): Promise<ProbeResult<readonly ProcessInfo[]>> {
+): Promise<ProbeResult<ProcessSnapshot>> {
   return probe("processes", "medium", context, async (ctx) => {
     const args =
       ctx.platform === "darwin"
-        ? ["-axo", "pid=,ppid=,pcpu=,pmem=,rss=,state=,etime=,comm="]
-        : ["-eo", "pid=,ppid=,pcpu=,pmem=,rss=,state=,etimes=,comm="];
+        ? ["-axo", "pid=,uid=,ppid=,pcpu=,pmem=,rss=,state=,etime=,comm="]
+        : ["-eo", "pid=,uid=,ppid=,pcpu=,pmem=,rss=,state=,etimes=,comm="];
     let output: CommandOutput;
     try {
       output = await command(ctx, "ps", args);
@@ -533,18 +881,20 @@ export async function collectProcesses(
         source: "ps",
       };
     }
-    const rows = parseProcesses(output.stdout, ctx.maxItems);
+    const rows = parseProcessRows(output.stdout);
     if (rows.length === 0)
       return {
         status: "limited",
-        data: rows,
         reason: "process output was empty or had an unsupported format",
         source: "ps",
       };
+    const truncated = rows.length >= 4096;
     return {
-      status: rows.length >= ctx.maxItems ? "limited" : "ok",
-      data: rows,
-      reason: rows.length >= ctx.maxItems ? `capped at ${ctx.maxItems} processes` : undefined,
+      status: truncated ? "limited" : "ok",
+      data: selectProcessSnapshot(rows),
+      reason: truncated
+        ? "process listing hit the output bound; ranking may be incomplete"
+        : undefined,
       source: "ps",
     };
   });
@@ -766,5 +1116,6 @@ export async function collectAll(context?: ProbeContext): Promise<readonly Probe
     collectStorage(context),
     collectNetworkInterfaces(context),
     collectBattery(context),
+    collectPowerAssertions(context),
   ]);
 }
