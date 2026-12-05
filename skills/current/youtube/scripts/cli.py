@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.14"
-# dependencies = []
+# dependencies = ["requests>=2.32", "defusedxml>=0.7"]  # for transcript_harvest.py
 # ///
 """YouTube Data API CLI: headless OAuth bootstrap and playlist management.
 
