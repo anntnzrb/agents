@@ -29,13 +29,13 @@ def run(command: list[str], *, cwd: Path, env: dict[str, str] | None = None) -> 
     print(f"+ {' '.join(command)}", flush=True)
     subprocess.run(command, cwd=cwd, env=env, check=True, timeout=1200)
 
+
 FORBIDDEN_SYNC_IMPORT = re.compile(
-    r'''(?:from\s+|import\s*\(\s*|^\s*import\s+)[^"\n]*["'](node:[^"']+)["']'''
+    r"""(?:from\s+|import\s*\(\s*|^\s*import\s+)[^"\n]*["'](node:[^"']+)["']"""
 )
 FORBIDDEN_SYNC_API = re.compile(
-    r'''Bun\.file\s*\(|process\.env\b|console\.\w+\s*\(|Date\.now\s*\(|\bfetch\s*\('''
+    r"""Bun\.file\s*\(|process\.env\b|console\.\w+\s*\(|Date\.now\s*\(|\bfetch\s*\("""
 )
-
 
 
 def sync_architecture(root: Path) -> None:

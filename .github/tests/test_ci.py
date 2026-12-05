@@ -537,7 +537,11 @@ def architecture(root: Path) -> subprocess.CompletedProcess[str]:
 
 
 def test_sync_architecture_allows_host_apis_in_platform_layer(tmp_path: Path) -> None:
-    write(tmp_path, "sync/src/platform/Host.ts", 'const env = process.env\nimport "node:fs"\n')
+    write(
+        tmp_path,
+        "sync/src/platform/Host.ts",
+        'const env = process.env\nimport "node:fs"\n',
+    )
     write(tmp_path, "sync/src/domain/value.ts", "export const value = 1\n")
     result = architecture(tmp_path)
     assert result.returncode == 0, result.stderr
@@ -545,7 +549,11 @@ def test_sync_architecture_allows_host_apis_in_platform_layer(tmp_path: Path) ->
 
 @pytest.mark.parametrize(
     "source",
-    ['import "node:fs"', "const value = Bun.file(path)", "const value = process.env.HOME"],
+    [
+        'import "node:fs"',
+        "const value = Bun.file(path)",
+        "const value = process.env.HOME",
+    ],
 )
 def test_sync_architecture_rejects_direct_host_io_outside_platform(
     tmp_path: Path, source: str
