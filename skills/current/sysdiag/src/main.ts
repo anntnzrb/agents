@@ -181,7 +181,7 @@ function collectReport(
     const observations: readonly Observation[] = baseline.observations;
     return {
       schemaVersion: "1",
-      reportId: `system-audit-${startedAt}`,
+      reportId: `sysdiag-${startedAt}`,
       startedAt,
       completedAt,
       hostScope: "local",
@@ -225,7 +225,7 @@ function capabilitiesReport(): Effect.Effect<AuditReport, never> {
     }));
     return {
       schemaVersion: "1",
-      reportId: `system-audit-${startedAt}`,
+      reportId: `sysdiag-${startedAt}`,
       startedAt,
       completedAt: new Date().toISOString(),
       hostScope: "local",
@@ -322,7 +322,7 @@ function alias(name: string, selection: Exclude<ProbeSelection, "all">) {
   );
 }
 
-const app = Command.make("system-audit").pipe(
+const app = Command.make("sysdiag").pipe(
   Command.withSubcommands([
     snapshot,
     doctor,

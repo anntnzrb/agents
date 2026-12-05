@@ -1,10 +1,10 @@
 ---
-name: system-audit
-description: "Use when system audit/diagnosis: TypeScript/Bun Unix on Darwin/Linux; slow, power, CPU, memory, network, storage."
+name: sysdiag
+description: "Use for sysdiag system diagnosis: TypeScript/Bun Unix on Darwin/Linux; slow, power, CPU, memory, network, storage."
 license: AGPL-3.0-or-later
 ---
 
-# System audit skill
+# Sysdiag skill
 
 Build an evidence-first, read-mostly cross-platform Unix audit CLI. This skill guides diagnosis and contains the executable CLI, including its implementation and patching guidance. Keep the user’s question visible: collect the smallest useful evidence, explain likely causes and confidence, and show the next safe action.
 

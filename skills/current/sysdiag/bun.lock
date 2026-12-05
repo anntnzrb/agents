@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "system-audit",
+      "name": "sysdiag",
       "dependencies": {
         "@effect/platform-bun": "^4.0.0",
         "effect": "^4.0.0",

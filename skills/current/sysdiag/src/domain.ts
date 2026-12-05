@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-/** Stable domain contracts for the system-audit collector.
+/** Stable domain contracts for the sysdiag collector.
  *
  * These are deliberately plain data types. They can be returned from an
  * Effect program, serialized as JSON, or consumed by a different renderer
