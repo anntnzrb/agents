@@ -326,7 +326,9 @@ function capabilitiesReport(): Effect.Effect<AuditReport, never> {
 function writeJson(value: unknown): Effect.Effect<void, unknown, Stdio.Stdio> {
   return Effect.gen(function* () {
     const stdio = yield* Stdio.Stdio;
-    const text = `${JSON.stringify(value)}\n`;
+    // Pretty-printed by design: the primary consumer is an agent reading tool
+    // output, not a byte-counting pipe. The JSON stays valid for jq either way.
+    const text = `${JSON.stringify(value, null, 2)}\n`;
     yield* Stream.run(Stream.make(text), stdio.stdout({ endOnDone: false }));
   });
 }

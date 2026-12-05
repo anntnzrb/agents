@@ -8,24 +8,27 @@ Read this reference before designing commands, orchestrating diagnosis, changing
 - **doctor**: the same bounded, read-only collector set as `snapshot`, presented for diagnosis. It does not silently add expensive probes, remediate, or run active network checks.
 - **explain**: reads a supplied JSON report file and wraps it for interpretation without recollecting the host.
 - **capabilities**: shows the current registry of implemented, partial, and unavailable measurements. Registry identifiers are not necessarily invocable commands.
-- **focused aliases**: `cpu`, `memory`, `storage`, `network`, and `battery` collect one implemented collector together with the baseline.
+- **focused aliases**: `cpu`, `memory`, `storage`, `network`, `battery`, and `processes` collect one implemented collector together with the baseline.
+- **disk-usage**: an opt-in, high-cost, bounded depth-1 `du` scan of well-known hot spots (home, Library/caches on Darwin, home/XDG caches on Linux). It runs depth-1 scans in parallel with per-root timeouts, keeps partial output on timeout, and marks incomplete scans instead of fabricating completeness. It never runs inside `snapshot` or `doctor`; invoking the command is the consent.
+- **clean**: explicit remediation, never part of any report. With no target argument it is the dry-run plan: it measures each applicable registry target and deletes nothing. With a target id or `all` it executes. Two target kinds exist: home-relative cache paths deleted after verification that the resolved parent stays inside the user home (symlink escapes are refused), and store-manager commands (nix garbage collection, Homebrew cleanup) executed as the proper tool because hand-deleting store paths corrupts them. Output is the audit record: per-target status, verified freed bytes when measurable, and tool output tails. The registry contains only regenerable targets; arbitrary user paths are never accepted, and there is no flag that widens the set.
 
 The executable does not currently implement shared flags. Do not document `--json`, `--pretty`, `--timeout`, `--since`, `--interval`, `--duration`, `--max-items`, `--offline`, `--redact`, `--verbose`, or `--quiet` as accepted command-line options. JSON is the CLI's only output format, including errors.
 
-`watch`, `system`, `load`, `processes`, `filesystem`, `io`, `interfaces`, `addresses`, `routes`, `sockets`, `dns`, `latency`, `power`, `thermal`, `services`, `security`, `resources`, and `where-to-look` are future/unsupported commands. Route a request for one of these as unsupported or to a supported nearest command; do not present its guidance below as executable behavior.
-
+`watch`, `system`, `load`, `filesystem`, `io`, `interfaces`, `addresses`, `routes`, `sockets`, `dns`, `latency`, `power`, `thermal`, `services`, `security`, `resources`, and `where-to-look` are future/unsupported commands. Route a request for one of these as unsupported or to a supported nearest command; do not present its guidance below as executable behavior.
 
 ## Safety and consent matrix
 
-| Probe class | Default | Consent/guardrail |
-|---|---|---|
-| OS/runtime, CPU count, uptime, load, memory totals | allowed | bounded timeout |
-| Process list, filesystem/mount metadata, interface metadata | allowed | redact names/addresses as configured; cap rows |
-| Recursive `du`, file scans, detailed disk inventory | off | explicit path, max depth/bytes, cancellation |
-| Ping, DNS query, route trace, network-quality, throughput | off | explain destination/data/traffic and require consent |
-| `powermetrics`, sustained thermal/frequency sampling | off | explain privilege/CPU cost; bounded duration and consent |
-| Logs, journal, service-manager inspection | off unless asked | narrow source/time window, bounded lines, redact |
-| Remediation (kill, write, route/DNS/power changes) | never in diagnosis | separate command, dry-run, explicit confirmation and audit log |
+| Probe class                                                                             | Default               | Consent/guardrail                                                                                             |
+| --------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------- |
+| OS/runtime, CPU count, uptime, load, memory totals                                      | allowed               | bounded timeout                                                                                               |
+| Memory pressure sources (kern.memorystatus_level, vm.swapusage, vm_stat, /proc/meminfo) | allowed               | bounded timeout                                                                                               |
+| Process list, filesystem/mount metadata, interface metadata                             | allowed               | redact names/addresses as configured; numeric uid only, never user names; top-N ranked rows                   |
+| Depth-1 `du` scans of well-known hot spots                                              | explicit command only | the `disk-usage` command itself is consent; bounded depth/bytes, per-root timeout, partial results on timeout |
+| Recursive `du` beyond depth 1, arbitrary-path file scans, detailed disk inventory       | off                   | explicit user path, max depth/bytes, cancellation; not implemented                                            |
+| Ping, DNS query, route trace, network-quality, throughput                               | off                   | explain destination/data/traffic and require consent                                                          |
+| `powermetrics`, sustained thermal/frequency sampling                                    | off                   | explain privilege/CPU cost; bounded duration and consent                                                      |
+| Logs, journal, service-manager inspection                                               | off unless asked      | narrow source/time window, bounded lines, redact                                                              |
+| Remediation (kill, write, route/DNS/power changes)                                      | never in diagnosis    | the `clean` command implements cache remediation: dry-run plan by default, explicit target selection as consent, audit-record output; process/system mutation remains unimplemented |
 
 An unavailable permission is not permission to escalate. Do not use `sudo` automatically. If an operation could reveal credentials, private addresses, user names, command arguments, or file contents, ask for a narrower scope or redact it.
 

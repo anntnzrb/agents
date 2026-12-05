@@ -29,9 +29,9 @@ The CLI emits JSON only, including errors. Supported commands are `snapshot`, `d
 2. Detect platform/runtime facts and collect only the runtime, read-only OS sources selected by the command.
 3. Run the selected collectors with bounded subprocesses and output; `snapshot` and `doctor` run their independent collectors together.
 4. Normalize observations into typed facts with source, timestamp, units, freshness, confidence, and redaction metadata.
-5. Expose observations, limitations, hypotheses, and safe follow-up guidance without asserting a root cause from a point-in-time report.
+5. Correlate probe data into ranked hypotheses and safe next actions; expose observations, limitations, and confidence without asserting a root cause from a point-in-time report.
 6. Emit the JSON report and keep skipped, limited, and collection-error results distinct.
-7. Read `references/operations.md` for the supported command contract, safety rules, evidence schema, and future-scope routing.
+7. Read `references/operations.md` for the supported command contract, safety rules, evidence schema, correlation rules, and future-scope routing.
 
 ## Supported commands and unsupported scope
 

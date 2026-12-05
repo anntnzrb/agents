@@ -1095,14 +1095,184 @@ export async function collectBattery(
         reason: "no battery devices reported by sysfs",
         source: "/sys/class/power_supply",
       };
+    const batteryEntries = entries.filter((entry) => entry.startsWith("BAT")).length;
     return {
-      status:
-        entries.filter((entry) => entry.startsWith("BAT")).length > batteries.length
-          ? "limited"
-          : "ok",
+      status: batteryEntries > batteries.length ? "limited" : "ok",
       data: batteries,
-      reason: entries.length > batteries.length ? `capped at ${ctx.maxItems} batteries` : undefined,
+      reason:
+        batteryEntries > batteries.length
+          ? `capped at ${ctx.maxItems} of ${batteryEntries} batteries`
+          : undefined,
       source: "/sys/class/power_supply",
+    };
+  });
+}
+
+/** Parse `du -k` style output lines: `<kibibytes>\t<path>` or `<kibibytes>  <path>`. */
+export function parseDuOutput(text: string): DiskUsageEntry[] {
+  const entries: DiskUsageEntry[] = [];
+  for (const line of text.split("\n")) {
+    const match = /^\s*(\d+)\s+(\/.*)$/.exec(line);
+    if (match?.[1] === undefined || match[2] === undefined) continue;
+    const kibibytes = Number(match[1]);
+    if (!Number.isFinite(kibibytes)) continue;
+    entries.push({ path: match[2], bytes: kibibytes * 1024 });
+  }
+  return entries.sort((a, b) => b.bytes - a.bytes);
+}
+
+export interface DiskUsageOptions extends ProbeContext {
+  /** Override the subprocess runner in tests; production uses the bounded runner. */
+  run?: (argv: readonly string[], overrides: { timeoutMs: number }) => Promise<CommandResult>;
+  homeDir?: string;
+}
+
+const DU_ROOT_TIMEOUT_MS = 60_000;
+
+/** Opt-in, high-cost bounded `du` scan of well-known disk-usage hot spots.
+ * Runs depth-1 scans in parallel; partial output is kept on timeout and the
+ * scan is marked incomplete rather than fabricated as complete. This probe is
+ * never part of `snapshot`/`doctor`; it runs only on explicit invocation. */
+export async function collectDiskUsage(
+  context?: DiskUsageOptions,
+): Promise<ProbeResult<DiskUsageInfo>> {
+  const injectedRun = context?.run;
+  const homeOverride = context?.homeDir;
+  return probe("disk-usage", "high", context, async (ctx) => {
+    const home = homeOverride ?? os.homedir();
+    const roots =
+      ctx.platform === "darwin"
+        ? [
+            home,
+            `${home}/Library`,
+            `${home}/Library/Caches`,
+            `${home}/Library/Logs`,
+            `${home}/Library/Developer`,
+            `${home}/.cache`,
+          ]
+        : [home, `${home}/.cache`, `${home}/.local/share`, `${home}/.local/state`];
+    const run = injectedRun ?? runCommand;
+    const scans = await Promise.all(
+      roots.map(async (root): Promise<DiskUsageScan> => {
+        const executable = await resolveExecutable("du").catch(() => null);
+        if (executable === null) return { root, complete: false, entries: [] };
+        const result = await run([executable, "-xkd", "1", root], {
+          timeoutMs: DU_ROOT_TIMEOUT_MS,
+        });
+        if (
+          (result.status === "not-found" || result.status === "error") &&
+          result.stdout.length === 0
+        )
+          return { root, complete: false, entries: [] };
+        const entries = parseDuOutput(result.stdout).filter((entry) => entry.path !== root);
+        return {
+          root,
+          complete: result.status === "ok",
+          entries: entries.slice(0, ctx.maxItems),
+        };
+      }),
+    );
+    // A root with no entries that did not complete is absent, not incomplete:
+    // most hosts lack some hot spots (e.g. ~/Library/Developer), and an absent
+    // directory is not evidence of a scan failure.
+    const reported = scans.filter((scan) => scan.entries.length > 0 || scan.complete);
+    const incomplete = reported.filter((scan) => !scan.complete);
+    if (reported.length === 0)
+      return {
+        status: "error",
+        reason: "no disk-usage data could be collected from any root",
+        source: "du",
+      };
+    return {
+      status: incomplete.length > 0 ? "limited" : "ok",
+      data: {
+        scans: reported,
+        note: "depth-1 sizes in bytes, same-filesystem only (-x); entries are direct children of each scan root",
+      },
+      reason:
+        incomplete.length > 0
+          ? `incomplete scan roots (timeout or denied): ${incomplete.map((scan) => scan.root).join(", ")}`
+          : undefined,
+      source: "du",
+    };
+  });
+}
+
+/** Parse `pmset -g assertions`: system-wide prevention flags plus the
+ * per-process assertion lines `pid N(name): [hex] hh:mm:ss Type named: "..."`. */
+export function parsePowerAssertions(text: string): {
+  flags: Record<string, boolean>;
+  assertions: PowerAssertion[];
+} {
+  const flags: Record<string, boolean> = {};
+  const assertions: PowerAssertion[] = [];
+  for (const line of text.split("\n")) {
+    const flag = /^\s{3}(\w+)\s+(\d)\s*$/.exec(line);
+    if (flag?.[1] !== undefined && flag[2] !== undefined) {
+      flags[flag[1]] = flag[2] === "1";
+      continue;
+    }
+    const assertion =
+      /^\s*pid\s+(\d+)\(([^)]*)\):\s*\[[^\]]*\]\s*[\d:]+\s+(\w+)\s+named:\s*"([^"]*)"/.exec(line);
+    if (assertion?.[1] !== undefined) {
+      const pid = Number(assertion[1]);
+      if (!Number.isFinite(pid)) continue;
+      assertions.push({
+        pid,
+        process: assertion[2] ?? "unknown",
+        type: assertion[3] ?? "unknown",
+        name: assertion[4] ?? "",
+      });
+    }
+  }
+  return { flags, assertions };
+}
+
+export async function collectPowerAssertions(
+  context?: ProbeContext,
+): Promise<ProbeResult<PowerAssertionsInfo>> {
+  return probe("power.assertions", "low", context, async (ctx) => {
+    if (ctx.platform !== "darwin")
+      return {
+        status: "skipped",
+        reason: "power assertions are only implemented for Darwin",
+        source: "platform capability",
+      };
+    let output: CommandOutput;
+    try {
+      output = await command(ctx, "pmset", ["-g", "assertions"]);
+    } catch (error) {
+      if (error instanceof Unavailable)
+        return { status: "skipped", reason: error.message, source: "pmset" };
+      return {
+        status: "error",
+        reason: error instanceof Error ? error.message : "power assertion listing failed",
+        source: "pmset",
+      };
+    }
+    const parsed = parsePowerAssertions(output.stdout);
+    const data: PowerAssertionsInfo = {
+      ...(parsed.flags["PreventSystemSleep"] === undefined
+        ? {}
+        : { preventSystemSleep: parsed.flags["PreventSystemSleep"] }),
+      ...(parsed.flags["PreventUserIdleSystemSleep"] === undefined
+        ? {}
+        : { preventUserIdleSystemSleep: parsed.flags["PreventUserIdleSystemSleep"] }),
+      ...(parsed.flags["PreventUserIdleDisplaySleep"] === undefined
+        ? {}
+        : { preventUserIdleDisplaySleep: parsed.flags["PreventUserIdleDisplaySleep"] }),
+      assertions: parsed.assertions.slice(0, ctx.maxItems),
+      totalCount: parsed.assertions.length,
+      source: "pmset",
+    };
+    return {
+      status: parsed.assertions.length > ctx.maxItems ? "limited" : "ok",
+      data,
+      reason:
+        parsed.assertions.length > ctx.maxItems
+          ? `capped at ${ctx.maxItems} assertions`
+          : undefined,
+      source: "pmset",
     };
   });
 }
