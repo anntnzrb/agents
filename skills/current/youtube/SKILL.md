@@ -1,6 +1,6 @@
 ---
 name: youtube
-description: "Use when downloading YouTube media or subtitles via yt-dlp, or for YouTube Data API playlist, video, or search tasks."
+description: "Use for YouTube media downloads, transcript mass-harvesting, or Data API playlist, video, and search tasks."
 license: AGPL-3.0-or-later
 metadata:
   author: anntnzrb
@@ -17,8 +17,10 @@ metadata, and search.
 
 Before every operation, run `yt-dlp --version`. If unavailable, quit; the user
 installs it manually. For subtitle downloads YouTube rate-limits datacenter and
-residential IPs quickly (HTTP 429); `--cookies-from-browser <browser>` with an
-active YouTube session is the reliable workaround.
+residential IPs quickly (HTTP 429). `--cookies-from-browser` is NOT a reliable
+workaround on Chromium browsers (Chrome/Edge 127+ use app-bound encryption that
+yt-dlp cannot decrypt); on any bulk caption job use the transcript harvester
+instead of yt-dlp.
 
 For specific options or unfamiliar requests, fetch the reference and search it:
 
@@ -27,6 +29,25 @@ curl -s https://raw.githubusercontent.com/yt-dlp/yt-dlp/refs/heads/master/README
 ```
 
 Simple requests run directly with known options; complex ones fetch docs first.
+
+## Mass transcripts and metadata (scripts/transcript_harvest.py)
+
+For more than a handful of videos, never loop yt-dlp: it fires four to six
+requests per video and trips HTTP 429 within about ten caption fetches. The
+harvester uses two requests per video through the innertube API with adaptive
+pacing, checkpoint resume, and honest 429 handling:
+
+```bash
+uv run --script <skill-dir>/scripts/transcript_harvest.py transcripts ids.txt outdir
+uv run --script <skill-dir>/scripts/transcript_harvest.py meta ids.txt outdir
+```
+
+List a channel's videos first with
+`yt-dlp --flat-playlist --dump-single-json "https://www.youtube.com/@HANDLE/videos"`
+(plus `/shorts` and `/streams`); listing is not rate-limited. Read
+`references/transcript-harvest.md` before any bulk run: it carries the measured
+endpoint behavior, the verified dead ends, and the fallback ladder for when
+timedtext is already blocked.
 
 ## Data API operations (scripts/cli.py)
 
@@ -66,6 +87,7 @@ Commands:
 | Need | Read | When |
 | --- | --- | --- |
 | Endpoint map, quota costs, platform gotchas, extension recipe | `references/youtube-data-api.md` | Extending the CLI or needing endpoint details |
+| Rate-limit anatomy, verified dead ends, fallback ladder, pacing | `references/transcript-harvest.md` | Any bulk transcript or metadata run, or a caption HTTP 429 |
 
 ## Credentials
 
