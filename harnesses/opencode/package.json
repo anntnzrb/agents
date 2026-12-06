@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@opencode/plugin": "2.4.2"
+    "@opencode/plugin": "2.4.4"
   },
   "devDependencies": {
     "@types/node": "26.6.11"
