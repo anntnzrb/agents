@@ -17,6 +17,8 @@
       "database": "espoltecherp_work_20261128",
       "modules": [
         "admin_units",
+        "budget",
+        "budget_hr",
         "contact_extension",
         "crm_espol",
         "custom_event_ticket",
