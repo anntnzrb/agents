@@ -20,7 +20,6 @@ Usage:
 Environment:
   N8N_BASE_URL   Base URL like http://localhost:5678
   N8N_API_KEY    API key for X-N8N-API-KEY header
-  N8N_ENV_FILE   Optional env file override
 """
 
 import argparse
@@ -33,7 +32,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn, TypeIs
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable
 
 import httpx2
 
@@ -92,48 +91,8 @@ def _require_env(name: str, value: str | None) -> str:
     return value
 
 
-def _env_candidates() -> Iterable[Path]:
-    env_file = os.getenv("N8N_ENV_FILE")
-    if env_file:
-        yield Path(env_file).expanduser()
-
-    skills_dir = os.getenv("SKILLS_DIR")
-    if skills_dir:
-        yield Path(skills_dir).expanduser() / "n8n" / ".env"
-
-    for parent in (Path.cwd(), *Path.cwd().parents):
-        yield parent / "skills" / "n8n" / ".env"
-
-
-def _load_env_file() -> None:
-    if os.getenv("N8N_BASE_URL") and os.getenv("N8N_API_KEY"):
-        return
-
-    for path in _env_candidates():
-        if not path.is_file():
-            continue
-        try:
-            lines = path.read_text(encoding="utf-8").splitlines()
-        except OSError:
-            continue
-        for raw_line in lines:
-            line = raw_line.strip()
-            if not line or line.startswith("#"):
-                continue
-            if line.startswith("export "):
-                line = line[7:].strip()
-            key, sep, value = line.partition("=")
-            if sep == "":
-                continue
-            key = key.strip()
-            value = value.strip().strip('"').strip("'")
-            _ = os.environ.setdefault(key, value)
-        return
-
-
 def load_config(args: argparse.Namespace) -> Config:
     """Build connection settings from flags with environment fallback."""
-    _load_env_file()
     base_url = _optional_str(args, "base_url") or os.getenv("N8N_BASE_URL")
     api_key = _optional_str(args, "api_key") or os.getenv("N8N_API_KEY")
     return Config(
