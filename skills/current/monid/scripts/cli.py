@@ -13,25 +13,79 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from http import HTTPStatus
+from math import isfinite
 from pathlib import Path
 from time import monotonic, sleep
-from typing import cast
+from typing import TYPE_CHECKING, Literal, Never, TypedDict, cast, override
 from urllib.parse import urlencode, urlsplit
 
 import httpx2
 
+if TYPE_CHECKING:
+    from _typeshed import SupportsWrite
+
+SCHEMA = "monid.cli/v1"
 BASE_URL = "https://api.monid.ai"
 ACTIVE = ("READY", "RUNNING", "STOPPING")
 REQUEST_TIMEOUT = 30
 type JsonObject = dict[str, object]
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Error:
+    """Machine classification and optional details for a failed command."""
+
+    code: str
+    message: str | None = None
+    http_status: int | None = None
+
+
+class StatusRecovery(TypedDict):
+    """Recovery through the known run ID."""
+
+    action: Literal["status"]
+    runId: str
+
+
+class RetryRecovery(TypedDict):
+    """Recovery through the caller's original submission."""
+
+    action: Literal["retry_same_key"]
+
+
+type Recovery = StatusRecovery | RetryRecovery
+
+
 class UsageError(ValueError):
     """Invalid arguments, credentials, or configuration."""
 
 
+class MissingCredentialsError(UsageError):
+    """Workspace credentials are unavailable."""
+
+
 class ApiError(Exception):
     """Invalid or unavailable API response."""
+
+    def __init__(self, http_status: int) -> None:
+        """Retain the HTTP status when a response has no usable body."""
+        super().__init__("expected a JSON object")
+        self.http_status: int = http_status
+
+
+class Parser(argparse.ArgumentParser):
+    """Render argparse outcomes using the CLI protocol."""
+
+    @override
+    def error(self, message: str) -> Never:
+        raise UsageError(message)
+
+    @override
+    def print_help(self, file: SupportsWrite[str] | None = None) -> None:
+        if file is None:
+            _ = emit(0, data={"help": self.format_help()})
+        else:
+            super().print_help(file)
 
 
 class Args(argparse.Namespace):
@@ -71,8 +125,9 @@ class Reply:
 
 def positive(value: str) -> int:
     """Parse a positive integer."""
-    if (amount := int(value)) < 1:
-        raise argparse.ArgumentTypeError("expected a positive integer")
+    amount = int(value)
+    if not 1 <= amount <= sys.maxsize:
+        raise argparse.ArgumentTypeError("expected a positive machine-sized integer")
     return amount
 
 
@@ -103,7 +158,7 @@ def idempotency_key(value: str) -> str:
 
 def parse_args() -> Args:
     """Define the supported catalog and wallet operations."""
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = Parser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     catalog = commands.add_parser("catalog", help="search the public catalog")
     discover = commands.add_parser("discover", help="rank endpoints by meaning")
@@ -211,9 +266,7 @@ def request(
         body = parse_object(raw)
     except (TypeError, ValueError) as exc:
         if response.status_code != HTTPStatus.TOO_MANY_REQUESTS:
-            raise ApiError(
-                f"HTTP {response.status_code}: expected a JSON object"
-            ) from exc
+            raise ApiError(response.status_code) from exc
         raw = '{"errorCode":"RATE_LIMITED"}'
         body = {"errorCode": "RATE_LIMITED"}
     return Reply(response.status_code, raw, body, response.headers.get("Retry-After"))
@@ -239,27 +292,51 @@ def run_content(args: Args) -> str:
     return "".join(parts) + "}"
 
 
-def retry_delay(value: str | None) -> float:
-    """Read Retry-After seconds or an HTTP date."""
+def retry_after_seconds(value: str | None) -> float | None:
+    """Decode Retry-After seconds or an HTTP date."""
     if value is None:
-        return 1
+        return None
     try:
         if value.isascii() and value.isdecimal():
-            return float(value)
+            seconds = float(value)
+            return seconds if isfinite(seconds) else None
         date = parsedate_to_datetime(value)
         return max(
-            0,
+            0.0,
             (
                 date.replace(tzinfo=date.tzinfo or UTC) - datetime.now(UTC)
             ).total_seconds(),
         )
     except ValueError, OverflowError:
-        return 1
+        return None
 
 
-def emit(reply: Reply) -> None:
-    """Write the response independently of the HTTP or provider outcome."""
-    print(reply.raw)
+def emit(
+    exit_code: int,
+    reply: Reply | None = None,
+    *,
+    error: Error | None = None,
+    recovery: Recovery | None = None,
+    data: JsonObject | None = None,
+) -> int:
+    """Emit one result while preserving provider JSON numbers exactly."""
+    envelope: JsonObject = {
+        "schema": SCHEMA,
+        "ok": exit_code == 0,
+        "exitCode": exit_code,
+        "errorCode": error.code if error else None,
+        "message": error.message if error else None,
+        "httpStatus": error.http_status
+        if error and error.http_status
+        else (reply.status if reply else None),
+        "retryAfterSeconds": retry_after_seconds(reply.retry_after) if reply else None,
+        "recovery": recovery,
+    }
+    # Keep the validated upstream JSON verbatim so decimal values never round-trip
+    # through Python's float encoder.
+    payload = reply.raw if reply else json.dumps(data, ensure_ascii=True)
+    print(f'{json.dumps(envelope)[:-1]},"data":{payload}}}')
+    return exit_code
 
 
 def result_code(reply: Reply) -> int:
@@ -278,30 +355,47 @@ def result_code(reply: Reply) -> int:
             return 1
 
 
-def poll_request(
-    client: httpx2.Client,
-    run_id: str,
-    timeout: float,
+def run_reply(reply: Reply, run_id: str | None) -> int:
+    """Report a run response and the structured recovery action, if needed."""
+    active = reply.body.get("status") in ACTIVE
+    if reply.ok and active and run_id is None:
+        return emit(
+            1,
+            reply,
+            error=Error(
+                code="invalid_response", message="active run lacks a valid run ID"
+            ),
+        )
+    code = result_code(reply)
+    recovery: Recovery | None = None
+    if run_id is not None and (active or not reply.ok):
+        recovery = {"action": "status", "runId": run_id}
+    elif reply.status == HTTPStatus.TOO_MANY_REQUESTS or (
+        reply.status == HTTPStatus.CONFLICT
+        and reply.body.get("errorCode") == "IDEMPOTENCY_KEY_IN_USE"
+    ):
+        recovery = {"action": "retry_same_key"}
+    error = None
+    if code:
+        error = Error(code="http_error" if not reply.ok else "run_failed")
+    return emit(code, reply, error=error, recovery=recovery)
+
+
+def interrupted_reply(
+    exc: Exception | KeyboardInterrupt,
     *,
-    timeout_is_wait_deadline: bool,
-    last: Reply | None,
-) -> Reply | None:
-    """Get one status response, converting a wait-limited timeout to expiry."""
-    try:
-        return request(client, f"/v1/runs/{run_id}", timeout=timeout)
-    except httpx2.TimeoutException:
-        if last is not None:
-            emit(last)
-        if timeout_is_wait_deadline:
-            print(f"Wait expired. Resume with status {run_id}.", file=sys.stderr)
-            return None
-        print(f"Status unavailable. Resume with status {run_id}.", file=sys.stderr)
-        raise
-    except httpx2.RequestError, ApiError:
-        if last is not None:
-            emit(last)
-        print(f"Status unavailable. Resume with status {run_id}.", file=sys.stderr)
-        raise
+    recovery: Recovery | None = None,
+    last: Reply | None = None,
+) -> int:
+    """Report interruption or transport failure with a retry target."""
+    if isinstance(exc, KeyboardInterrupt):
+        return emit(130, last, error=Error(code="interrupted"), recovery=recovery)
+    error = (
+        Error(code="invalid_response", message=str(exc), http_status=exc.http_status)
+        if isinstance(exc, ApiError)
+        else Error(code="transport_error", message=str(exc))
+    )
+    return emit(1, last, error=error, recovery=recovery)
 
 
 def poll(
@@ -311,78 +405,58 @@ def poll(
     *,
     initial: Reply | None = None,
 ) -> int:
-    """Read a run, optionally waiting without submitting it again."""
+    """Read a run and retain its recovery target across wait failures."""
     deadline = monotonic() + seconds
+    remaining: float = seconds
     last = initial
-    while True:
-        remaining = deadline - monotonic()
-        if seconds and remaining <= 0:
-            if last is not None:
-                emit(last)
-            print(f"Wait expired. Resume with status {run_id}.", file=sys.stderr)
-            return 124
-        timeout = min(REQUEST_TIMEOUT, remaining) if seconds else REQUEST_TIMEOUT
-        timeout_is_wait_deadline = bool(seconds and remaining <= REQUEST_TIMEOUT)
-        reply = poll_request(
-            client,
-            run_id,
-            timeout,
-            timeout_is_wait_deadline=timeout_is_wait_deadline,
-            last=last,
-        )
-        if reply is None:
-            return 124
-        if reply.status != HTTPStatus.TOO_MANY_REQUESTS:
-            last = reply
-        if not seconds or (
-            reply.status != HTTPStatus.TOO_MANY_REQUESTS
-            and (not reply.ok or reply.body.get("status") not in ACTIVE)
+    recovery: StatusRecovery = {"action": "status", "runId": run_id}
+    try:
+        while True:
+            remaining = deadline - monotonic()
+            if seconds and remaining <= 0:
+                break
+            timeout = min(REQUEST_TIMEOUT, remaining) if seconds else REQUEST_TIMEOUT
+            reply = request(client, f"/v1/runs/{run_id}", timeout=timeout)
+            if not seconds or reply.status != HTTPStatus.TOO_MANY_REQUESTS:
+                if (
+                    not seconds
+                    or not reply.ok
+                    or reply.body.get("status") not in ACTIVE
+                ):
+                    return run_reply(reply, run_id)
+                last = reply
+            delay = retry_after_seconds(reply.retry_after)
+            sleep(min(1 if delay is None else delay, max(0, deadline - monotonic())))
+    except (httpx2.RequestError, ApiError, KeyboardInterrupt) as exc:
+        if not (
+            isinstance(exc, httpx2.TimeoutException)
+            and seconds
+            and remaining <= REQUEST_TIMEOUT
         ):
-            emit(reply)
-            return result_code(reply)
-        sleep(min(retry_delay(reply.retry_after), max(0, deadline - monotonic())))
+            return interrupted_reply(exc, recovery=recovery, last=last)
+    return emit(124, last, error=Error(code="wait_expired"), recovery=recovery)
 
 
 def submit(client: httpx2.Client, args: Args) -> int:
-    """Submit once. The caller owns the key across invocations."""
+    """Submit once and emit the accepted ID before waiting."""
     content = run_content(args)
     try:
-        reply = request(
-            client,
-            "/v1/run",
-            content=content,
-            key=args.idempotency_key,
-        )
-    except httpx2.RequestError, ApiError:
-        print(
-            "If submission is uncertain, resend the same request and key.",
-            file=sys.stderr,
-        )
-        raise
-    if reply.ok and reply.body.get("status") in ACTIVE:
-        match reply.body.get("runId"):
-            case str(run_id) if re.fullmatch(r"[A-Za-z0-9_-]{1,128}", run_id):
-                if args.wait:
-                    print(
-                        f"Accepted run {run_id}. Resume with status {run_id}.",
-                        file=sys.stderr,
-                    )
-                    return poll(client, run_id, args.wait, initial=reply)
-            case _:
-                emit(reply)
-                raise ApiError("accepted run response lacks a valid run ID")
-    emit(reply)
-    if reply.status == HTTPStatus.TOO_MANY_REQUESTS and reply.retry_after is not None:
-        retry_message = f"Rate limited. Retry-After: {reply.retry_after}."
-        match reply.body.get("runId"):
-            case str(run_id) if re.fullmatch(r"[A-Za-z0-9_-]{1,128}", run_id):
-                retry_message += f" Resume with status {run_id}."
-            case _:
-                retry_message += (
-                    " If retrying manually, reuse the same --idempotency-key."
-                )
-        print(retry_message, file=sys.stderr)
-    return result_code(reply)
+        reply = request(client, "/v1/run", content=content, key=args.idempotency_key)
+    except (httpx2.RequestError, ApiError, KeyboardInterrupt) as exc:
+        return interrupted_reply(exc, recovery={"action": "retry_same_key"})
+    run_id = reply.body.get("runId")
+    if not isinstance(run_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", run_id):
+        run_id = None
+    if (
+        args.wait
+        and reply.ok
+        and reply.body.get("status") in ACTIVE
+        and run_id is not None
+    ):
+        event = {"schema": SCHEMA, "event": "run_accepted", "runId": run_id}
+        print(json.dumps(event), file=sys.stderr, flush=True)
+        return poll(client, run_id, args.wait, initial=reply)
+    return run_reply(reply, run_id)
 
 
 def query_route(route: str, **values: str | None) -> str:
@@ -452,20 +526,21 @@ def dispatch(client: httpx2.Client, args: Args) -> int:
             reply = request(client, "/v1/wallet/balance")
         case _:
             raise UsageError(f"unknown command: {args.command}")
-    emit(reply)
-    return int(not reply.ok)
+    return (
+        emit(0, reply) if reply.ok else emit(1, reply, error=Error(code="http_error"))
+    )
 
 
 def main() -> int:
     """Read configuration and map process exit codes."""
-    args = parse_args()
     try:
+        args = parse_args()
         origin = api_origin()
         headers = {"Accept": "application/json", "Content-Type": "application/json"}
         if args.command != "catalog":
             key = os.environ.get("MONID_API_KEY", "").strip()
             if not key:
-                raise UsageError("set MONID_API_KEY in the environment")
+                raise MissingCredentialsError("set MONID_API_KEY in the environment")
             if not re.fullmatch(r"[!-~]+", key):
                 raise UsageError("MONID_API_KEY must be a single printable token")
             headers["Authorization"] = f"Bearer {key}"
@@ -473,12 +548,12 @@ def main() -> int:
             base_url=origin, headers=headers, follow_redirects=False
         ) as client:
             return dispatch(client, args)
+    except MissingCredentialsError as exc:
+        return emit(2, error=Error(code="missing_credentials", message=str(exc)))
     except UsageError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 2
-    except (httpx2.RequestError, ApiError) as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 1
+        return emit(2, error=Error(code="usage_error", message=str(exc)))
+    except (httpx2.RequestError, ApiError, KeyboardInterrupt) as exc:
+        return interrupted_reply(exc)
 
 
 if __name__ == "__main__":

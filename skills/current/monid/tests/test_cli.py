@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 from time import sleep
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING, cast, override
 
 import pytest
 
@@ -32,7 +32,7 @@ class MonidFixture:
     def __init__(self) -> None:
         """Initialize the fixture for an independent test."""
         self.calls: list[tuple[str, str, str | None, str | None, str]] = []
-        self.responses: deque[tuple[int, dict[str, object]]] = deque()
+        self.responses: deque[tuple[int, str | dict[str, object]]] = deque()
         self.delays: deque[float] = deque()
         self.url: str = ""
 
@@ -88,7 +88,9 @@ def monid() -> Iterator[MonidFixture]:
                 self.send_header("Retry-After", "0")
             self.end_headers()
             with suppress(OSError):
-                _ = self.wfile.write(json.dumps(body).encode())
+                _ = self.wfile.write(
+                    (body if isinstance(body, str) else json.dumps(body)).encode()
+                )
 
         @override
         def log_message(self, format: str, *_args: object) -> None:
@@ -105,12 +107,21 @@ def monid() -> Iterator[MonidFixture]:
             server_thread.join(timeout=2)
 
 
+def result_json(result: subprocess.CompletedProcess[str]) -> dict[str, object]:
+    """Validate the protocol envelope independently of the upstream payload."""
+    value = cast("dict[str, object]", json.loads(result.stdout))
+    assert value["schema"] == "monid.cli/v1"
+    assert value["exitCode"] == result.returncode
+    assert value["ok"] is (result.returncode == 0)
+    return value
+
+
 def test_catalog_filters_without_credentials(monid: MonidFixture) -> None:
     """Public catalog forwards filters without disclosing the configured key."""
     monid.responses.append((200, {"items": [], "cursor": "next"}))
     result = monid.invoke("catalog", "cat videos", "--provider", "sft", "--free")
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout) == {"items": [], "cursor": "next"}
+    assert result_json(result)["data"] == {"items": [], "cursor": "next"}
     [(method, path, auth, _, _)] = monid.calls
     assert method == "GET"
     assert path.startswith("/public/v1/endpoints?")
@@ -126,7 +137,7 @@ def test_catalog_forwards_response_cursor(monid: MonidFixture) -> None:
     monid.responses.append((200, {"items": [], "cursor": "page-2"}))
     result = monid.invoke("catalog", "video", "--cursor", "page-1")
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout) == {"items": [], "cursor": "page-2"}
+    assert result_json(result)["data"] == {"items": [], "cursor": "page-2"}
     assert "cursor=page-1" in monid.calls[0][1]
 
 
@@ -165,7 +176,7 @@ def test_run_polls_existing_id_and_preserves_provider_output(
         "5",
     )
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout) == payload
+    assert result_json(result)["data"] == payload
     [(method, path, auth, idem, body), *polls] = monid.calls
     assert (method, path, auth, idem) == ("POST", "/v1/run", f"Bearer {KEY}", RUN_KEY)
     assert json.loads(body) == {
@@ -208,8 +219,8 @@ def test_active_run_requires_safe_run_id_even_without_wait(
     monid.responses.append((202, payload))
     result = monid.invoke("run", "sft", "/free/x/post", "--idempotency-key", RUN_KEY)
     assert result.returncode == 1
-    assert json.loads(result.stdout) == payload
-    assert "lacks a valid run ID" in result.stderr
+    assert result_json(result)["data"] == payload
+    assert result_json(result)["errorCode"] == "invalid_response"
     assert len(monid.calls) == 1
 
 
@@ -220,8 +231,9 @@ def test_rate_limited_run_surfaces_retry_after_without_retry(
     monid.responses.append((429, {"errorCode": "RATE_LIMITED"}))
     result = monid.invoke("run", "sft", "/free/x/post", "--idempotency-key", RUN_KEY)
     assert result.returncode == 1
-    assert "Retry-After: 0" in result.stderr
-    assert "same --idempotency-key" in result.stderr
+    response = result_json(result)
+    assert response["retryAfterSeconds"] == 0
+    assert response["recovery"] == {"action": "retry_same_key"}
     assert len(monid.calls) == 1
 
 
@@ -230,8 +242,9 @@ def test_rate_limited_run_id_uses_status_recovery_hint(monid: MonidFixture) -> N
     monid.responses.append((429, {"runId": RUN_ID, "errorCode": "RATE_LIMITED"}))
     result = monid.invoke("run", "sft", "/free/x/post", "--idempotency-key", RUN_KEY)
     assert result.returncode == 1
-    assert f"Resume with status {RUN_ID}" in result.stderr
-    assert "same --idempotency-key" not in result.stderr
+    response = result_json(result)
+    assert response["retryAfterSeconds"] == 0
+    assert response["recovery"] == {"action": "status", "runId": RUN_ID}
     assert len(monid.calls) == 1
 
 
@@ -246,9 +259,11 @@ def test_poll_failure_keeps_run_id_available_without_resubmission(
         "run", "sft", "/free/x/post", "--idempotency-key", RUN_KEY, "--wait", "5"
     )
     assert result.returncode == 1
-    assert "Accepted run " + RUN_ID in result.stderr
-    assert "Resume with status " + RUN_ID in result.stderr
-    assert json.loads(result.stdout) == {"error": "offline"}
+    event = cast("object", json.loads(result.stderr))
+    assert event == {"schema": "monid.cli/v1", "event": "run_accepted", "runId": RUN_ID}
+    assert result_json(result)["recovery"] == {"action": "status", "runId": RUN_ID}
+    assert result_json(result)["httpStatus"] == HTTPStatus.SERVICE_UNAVAILABLE
+    assert result_json(result)["data"] == {"error": "offline"}
     assert [call[0] for call in monid.calls] == ["POST", "GET"]
 
 
@@ -264,9 +279,9 @@ def test_poll_request_timing_out_at_wait_deadline_returns_latest_response(
         "run", "sft", "/free/x/post", "--idempotency-key", RUN_KEY, "--wait", "1"
     )
     assert result.returncode == TIMEOUT_EXIT, result.stderr
-    assert json.loads(result.stdout) == accepted
-    assert "Wait expired" in result.stderr
-    assert "Resume with status " + RUN_ID in result.stderr
+    assert result_json(result)["data"] == accepted
+    assert result_json(result)["errorCode"] == "wait_expired"
+    assert result_json(result)["recovery"] == {"action": "status", "runId": RUN_ID}
     assert [call[0] for call in monid.calls] == ["POST", "GET"]
 
 
@@ -280,7 +295,7 @@ def test_provider_error_keeps_run_id(monid: MonidFixture) -> None:
     monid.responses.append((404, payload))
     result = monid.invoke("run", "sft", "/free/x/post", "--idempotency-key", RUN_KEY)
     assert result.returncode == 1
-    assert json.loads(result.stdout) == payload
+    assert result_json(result)["data"] == payload
     assert len(monid.calls) == 1
 
 
@@ -291,6 +306,7 @@ def test_invalid_estimate_never_submits(monid: MonidFixture, amount: str) -> Non
         "run", "sft", "/free/x/post", "--idempotency-key", RUN_KEY, "--max-cost", amount
     )
     assert result.returncode == USAGE_ERROR
+    assert result_json(result)["errorCode"] == "usage_error"
     assert not monid.calls
 
 
@@ -298,7 +314,9 @@ def test_missing_credentials_never_submits(monid: MonidFixture) -> None:
     """Authenticated commands fail before sending traffic without a key."""
     result = monid.invoke("inspect", "sft", "/free/x/post", authenticated=False)
     assert result.returncode == USAGE_ERROR
-    assert "MONID_API_KEY" in result.stderr
+    assert result_json(result)["errorCode"] == "missing_credentials"
+    assert result_json(result)["data"] is None
+    assert not result.stderr
     assert not monid.calls
 
 
@@ -308,7 +326,7 @@ def test_wait_timeout_keeps_pending_run(monid: MonidFixture) -> None:
     monid.responses.append((200, pending))
     result = monid.invoke("status", RUN_ID, "--wait", "1")
     assert result.returncode == TIMEOUT_EXIT
-    assert json.loads(result.stdout) == pending
+    assert result_json(result)["data"] == pending
     assert len(monid.calls) == 1
 
 
@@ -331,4 +349,36 @@ def test_invalid_input_never_submits(
         RUN_KEY,
     )
     assert result.returncode == USAGE_ERROR
+    assert result_json(result)["errorCode"] == "usage_error"
     assert not monid.calls
+
+
+def test_help_is_json(monid: MonidFixture) -> None:
+    """The help path uses the same result envelope."""
+    result = monid.invoke("run", "--help", authenticated=False)
+    assert result.returncode == 0
+    data = result_json(result)["data"]
+    assert isinstance(data, dict)
+    assert "--idempotency-key" in str(cast("dict[str, object]", data).get("help"))
+    assert not monid.calls
+
+
+def test_non_json_response_is_machine_readable(monid: MonidFixture) -> None:
+    """A gateway serving HTML still produces a classified JSON failure."""
+    monid.responses.append((502, "<html>gateway error</html>"))
+    result = monid.invoke("catalog")
+    assert result.returncode == 1
+    assert result_json(result)["errorCode"] == "invalid_response"
+    assert result_json(result)["httpStatus"] == HTTPStatus.BAD_GATEWAY
+    assert result_json(result)["data"] is None
+    assert not result.stderr
+
+
+def test_provider_json_preserves_exact_decimal(monid: MonidFixture) -> None:
+    """Nesting the response in the envelope preserves upstream precision."""
+    decimal_text = "0.12345678901234567890"
+    monid.responses.append((200, '{"balance":' + decimal_text + "}"))
+    result = monid.invoke("balance")
+    assert result.returncode == 0
+    assert decimal_text in result.stdout
+    assert result_json(result)["data"] is not None
