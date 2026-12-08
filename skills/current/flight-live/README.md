@@ -23,8 +23,6 @@ uv run --with pytest pytest <skill-dir>/tests
 
 No API keys. No env vars required.
 
-`.env` is optional and can stay empty.
-
 ## Wrapper
 
 ```text
@@ -34,7 +32,6 @@ uv run --script <skill-dir>/scripts/cli.py --schema
 Wrapper behavior:
 
 - resolves skill root
-- auto-loads `.env` from the skill directory when present
 - imports the bundled `flight_live` CLI from `lib/`
 
 ## CLI
