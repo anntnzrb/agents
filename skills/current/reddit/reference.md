@@ -7,16 +7,7 @@
 
 ## Environment
 
-Keep `.env` beside this skill for persistent local defaults; the CLI loads it.
-
-Process environment variables win. When `REDDIT_USER_AGENT` is absent, helper lookup order is:
-
-- `REDDIT_ENV_FILE`
-- this skill's `.env`
-- `$SKILLS_DIR/reddit/.env` when `SKILLS_DIR` is set
-- nearest ancestor `skills/reddit/.env`
-
-Common vars:
+The CLI reads these optional settings from the process environment:
 
 - `REDDIT_USER_AGENT`
 - `REDDIT_BASE_URL`

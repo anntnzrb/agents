@@ -17,7 +17,7 @@ Use public `reddit.com/*.json` over HTTP via the bundled cross-platform Python C
 uv run --script <skill-dir>/scripts/cli.py ...
 ```
 
-`<skill-dir>` = this skill directory. Do not rely on shell sourcing, executable bits, or shebang dispatch. Always run this documented entrypoint first: it auto-loads a skill-local `.env` using the lookup order below. Missing `REDDIT_USER_AGENT` is non-blocking because the CLI has a built-in default.
+`<skill-dir>` = this skill directory. Do not rely on shell sourcing, executable bits, or shebang dispatch.
 
 ## Quick start
 
@@ -57,17 +57,10 @@ Exit codes: HTTP `1`; network `1`; validation `2` with concise stderr and no tra
 
 ## Environment
 
-- Keep `.env` beside this skill for a stable local User-Agent.
-- Lookup order: `REDDIT_ENV_FILE` → skill `.env` → `$SKILLS_DIR/reddit/.env` → nearest ancestor `skills/reddit/.env`.
-- Tracked template: `.env.example`.
-- Common vars: `REDDIT_USER_AGENT`, `REDDIT_BASE_URL`.
+Set `REDDIT_USER_AGENT` or `REDDIT_BASE_URL` in the process environment to override the defaults.
 
 ## Failure handling
 
-- Never treat the parent shell as `REDDIT_USER_AGENT` source of truth; run the CLI so it loads its own `.env`.
-- If loading still fails, set `REDDIT_ENV_FILE` dynamically from the skill path; never hard-code a machine-specific directory.
-- Missing `REDDIT_USER_AGENT` after lookup is non-blocking because of the built-in default.
-- Distinguish env lookup, HTTP failure, and Reddit blocking; report the actual request failure, not missing credentials.
 - `network_security_block` means Reddit or an upstream proxy refused that request, not local configuration failure. Record the route, failure, and date. Do not repeatedly retry the same blocked path or treat one failure as a permanent platform-wide ban.
 - When direct retrieval is blocked, use `parallel` for bounded discovery by topic or exact thread title.
 - Treat search snippets and news summaries as indirect evidence. The search provider's synthesized `answer` is not a verbatim Reddit comment. Quote only source text actually retrieved, with its attributable URL; do not reconstruct quotations from fragments.
@@ -94,7 +87,6 @@ Exit codes: HTTP `1`; network `1`; validation `2` with concise stderr and no tra
 |Reuse a known query shape|`assets/query-templates.json`|When request matches a known template|
 |Understand compact JSON or error shape|`reference.md` (Output shape / Errors)|When consuming structured output or stderr|
 |Diagnose `network_security_block`|`SKILL.md` (Failure handling)|When `error.kind` is `network_security_block`|
-|Override User-Agent / base URL|`.env.example`|When changing HTTP identity or using a mirror|
 |Future refactor expectations and regression traps|`references/future-refactor.md`|When planning a larger refactor or changing output/error contracts|
 
 ## Notes

@@ -112,14 +112,11 @@ def _load_cli(module_name: str) -> ModuleType:
 
 @pytest.fixture
 def reddit_cli(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> _RedditCli:
-    """Load the CLI with env loading neutralized so tests are deterministic."""
+    """Load the CLI with the default Reddit configuration."""
     monkeypatch.delenv("REDDIT_USER_AGENT", raising=False)
     monkeypatch.delenv("REDDIT_BASE_URL", raising=False)
-    monkeypatch.setenv("REDDIT_ENV_FILE", str(tmp_path / "no_such_file.env"))
-    monkeypatch.delenv("SKILLS_DIR", raising=False)
     monkeypatch.chdir(tmp_path)
     cli = _load_cli("reddit_cli_under_test")
-    monkeypatch.setattr(cli, "load_env", lambda: None)
     if not isinstance(cli, _RedditCli):
         raise TypeError(f"{cli} does not implement _RedditCli")
     return cli

@@ -16,7 +16,6 @@ import urllib.parse
 import urllib.request
 from collections import Counter
 from collections.abc import Callable, Sequence
-from pathlib import Path
 from typing import Protocol, TypeIs
 
 _json_loads: Callable[[str | bytes | bytearray], object] = json.loads
@@ -35,7 +34,6 @@ RAW_FLAG = "raw=1"
 
 PREVIEW_CAP = 500
 SELF_PREVIEW_CAP = 240
-_MIN_QUOTED_LEN = 2
 _MIN_POST_ARGS = 2
 
 type JsonValue = (
@@ -94,63 +92,6 @@ GLOSSARY = {
     "shadowban": "A state where activity is hidden or heavily limited without an obvious visible ban message.",  # noqa: E501 - glossary prose
     "modmail": "Shared moderator inbox for communication between subreddit mods and users.",  # noqa: E501 - glossary prose
 }
-
-
-# ---------- env loading ----------
-
-
-def parse_env_file(path: Path) -> bool:
-    """Load KEY=value pairs from an env file into the process environment."""
-    if not path.is_file():
-        return False
-    for line in path.read_text(encoding="utf-8").splitlines():
-        text = line.strip()
-        if not text or text.startswith("#"):
-            continue
-        if text.startswith("export "):
-            text = text[7:].lstrip()
-        if "=" not in text:
-            continue
-        key, value = text.split("=", 1)
-        key = key.strip()
-        value = value.strip()
-        if not key:
-            continue
-        if (
-            len(value) >= _MIN_QUOTED_LEN
-            and value[0] == value[-1]
-            and value[0] in {"'", '"'}
-        ):
-            value = value[1:-1]
-        os.environ[key] = value
-    return True
-
-
-def ancestor_env(skill_name: str) -> Path | None:
-    """Locate a skill .env file in the current directory or its ancestors."""
-    here = Path.cwd().resolve()
-    for directory in (here, *here.parents):
-        candidate = directory / "skills" / skill_name / ".env"
-        if candidate.is_file():
-            return candidate
-    return None
-
-
-def load_env() -> None:
-    """Load the Reddit user agent from env files unless already exported."""
-    skill_dir = Path(__file__).resolve().parents[1]
-    candidates: list[Path | None] = []
-    if os.environ.get("REDDIT_ENV_FILE"):
-        candidates.append(Path(os.environ["REDDIT_ENV_FILE"]).expanduser())
-    candidates.append(skill_dir / ".env")
-    if os.environ.get("SKILLS_DIR"):
-        candidates.append(
-            Path(os.environ["SKILLS_DIR"]).expanduser() / "reddit" / ".env",
-        )
-    candidates.append(ancestor_env("reddit"))
-    for candidate in candidates:
-        if candidate is not None and parse_env_file(candidate):
-            return
 
 
 # ---------- arg helpers ----------
@@ -1082,7 +1023,6 @@ def main(argv: list[str]) -> int:
         print(USAGE)
         return 0 if argv and argv[0] in {"-h", "--help"} else 2
 
-    load_env()
     base_url = os.environ.get("REDDIT_BASE_URL", "https://www.reddit.com").rstrip("/")
     user_agent = os.environ.get("REDDIT_USER_AGENT", "agents-reddit/1.0")
     cmd, args = argv[0], argv[1:]
