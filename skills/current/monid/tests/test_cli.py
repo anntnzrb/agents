@@ -100,10 +100,10 @@ def monid() -> Iterator[MonidFixture]:
 
 def test_catalog_filters_without_credentials(monid: MonidFixture) -> None:
     """Public catalog forwards filters without disclosing the configured key."""
-    monid.responses.append((200, {"items": [], "nextCursor": "next"}))
+    monid.responses.append((200, {"items": [], "cursor": "next"}))
     result = monid.invoke("catalog", "cat videos", "--provider", "sft", "--free")
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout) == {"items": [], "nextCursor": "next"}
+    assert json.loads(result.stdout) == {"items": [], "cursor": "next"}
     [(method, path, auth, _, _)] = monid.calls
     assert method == "GET"
     assert path.startswith("/public/v1/endpoints?")
@@ -112,6 +112,15 @@ def test_catalog_filters_without_credentials(monid: MonidFixture) -> None:
         for part in ("q=cat+videos", "provider=sft", "tags=free", "readonly=true")
     )
     assert auth is None
+
+
+def test_catalog_forwards_response_cursor(monid: MonidFixture) -> None:
+    """The catalog response's cursor can be passed to the next page."""
+    monid.responses.append((200, {"items": [], "cursor": "page-2"}))
+    result = monid.invoke("catalog", "video", "--cursor", "page-1")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {"items": [], "cursor": "page-2"}
+    assert "cursor=page-1" in monid.calls[0][1]
 
 
 def test_run_polls_existing_id_and_preserves_provider_output(

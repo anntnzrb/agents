@@ -15,7 +15,7 @@ Run the CLI with `uv run --script <skill-dir>/scripts/cli.py`. Use `--help` or `
 
 | Command | Use |
 | --- | --- |
-| `catalog "web search" --free` | Search the public catalog by keyword without credentials. Use `--provider` to narrow by provider and `--cursor` to continue a listing. |
+| `catalog "web search" --free` | Search the public catalog by keyword without credentials. Use `--provider` to narrow by provider. Pass the response's `cursor` to `--cursor` for the next page with the same filters. |
 | `discover "timestamped YouTube captions" --free` | Rank endpoints by meaning. Read `items` for price, fit, and health. |
 | `inspect sft /free/youtube/transcript` | Read live input, output notes, price, and offer limits. Pass the provider and endpoint exactly as returned. |
 | `whoami` or `balance` | Confirm the credential's workspace or check its wallet. |
