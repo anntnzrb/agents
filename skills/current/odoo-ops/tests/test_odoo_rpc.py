@@ -29,10 +29,8 @@ from odoo_rpc import (
     OdooRpcClient,
     OdooRpcConfig,
     json_rpc,
-    load_env,
     main,
     normalize_fields,
-    parse_env_file,
 )
 
 
@@ -133,28 +131,16 @@ class TestOdooRpcConfig(unittest.TestCase):
                 token_path=Path("/nonexistent/path/to/token"),
             )
 
-    def test_parse_env_file(self) -> None:
-        with tempfile.NamedTemporaryFile("w", delete=False) as f:
-            _ = f.write("# Sample env\n")
-            _ = f.write('export ODOO_RPC_URL="https://env.erp.com/jsonrpc"\n')
-            _ = f.write("ODOO_RPC_DB=envdb\n")
-            _ = f.write("ODOO_RPC_USER='envuser'\n")
-            _ = f.write("INVALID KEY=bad\n")
-            env_file = Path(f.name)
-
-        try:
-            with patch.dict(os.environ, {}, clear=True):
-                assert parse_env_file(env_file)
-                assert os.environ.get("ODOO_RPC_URL") == "https://env.erp.com/jsonrpc"
-                assert os.environ.get("ODOO_RPC_DB") == "envdb"
-                assert os.environ.get("ODOO_RPC_USER") == "envuser"
-                assert os.environ.get("INVALID KEY") is None
-        finally:
-            env_file.unlink(missing_ok=True)
-
-    def test_load_env_missing_explicit_file_fails_closed(self) -> None:
-        with pytest.raises(FileNotFoundError, match=r"Explicit \.env file not found"):
-            load_env("/nonexistent/file.env")
+    def test_rpc_ignores_dotenv_override(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            env_file = Path(temp_dir) / ".env"
+            _ = env_file.write_text("ODOO_RPC_URL=invalid\n", encoding="utf-8")
+            with (
+                patch.dict(os.environ, {"ODOO_ENV_FILE": str(env_file)}, clear=True),
+                patch("sys.stderr", new_callable=io.StringIO) as stderr,
+            ):
+                assert main(["--allow-rpc", "count", "res.partner"]) == 1
+                assert "Missing Odoo RPC URL" in stderr.getvalue()
 
 
 def _make_clients() -> tuple[OdooRpcClient, OdooRpcClient]:
@@ -1168,36 +1154,6 @@ class TestOdooRpcNewFeatures(unittest.TestCase):
                 }
         finally:
             shutil.rmtree(state_dir, ignore_errors=True)
-
-    def test_env_default_auto_load_and_explicit_missing_file_error(self) -> None:
-        # 1. Explicit missing file fails closed
-        with pytest.raises(FileNotFoundError, match=r"Explicit \.env file not found"):
-            load_env("/nonexistent/explicit/path.env")
-
-        # 2. Default auto-load when SKILL_DIR/.env exists
-        with tempfile.NamedTemporaryFile("w", delete=False) as f:
-            _ = f.write("ODOO_RPC_USER=autoloaded_user\n")
-            temp_env = Path(f.name)
-        try:
-            with (
-                patch.dict(os.environ, {}, clear=True),
-                patch("odoo_rpc.default_env_file", return_value=temp_env),
-            ):
-                load_env()
-                assert os.environ.get("ODOO_RPC_USER") == "autoloaded_user"
-        finally:
-            temp_env.unlink(missing_ok=True)
-
-        # 3. Default auto-load silently skipped if default_env_file does not exist
-        with (
-            patch.dict(os.environ, {}, clear=True),
-            patch(
-                "odoo_rpc.default_env_file",
-                return_value=Path("/nonexistent/skill/.env"),
-            ),
-        ):
-            load_env()
-            assert os.environ.get("ODOO_RPC_USER") is None
 
     @patch("urllib.request.OpenerDirector.open")
     def test_ssl_cert_verification_error(self, mock_open: MagicMock) -> None:

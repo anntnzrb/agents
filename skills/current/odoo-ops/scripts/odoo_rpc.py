@@ -104,8 +104,6 @@ def _narrow_id_or_ids(val: object) -> int | list[int]:
     return 0
 
 
-SKILL_DIR: Path = Path(__file__).resolve().parent.parent
-_MIN_QUOTED_LENGTH = 2
 _MAX_ERROR_MESSAGE_LEN = 500
 _PLAN_ID_HEX_LEN = 10
 _DOMAIN_JSON_HINT = (
@@ -382,61 +380,6 @@ def _validate_id_list(ids: list[int], label: str = "IDs") -> list[int]:
     return [_check_positive_id(item, f"{label} item") for item in ids]
 
 
-def parse_env_file(path: Path) -> bool:
-    """Parse a .env file and populate os.environ with setdefault semantics."""
-    if not path.is_file():
-        return False
-    try:
-        content = path.read_text(encoding="utf-8")
-    except OSError:
-        return False
-
-    for line in content.splitlines():
-        text = line.strip()
-        if not text or text.startswith("#"):
-            continue
-        if text.startswith("export "):
-            text = text.removeprefix("export ").lstrip()
-        if "=" not in text:
-            continue
-        key, value = text.split("=", 1)
-        key = key.strip()
-        value = value.strip()
-        if not key or not key.isidentifier():
-            continue
-        if (
-            len(value) >= _MIN_QUOTED_LENGTH
-            and value[0] == value[-1]
-            and value[0] in {"'", '"'}
-        ):
-            value = value[1:-1]
-        _ = os.environ.setdefault(key, value)
-    return True
-
-
-def default_env_file() -> Path:
-    """Return default .env path within the skill directory."""
-    return SKILL_DIR / ".env"
-
-
-def load_env(env_file: Path | str | None = None) -> None:
-    """Load explicit or default .env configuration file with fail-closed semantics."""
-    explicit_target = env_file or os.environ.get("ODOO_ENV_FILE")
-    if explicit_target:
-        path = Path(explicit_target).expanduser()
-        if not path.is_file():
-            message = f"Explicit .env file not found or unreadable: {path}"
-            raise FileNotFoundError(message)
-        if not parse_env_file(path):
-            message = f"Failed to parse explicit .env file: {path}"
-            raise ValueError(message)
-        return
-
-    default_path = default_env_file()
-    if default_path and Path(default_path).is_file():
-        _ = parse_env_file(Path(default_path))
-
-
 @dataclass(frozen=True, slots=True)
 class OdooRpcConfig:
     """Validated boundary configuration for Odoo RPC."""
@@ -478,8 +421,7 @@ def _require_field(label: str, flag: str | None, env_name: str, cli: str) -> str
     value = flag or os.environ.get(env_name)
     if not value:
         message = (
-            f"Missing {label}. Set {env_name} in your environment/.env "
-            + f"or pass {cli}."
+            f"Missing {label}. Set {env_name} in your environment " + f"or pass {cli}."
         )
         raise ValueError(message)
     return value
@@ -1129,11 +1071,6 @@ def _build_parent_parser() -> argparse.ArgumentParser:
         help="Disable SSL certificate verification (loopback only)",
     )
     _ = parent.add_argument(
-        "--env-file",
-        default=argparse.SUPPRESS,
-        help="Path to specific .env configuration file",
-    )
-    _ = parent.add_argument(
         "--json",
         action="store_true",
         default=argparse.SUPPRESS,
@@ -1165,9 +1102,6 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         default=False,
         help="Disable SSL certificate verification (loopback only)",
-    )
-    _ = parser.add_argument(
-        "--env-file", default=None, help="Path to specific .env configuration file"
     )
     _ = parser.add_argument(
         "--write",
@@ -2761,7 +2695,6 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     try:
-        load_env(_optional_str(args, "env_file"))
         config = OdooRpcConfig.from_env(
             url=_optional_str(args, "url"),
             database=_optional_str(args, "db"),

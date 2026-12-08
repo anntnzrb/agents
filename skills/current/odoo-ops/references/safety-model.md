@@ -17,7 +17,7 @@ The disposable local replica (`<prodDB>_work_<YYYYMMDD>`) is the default workspa
 
 ## Production: Read-Only by Default
 
-Production is read-only by default. Read operations do not require per-query user approval. Start with `rpc --allow-rpc <operation> ...` without `--profile`, even if the checkout is on a migration branch. RPC flags and exported `ODOO_RPC_*` values take precedence over file settings. The CLI reads `<skill-dir>/.env` if present. `--env-file` or `ODOO_ENV_FILE` selects another file.
+Production is read-only by default. Read operations do not require per-query user approval. Start with `rpc --allow-rpc <operation> ...` without `--profile`, even if the checkout is on a migration branch. Supply `ODOO_RPC_*` settings in the process environment. Explicit RPC flags take precedence.
 
 Every `rpc` invocation requires the mechanical `--allow-rpc` flag. The flag may be placed before or after the operation subcommand (e.g. `rpc --allow-rpc search_read ...` or `rpc search_read ... --allow-rpc`). Placing RPC flags before the `rpc` command itself produces a hint and exits 2. The flag acknowledges remote execution; it prevents unintended execution when commands are pasted into non-RPC contexts.
 
