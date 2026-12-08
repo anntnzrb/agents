@@ -27,7 +27,7 @@ Catalog and discovery default to read-only endpoints. Use `--include-actions` wh
 
 ## Run and recover
 
-1. Inspect the exact endpoint and price. Get authorization for spending and for external actions or recurring resources. A read-only call can still be billed. The CLI defaults to `--max-cost 0`. Set an approved amount in USD to bound the **estimate**. Metered or per-result charges can settle above it. Bound the units or choose a fixed-price call when the budget is strict.
+1. Inspect the exact endpoint and price. Use the task's spending and action authorization. A read-only call can still be billed. The CLI defaults to `--max-cost 0`. Set an approved amount in USD to bound the **estimate**. Metered or per-result charges can settle above it. Bound the units or choose a fixed-price call when the budget is strict.
 2. Save provider inputs in a JSON file. Match inspected schemas under `body`, `queryParams`, and `pathParams`. Omit unused sections. Generate and record a unique idempotency key for this request. The following example uses the free transcript endpoint. Replace the video URL and generate a real key before running it.
 
 ```json
