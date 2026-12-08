@@ -41,7 +41,7 @@ uv run --script <skill-dir>/scripts/cli.py run sft /free/youtube/transcript --in
 3. For a known `runId`, use `status <runId>` or `status <runId> --wait 30`. If submission is uncertain and you lack an ID, reuse the same request and key within Monid's seven-day retention window. Never substitute a fresh key for an uncertain submission. Check the saved response even on exit 1 or 124.
 4. Use `output` only when the run is `COMPLETED`, `providerResponse.httpStatus` is 2xx, and the required fields contain usable data. Use `status` to read settled `cost` when present. An empty result can justify another endpoint within the remaining budget.
 
-The CLI writes JSON to stdout, including provider errors and the latest available run response on a polling timeout. Redirect larger responses to a file and inspect only the fields you need. Exit 0 means the request succeeded or the run is pending. Exit 1 means a service or provider failure, 2 means invalid usage or configuration, and 124 means the wait ended before completion.
+The CLI writes JSON to stdout. While waiting on an accepted run, it prints the run ID to stderr so you can resume if interrupted. Check stdout for provider errors and the latest available run response on a polling timeout. Redirect larger responses to a file and inspect only the fields you need. Exit 0 means the request succeeded or the run is pending. Exit 1 means a service or provider failure, 2 means invalid usage or configuration, and 124 means the wait ended before completion.
 
 ## Social research
 

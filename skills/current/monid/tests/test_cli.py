@@ -5,10 +5,12 @@ import os
 import subprocess
 import sys
 from collections import deque
+from contextlib import suppress
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+from time import sleep
 from typing import TYPE_CHECKING, override
 
 import pytest
@@ -21,6 +23,7 @@ RUN_ID = "01M9BMSWK0JGZHX3QP7KHXKGA7"
 KEY = "test-workspace-key"
 RUN_KEY = "smoke-001"
 USAGE_ERROR = 2
+TIMEOUT_EXIT = 124
 
 
 class MonidFixture:
@@ -30,6 +33,7 @@ class MonidFixture:
         """Initialize the fixture for an independent test."""
         self.calls: list[tuple[str, str, str | None, str | None, str]] = []
         self.responses: deque[tuple[int, dict[str, object]]] = deque()
+        self.delays: deque[float] = deque()
         self.url: str = ""
 
     def invoke(
@@ -76,12 +80,15 @@ def monid() -> Iterator[MonidFixture]:
                 )
             )
             status, body = fixture.responses.popleft()
+            if fixture.delays:
+                sleep(fixture.delays.popleft())
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
             if status == HTTPStatus.TOO_MANY_REQUESTS:
                 self.send_header("Retry-After", "0")
             self.end_headers()
-            _ = self.wfile.write(json.dumps(body).encode())
+            with suppress(OSError):
+                _ = self.wfile.write(json.dumps(body).encode())
 
         @override
         def log_message(self, format: str, *_args: object) -> None:
@@ -191,6 +198,78 @@ def test_idempotency_key_accepts_printable_ascii_contract(monid: MonidFixture) -
     assert monid.calls[0][3] == key
 
 
+@pytest.mark.parametrize(
+    "payload", [{"status": "RUNNING"}, {"runId": "bad/id", "status": "RUNNING"}]
+)
+def test_active_run_requires_safe_run_id_even_without_wait(
+    monid: MonidFixture, payload: dict[str, object]
+) -> None:
+    """An accepted active run without a usable ID cannot be resumed safely."""
+    monid.responses.append((202, payload))
+    result = monid.invoke("run", "sft", "/free/x/post", "--idempotency-key", RUN_KEY)
+    assert result.returncode == 1
+    assert json.loads(result.stdout) == payload
+    assert "lacks a valid run ID" in result.stderr
+    assert len(monid.calls) == 1
+
+
+def test_rate_limited_run_surfaces_retry_after_without_retry(
+    monid: MonidFixture,
+) -> None:
+    """A 429 advertises manual retry timing without replaying the submission."""
+    monid.responses.append((429, {"errorCode": "RATE_LIMITED"}))
+    result = monid.invoke("run", "sft", "/free/x/post", "--idempotency-key", RUN_KEY)
+    assert result.returncode == 1
+    assert "Retry-After: 0" in result.stderr
+    assert "same --idempotency-key" in result.stderr
+    assert len(monid.calls) == 1
+
+
+def test_rate_limited_run_id_uses_status_recovery_hint(monid: MonidFixture) -> None:
+    """A rate-limited response with a run ID points to status, not resubmission."""
+    monid.responses.append((429, {"runId": RUN_ID, "errorCode": "RATE_LIMITED"}))
+    result = monid.invoke("run", "sft", "/free/x/post", "--idempotency-key", RUN_KEY)
+    assert result.returncode == 1
+    assert f"Resume with status {RUN_ID}" in result.stderr
+    assert "same --idempotency-key" not in result.stderr
+    assert len(monid.calls) == 1
+
+
+def test_poll_failure_keeps_run_id_available_without_resubmission(
+    monid: MonidFixture,
+) -> None:
+    """A failed status request still leaves the accepted run ID to resume."""
+    monid.responses.extend(
+        ((202, {"runId": RUN_ID, "status": "READY"}), (503, {"error": "offline"}))
+    )
+    result = monid.invoke(
+        "run", "sft", "/free/x/post", "--idempotency-key", RUN_KEY, "--wait", "5"
+    )
+    assert result.returncode == 1
+    assert "Accepted run " + RUN_ID in result.stderr
+    assert "Resume with status " + RUN_ID in result.stderr
+    assert json.loads(result.stdout) == {"error": "offline"}
+    assert [call[0] for call in monid.calls] == ["POST", "GET"]
+
+
+def test_poll_request_timing_out_at_wait_deadline_returns_latest_response(
+    monid: MonidFixture,
+) -> None:
+    """A status GET that exceeds --wait returns the accepted response and 124."""
+    accepted: dict[str, object] = {"runId": RUN_ID, "status": "READY"}
+    running: dict[str, object] = {"runId": RUN_ID, "status": "RUNNING"}
+    monid.responses.extend(((202, accepted), (200, running)))
+    monid.delays.extend((0, 1.2))
+    result = monid.invoke(
+        "run", "sft", "/free/x/post", "--idempotency-key", RUN_KEY, "--wait", "1"
+    )
+    assert result.returncode == TIMEOUT_EXIT, result.stderr
+    assert json.loads(result.stdout) == accepted
+    assert "Wait expired" in result.stderr
+    assert "Resume with status " + RUN_ID in result.stderr
+    assert [call[0] for call in monid.calls] == ["POST", "GET"]
+
+
 def test_provider_error_keeps_run_id(monid: MonidFixture) -> None:
     """A completed provider failure remains machine-readable."""
     payload: dict[str, object] = {
@@ -228,8 +307,7 @@ def test_wait_timeout_keeps_pending_run(monid: MonidFixture) -> None:
     pending: dict[str, object] = {"runId": RUN_ID, "status": "RUNNING"}
     monid.responses.append((200, pending))
     result = monid.invoke("status", RUN_ID, "--wait", "1")
-    timeout_exit = 124
-    assert result.returncode == timeout_exit
+    assert result.returncode == TIMEOUT_EXIT
     assert json.loads(result.stdout) == pending
     assert len(monid.calls) == 1
 

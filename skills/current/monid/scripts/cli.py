@@ -278,6 +278,32 @@ def result_code(reply: Reply) -> int:
             return 1
 
 
+def poll_request(
+    client: httpx2.Client,
+    run_id: str,
+    timeout: float,
+    *,
+    timeout_is_wait_deadline: bool,
+    last: Reply | None,
+) -> Reply | None:
+    """Get one status response, converting a wait-limited timeout to expiry."""
+    try:
+        return request(client, f"/v1/runs/{run_id}", timeout=timeout)
+    except httpx2.TimeoutException:
+        if last is not None:
+            emit(last)
+        if timeout_is_wait_deadline:
+            print(f"Wait expired. Resume with status {run_id}.", file=sys.stderr)
+            return None
+        print(f"Status unavailable. Resume with status {run_id}.", file=sys.stderr)
+        raise
+    except httpx2.RequestError, ApiError:
+        if last is not None:
+            emit(last)
+        print(f"Status unavailable. Resume with status {run_id}.", file=sys.stderr)
+        raise
+
+
 def poll(
     client: httpx2.Client,
     run_id: str,
@@ -295,17 +321,17 @@ def poll(
                 emit(last)
             print(f"Wait expired. Resume with status {run_id}.", file=sys.stderr)
             return 124
-        try:
-            reply = request(
-                client,
-                f"/v1/runs/{run_id}",
-                timeout=min(REQUEST_TIMEOUT, remaining) if seconds else REQUEST_TIMEOUT,
-            )
-        except httpx2.RequestError, ApiError:
-            if last is not None:
-                emit(last)
-            print(f"Status unavailable. Resume with status {run_id}.", file=sys.stderr)
-            raise
+        timeout = min(REQUEST_TIMEOUT, remaining) if seconds else REQUEST_TIMEOUT
+        timeout_is_wait_deadline = bool(seconds and remaining <= REQUEST_TIMEOUT)
+        reply = poll_request(
+            client,
+            run_id,
+            timeout,
+            timeout_is_wait_deadline=timeout_is_wait_deadline,
+            last=last,
+        )
+        if reply is None:
+            return 124
         if reply.status != HTTPStatus.TOO_MANY_REQUESTS:
             last = reply
         if not seconds or (
@@ -333,14 +359,29 @@ def submit(client: httpx2.Client, args: Args) -> int:
             file=sys.stderr,
         )
         raise
-    if args.wait and reply.ok and reply.body.get("status") in ACTIVE:
+    if reply.ok and reply.body.get("status") in ACTIVE:
         match reply.body.get("runId"):
             case str(run_id) if re.fullmatch(r"[A-Za-z0-9_-]{1,128}", run_id):
-                return poll(client, run_id, args.wait, initial=reply)
+                if args.wait:
+                    print(
+                        f"Accepted run {run_id}. Resume with status {run_id}.",
+                        file=sys.stderr,
+                    )
+                    return poll(client, run_id, args.wait, initial=reply)
             case _:
                 emit(reply)
                 raise ApiError("accepted run response lacks a valid run ID")
     emit(reply)
+    if reply.status == HTTPStatus.TOO_MANY_REQUESTS and reply.retry_after is not None:
+        retry_message = f"Rate limited. Retry-After: {reply.retry_after}."
+        match reply.body.get("runId"):
+            case str(run_id) if re.fullmatch(r"[A-Za-z0-9_-]{1,128}", run_id):
+                retry_message += f" Resume with status {run_id}."
+            case _:
+                retry_message += (
+                    " If retrying manually, reuse the same --idempotency-key."
+                )
+        print(retry_message, file=sys.stderr)
     return result_code(reply)
 
 
