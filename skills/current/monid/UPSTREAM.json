@@ -1,0 +1,9 @@
+{
+  "repo": "monid-ai/monid",
+  "release": "catalog-v0.0.5",
+  "commit": "09d54479142e36eff876383beacfbd37b33b5908",
+  "trees": {
+    "engine": "1ae52cf9330159b6a75ebfa0358e39750b9ef5b2",
+    "shared": "73da3da8730ca8d682a61ee2888969f76ea21f0a"
+  }
+}
