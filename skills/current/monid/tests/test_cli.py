@@ -86,6 +86,8 @@ def monid() -> Iterator[MonidFixture]:
             self.send_header("Content-Type", "application/json")
             if status == HTTPStatus.TOO_MANY_REQUESTS:
                 self.send_header("Retry-After", "0")
+            if status == HTTPStatus.FOUND:
+                self.send_header("Location", "/v1/redirected")
             self.end_headers()
             with suppress(OSError):
                 _ = self.wfile.write(
@@ -382,3 +384,68 @@ def test_provider_json_preserves_exact_decimal(monid: MonidFixture) -> None:
     assert result.returncode == 0
     assert decimal_text in result.stdout
     assert result_json(result)["data"] is not None
+
+
+@pytest.mark.parametrize(
+    ("route", "auth"),
+    [("/public/v1/providers", None), ("/v1/resources", f"Bearer {KEY}")],
+)
+def test_get_forwards_query_and_scopes_auth(
+    monid: MonidFixture, route: str, auth: str | None
+) -> None:
+    """Read the requested path and encode its opaque query parameter."""
+    monid.responses.append((200, {"items": []}))
+    result = monid.invoke("get", route, "--param", "cursor=a&b")
+    assert result.returncode == 0
+    assert result_json(result)["data"] == {"items": []}
+    assert monid.calls == [("GET", f"{route}?cursor=a%26b", auth, None, "")]
+
+
+@pytest.mark.parametrize(
+    "route",
+    [
+        "https://outside.example/v1/resources",
+        "//outside.example/v1/runs",
+        "/v1/../outside",
+        "/public/v1/%2e%2e/v1/resources",
+        "/v1/runs?limit=1",
+    ],
+)
+def test_get_rejects_non_api_path(monid: MonidFixture, route: str) -> None:
+    """A malformed path cannot change the authenticated request target."""
+    result = monid.invoke("get", route)
+    assert result.returncode == USAGE_ERROR
+    assert result_json(result)["errorCode"] == "usage_error"
+    assert not monid.calls
+
+
+def test_get_does_not_follow_download_redirect(monid: MonidFixture) -> None:
+    """A signed download redirect does not forward the workspace session."""
+    route = f"/v1/resources/{RUN_ID}/files/download-url"
+    monid.responses.append((302, {}))
+    result = monid.invoke(
+        "get", route, "--param", "path=report.pdf", "--param", "redirect=true"
+    )
+    assert result.returncode == 1
+    assert result_json(result)["httpStatus"] == HTTPStatus.FOUND
+    assert monid.calls == [
+        ("GET", f"{route}?path=report.pdf&redirect=true", f"Bearer {KEY}", None, "")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("command", "path"),
+    [
+        ("stop", f"/v1/runs/{RUN_ID}/stop"),
+        ("release", f"/v1/resources/{RUN_ID}/release"),
+    ],
+)
+def test_lifecycle_targets_exact_id(
+    monid: MonidFixture, command: str, path: str
+) -> None:
+    """Send one POST to the explicit target and preserve the operation receipt."""
+    monid.responses.append((202, {"message": "accepted"}))
+    result = monid.invoke(command, RUN_ID)
+    assert result.returncode == 0
+    assert result_json(result)["httpStatus"] == HTTPStatus.ACCEPTED
+    assert monid.calls == [("POST", path, f"Bearer {KEY}", None, "")]

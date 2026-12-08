@@ -106,6 +106,9 @@ class Args(argparse.Namespace):
     tag: str | None = None
     run_id: str = ""
     wait: int = 0
+    route: str = ""
+    params: list[tuple[str, str]] | None = None
+    resource_id: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,10 +144,10 @@ def budget(value: str) -> str:
 
 
 def identifier(value: str) -> str:
-    """Keep run IDs safe in HTTP path segments."""
+    """Keep target IDs safe in HTTP path segments."""
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", value):
         raise argparse.ArgumentTypeError(
-            "expected a run ID with 1 to 128 letters, digits, '-' or '_'"
+            "expected an ID with 1 to 128 letters, digits, '-' or '_'"
         )
     return value
 
@@ -154,6 +157,23 @@ def idempotency_key(value: str) -> str:
     if not re.fullmatch(r"[\x20-\x7E]{1,255}", value):
         raise argparse.ArgumentTypeError("expected 1 to 255 printable ASCII characters")
     return value
+
+
+def api_path(value: str) -> str:
+    """Accept only a path on the configured Monid API origin."""
+    if not re.fullmatch(r"/(?:public/)?v1(?:/[A-Za-z0-9_.~-]+)+", value) or any(
+        part in (".", "..") for part in value.split("/")
+    ):
+        raise argparse.ArgumentTypeError("expected a /v1/ or /public/v1/ API path")
+    return value
+
+
+def query_parameter(value: str) -> tuple[str, str]:
+    """Parse a query parameter without interpreting its value."""
+    key, separator, item = value.partition("=")
+    if not separator or not key:
+        raise argparse.ArgumentTypeError("expected NAME=VALUE")
+    return key, item
 
 
 def parse_args() -> Args:
@@ -197,6 +217,17 @@ def parse_args() -> Args:
     _ = runs.add_argument("--tag")
     _ = commands.add_parser("whoami", help="show the credential's workspace")
     _ = commands.add_parser("balance", help="show the workspace balance")
+    get = commands.add_parser("get", help="read a documented Monid API path as JSON")
+    _ = get.add_argument("route", type=api_path)
+    _ = get.add_argument(
+        "--param", dest="params", type=query_parameter, action="append", default=[]
+    )
+    stop = commands.add_parser("stop", help="request cancellation of a run")
+    _ = stop.add_argument("run_id", type=identifier)
+    release = commands.add_parser(
+        "release", help="request release of a workspace resource"
+    )
+    _ = release.add_argument("resource_id", type=identifier)
     args = Args()
     _ = parser.parse_args(namespace=args)
     return args
@@ -520,10 +551,18 @@ def dispatch(client: httpx2.Client, args: Args) -> int:
                     tag=args.tag,
                 ),
             )
-        case "whoami":
-            reply = request(client, "/v1/auth/whoami")
-        case "balance":
-            reply = request(client, "/v1/wallet/balance")
+        case "whoami" | "balance":
+            paths = {"whoami": "/v1/auth/whoami", "balance": "/v1/wallet/balance"}
+            reply = request(client, paths[args.command])
+        case "get":
+            route = f"{args.route}?{urlencode(args.params or [])}"
+            reply = request(client, route)
+        case "stop" | "release":
+            paths = {
+                "stop": f"/v1/runs/{args.run_id}/stop",
+                "release": f"/v1/resources/{args.resource_id}/release",
+            }
+            reply = request(client, paths[args.command], content="")
         case _:
             raise UsageError(f"unknown command: {args.command}")
     return (
@@ -537,7 +576,10 @@ def main() -> int:
         args = parse_args()
         origin = api_origin()
         headers = {"Accept": "application/json", "Content-Type": "application/json"}
-        if args.command != "catalog":
+        public = args.command == "catalog" or (
+            args.command == "get" and args.route.startswith("/public/v1/")
+        )
+        if not public:
             key = os.environ.get("MONID_API_KEY", "").strip()
             if not key:
                 raise MissingCredentialsError("set MONID_API_KEY in the environment")
