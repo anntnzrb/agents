@@ -7,7 +7,7 @@ compatibility: Requires uv. Workspace commands use MONID_API_KEY.
 
 # Monid
 
-Discover, inspect, and run provider APIs through the Monid workspace wallet. Use the live catalog for coverage, schemas, and prices.
+Discover, inspect, and run provider APIs through the Monid workspace wallet. Use the live catalog for coverage, schemas, and prices. Start with the requested outcome, source, and freshness. Choose a provider whose inspected input and output cover those requirements.
 
 ## Choose an endpoint
 
@@ -71,6 +71,10 @@ When waiting on an accepted submission, stderr emits a JSON line with `schema`, 
 | TikTok comparison | Find keyword search or creator uploads. Compare the same time window and retain post URLs, dates, and returned counts. |
 | X research | Find search, replies, or author-thread endpoints. Check supported query operators and cursor limits. Treat a search result as a sample. |
 | Reddit research | Find post search and comment endpoints. Check the search time window before drawing conclusions about older posts. |
+| Compare retail offers | Search Google Shopping for merchant leads. Match exact models, variants, and condition. Open listings and manufacturer specs. Count shipping only when observed. Use a dedicated marketplace workflow for delivery, seller, or redemption checks the endpoint cannot establish. |
+| Research competitors, reviews, or leads | Discover separate endpoints for company facts, pricing, public reviews, or contact records. Check record identity and source URLs before joining results. |
+| Find places, jobs, or market data | Discover the specific dataset. Check geographic coverage, timestamps, units, and pagination before comparing records. |
+| Generate media or transcribe audio | Discover endpoints for the output format or transcript type. Check duration, file requirements, and pricing units. Read artifact links and expiry from the run output or resource. |
 
 Check the current schema and offer limits before paginating. Keep source URLs in downstream results. For a managed monitor, inspect the ongoing schedule and billing. A zero-priced create call can start recurring charges. Use a local parser for a file on disk. Hosted document endpoints in this workflow accept a public URL. See the [Monid API contract](https://monid.ai/openapi.json) for route-specific fields and errors.
 
