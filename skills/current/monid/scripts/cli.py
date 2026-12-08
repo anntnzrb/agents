@@ -86,11 +86,18 @@ def budget(value: str) -> str:
 
 
 def identifier(value: str) -> str:
-    """Keep identifiers safe in HTTP headers and path segments."""
+    """Keep run IDs safe in HTTP path segments."""
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", value):
         raise argparse.ArgumentTypeError(
-            "expected 1 to 128 letters, digits, '-' or '_'"
+            "expected a run ID with 1 to 128 letters, digits, '-' or '_'"
         )
+    return value
+
+
+def idempotency_key(value: str) -> str:
+    """Validate the printable ASCII idempotency-key header contract."""
+    if not re.fullmatch(r"[\x20-\x7E]{1,255}", value):
+        raise argparse.ArgumentTypeError("expected 1 to 255 printable ASCII characters")
     return value
 
 
@@ -126,7 +133,7 @@ def parse_args() -> Args:
     _ = run.add_argument(
         "--max-cost", type=budget, default="0", help="USD estimate ceiling (default: 0)"
     )
-    _ = run.add_argument("--idempotency-key", type=identifier, required=True)
+    _ = run.add_argument("--idempotency-key", type=idempotency_key, required=True)
     _ = run.add_argument("--tag")
     _ = status.add_argument("run_id", type=identifier)
     runs = commands.add_parser("runs", help="list workspace runs")

@@ -173,6 +173,24 @@ def test_run_polls_existing_id_and_preserves_provider_output(
     ]
 
 
+def test_idempotency_key_accepts_printable_ascii_contract(monid: MonidFixture) -> None:
+    """Header keys can contain printable punctuation allowed by Monid."""
+    monid.responses.append(
+        (
+            200,
+            {
+                "runId": RUN_ID,
+                "status": "COMPLETED",
+                "providerResponse": {"httpStatus": 200},
+            },
+        )
+    )
+    key = "wf_01JGXYZ:step-3"
+    result = monid.invoke("run", "sft", "/free/x/post", "--idempotency-key", key)
+    assert result.returncode == 0, result.stderr
+    assert monid.calls[0][3] == key
+
+
 def test_provider_error_keeps_run_id(monid: MonidFixture) -> None:
     """A completed provider failure remains machine-readable."""
     payload: dict[str, object] = {
