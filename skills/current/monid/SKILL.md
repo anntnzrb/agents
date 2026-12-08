@@ -43,15 +43,22 @@ uv run --script <skill-dir>/scripts/cli.py run sft /free/youtube/transcript --in
 
 The CLI writes JSON to stdout. While waiting on an accepted run, it prints the run ID to stderr so you can resume if interrupted. Check stdout for provider errors and the latest available run response on a polling timeout. Redirect larger responses to a file and inspect only the fields you need. Exit 0 means the request succeeded or the run is pending. Exit 1 means a service or provider failure, 2 means invalid usage or configuration, and 124 means the wait ended before completion.
 
-## Social research
+## Web and social research
 
-| Need | Discover |
+| Need | Endpoint or workflow |
 | --- | --- |
+| Search the open web | Inspect `tinyfish /free/search`. Send the search terms in `queryParams.query`; use the provider's domain or date filters when the task calls for them. Fetch the pages before citing facts drawn from snippets. |
+| Read known URLs | Inspect `tinyfish /free/fetch`. Send URLs in `body.urls`. Check each result's URL and text, then account for every entry in `output.errors`. A completed batch can contain failed URLs. |
+| Extract a section or public PDF | For HTML, set `body.include_selectors` and check for selector errors. For a public PDF, fetch its URL and verify that the returned text covers the requested material. |
+| Recheck a page | With TinyFish, fetch one URL with `body.ttl: 0` and `body.include_etag_and_last_modified: true`. If the origin returns an `etag`, send it as `body.if_none_match` with `ttl: 0` on the next fetch. If `not_modified` is true, reuse your saved content. |
+| Map or crawl a site | Discover map and crawl endpoints. Inspect the scope, page limit, pricing units, and any charges for rendering or extraction. Choose a URL list when you already know which pages you need. |
+| Run cited deep research | Inspect `exa /agent/runs` or `tavily /research` for output schema, citations, and provider-side budget controls. Verify the task lifecycle if your workflow requires saved tasks or managed monitors. |
 | YouTube digest | Search videos or channel uploads. Inspect a caption endpoint for timestamps and language. Keep video URLs with the transcript. |
 | TikTok comparison | Find keyword search or creator uploads. Compare the same time window and retain post URLs, dates, and returned counts. |
 | X research | Find search, replies, or author-thread endpoints. Check supported query operators and cursor limits. Treat a search result as a sample. |
+| Reddit research | Find post search and comment endpoints. Check the search time window before drawing conclusions about older posts. |
 
-Check the schema and free-tier limits before paginating. Keep source URLs in downstream results. See the [Monid API contract](https://monid.ai/openapi.json) for route-specific fields and errors.
+Check the current schema and offer limits before paginating. Keep source URLs in downstream results. For a managed monitor, inspect the ongoing schedule and billing. A zero-priced create call can start recurring charges. Use a local parser for a file on disk. Hosted document endpoints in this workflow accept a public URL. See the [Monid API contract](https://monid.ai/openapi.json) for route-specific fields and errors.
 
 ## Maintenance
 
