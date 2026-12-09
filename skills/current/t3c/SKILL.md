@@ -1,6 +1,6 @@
 ---
 name: t3c
-description: "Use for delegating work, waiting on CI or PRs, or resuming background work in T3 Code."
+description: "Use for delegating work in T3 Code, waiting on CI or PRs without blocking, or resuming background work on wake."
 license: AGPL-3.0-or-later
 ---
 
