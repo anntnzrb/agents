@@ -22,6 +22,7 @@ const GATEWAY_TIMEOUT_MS = 5000;
 // models.dev supplies limits, pricing, and modalities the gateway does not report.
 const CATALOG_URL = "https://models.dev/api.json";
 const CATALOG_TIMEOUT_MS = 10000;
+const STARTUP_CATALOG_TIMEOUT_MS = 2000;
 const CATALOG_TTL_MS = 24 * 60 * 60 * 1000;
 const MISSING_MODEL_RETRY_MS = 60 * 60 * 1000;
 const CATALOG_VERSION = 2;
@@ -355,14 +356,14 @@ function gatewayModels(payload: GatewayModelsResponse): GatewayModel[] {
 	});
 }
 
-async function discover(signal: AbortSignal): Promise<ChatModelConfig[]> {
+async function discover(signal: AbortSignal, catalogSignal = signal): Promise<ChatModelConfig[]> {
 	const response = await fetch(`${BASE_URL}/models`, {
 		signal: AbortSignal.any([signal, AbortSignal.timeout(GATEWAY_TIMEOUT_MS)]),
 	});
 	if (!response.ok) return [];
 	const [payload, catalog] = await Promise.all([
 		response.json() as Promise<GatewayModelsResponse>,
-		loadCatalog(signal),
+		loadCatalog(catalogSignal),
 	]);
 	const gateway = gatewayModels(payload);
 	let resolvedCatalog = catalog;
@@ -370,7 +371,7 @@ async function discover(signal: AbortSignal): Promise<ChatModelConfig[]> {
 		gateway.some((entry) => positiveLimit(catalogModel(catalog, entry.id)?.limit?.context) === undefined) &&
 		Date.now() - lastCatalogAttempt >= MISSING_MODEL_RETRY_MS
 	) {
-		resolvedCatalog = await loadCatalog(signal, true);
+		resolvedCatalog = await loadCatalog(catalogSignal, true);
 	}
 	for (const entry of gateway) {
 		if (positiveLimit(catalogModel(resolvedCatalog, entry.id)?.limit?.context) === undefined && entry.contextLength === undefined) {
@@ -380,6 +381,20 @@ async function discover(signal: AbortSignal): Promise<ChatModelConfig[]> {
 		}
 	}
 	return gateway.map((entry) => toModel(entry, resolvedCatalog));
+}
+
+async function refreshGateway(signal: AbortSignal, catalogSignal = signal): Promise<void> {
+	if (process.env.PI_OFFLINE !== undefined || signal.aborted) return;
+	try {
+		const models = await discover(signal, catalogSignal);
+		if (models.length === 0 || signal.aborted) return;
+		lastKnown = retainBrieflyMissing(lastKnown, models);
+		const ids = new Set(lastKnown.map((model) => model.id));
+		fallbackModels = new Set([...fallbackModels].filter((id) => ids.has(id)));
+		await writeModelsCache(lastKnown);
+	} catch {
+		// Keep the previous catalog when the gateway is unreachable.
+	}
 }
 
 export default async function cliproxy(pi: ExtensionAPI): Promise<void> {
@@ -403,6 +418,10 @@ export default async function cliproxy(pi: ExtensionAPI): Promise<void> {
 
 	const staticModels = Object.keys(STATIC_CATALOG_MODELS).map((id) => toModel({ id, anthropic: false }, undefined));
 	if (lastKnown.length === 0) lastKnown = await readModelsCache();
+	if (lastKnown.length === 0) {
+		// Pi chooses its initial model from the registration, before network refresh.
+		await refreshGateway(AbortSignal.timeout(GATEWAY_TIMEOUT_MS), AbortSignal.timeout(STARTUP_CATALOG_TIMEOUT_MS));
+	}
 	pi.registerProvider("cliproxy", {
 		name: "CLIProxyAPI",
 		baseUrl: BASE_URL,
@@ -412,20 +431,7 @@ export default async function cliproxy(pi: ExtensionAPI): Promise<void> {
 		refreshModels: async (context) => {
 			// Pi refreshes in two phases: cache-only at startup (allowNetwork false), then the network.
 			if (lastKnown.length === 0) lastKnown = await readModelsCache();
-			// The gateway is a LAN endpoint; only explicit offline mode skips discovery.
-			if (context.allowNetwork && process.env.PI_OFFLINE === undefined && !context.signal.aborted) {
-				try {
-					const models = await discover(context.signal);
-					if (models.length > 0 && !context.signal.aborted) {
-						lastKnown = retainBrieflyMissing(lastKnown, models);
-						const ids = new Set(lastKnown.map((model) => model.id));
-						fallbackModels = new Set([...fallbackModels].filter((id) => ids.has(id)));
-						await writeModelsCache(lastKnown);
-					}
-				} catch {
-					// Keep the previous catalog when the gateway is unreachable.
-				}
-			}
+			if (context.allowNetwork) await refreshGateway(context.signal);
 			return lastKnown.length > 0 ? lastKnown : staticModels;
 		},
 	});

@@ -58,6 +58,36 @@ async function withGateway(
 
 const ids = (models: readonly ProviderModelConfig[]): string[] => models.map((model) => model.id);
 
+test("first registration discovers the gateway models when the cache is missing or expired", async () => {
+  await withGateway(async (gateway, cacheFile) => {
+    gateway.models = [{ id: "pool/vendor/alpha", context_length: 100000 }];
+    const first = await loadProvider("missing-cache");
+    expect(ids(first.models ?? [])).toEqual(["pool/vendor/alpha"]);
+    expect(gateway.requests).toBe(1);
+
+    const cache = JSON.parse(await readFile(cacheFile, "utf8"));
+    await writeFile(cacheFile, JSON.stringify({ ...cache, fetchedAt: Date.now() - 8 * 24 * 60 * 60 * 1000 }));
+    gateway.models = [{ id: "pool/vendor/beta", context_length: 100000 }];
+    const second = await loadProvider("expired-cache");
+    expect(ids(second.models ?? [])).toEqual(["pool/vendor/beta"]);
+    expect(gateway.requests).toBe(2);
+  });
+});
+
+test("cold startup falls back when the gateway is unreachable and skips requests offline", async () => {
+  await withGateway(async (gateway) => {
+    gateway.up = false;
+    const unavailable = await loadProvider("cold-unreachable");
+    expect(ids(unavailable.models ?? [])).toEqual(["devin/swe-2"]);
+    expect(gateway.requests).toBe(1);
+
+    process.env.PI_OFFLINE = "1";
+    const offline = await loadProvider("cold-offline");
+    expect(ids(offline.models ?? [])).toEqual(["devin/swe-2"]);
+    expect(gateway.requests).toBe(1);
+  });
+});
+
 test("Pi owns an atomic catalog cache and example-xhigh maps to example", async () => {
   await withGateway(async (gateway, cacheFile) => {
     const directory = dirname(cacheFile);
@@ -81,11 +111,13 @@ test("Pi owns an atomic catalog cache and example-xhigh maps to example", async 
 test("a new process lists the cached catalog in Pi's cache-only phase, before any request", async () => {
   await withGateway(async (gateway, cacheFile) => {
     gateway.models = [{ id: "pool/vendor/alpha" }, { id: "pool/vendor/beta" }];
+    process.env.PI_OFFLINE = "1";
     const first = await loadProvider("cache-first");
     const offline = ids(await first.refreshModels!(context(false)));
     expect(offline).not.toContain("pool/vendor/alpha");
     expect(offline).toContain("devin/swe-2");
     expect(gateway.requests).toBe(0);
+    delete process.env.PI_OFFLINE;
     expect(ids(await first.refreshModels!(context(true)))).toEqual(
       expect.arrayContaining(["pool/vendor/alpha", "pool/vendor/beta"]),
     );
@@ -120,6 +152,7 @@ test("startup rejects catalogs from another endpoint, expired catalogs, and malf
     gateway.models = [{ id: "pool/vendor/alpha" }];
     await (await loadProvider("validation-first")).refreshModels!(context(true));
     const cache = JSON.parse(await readFile(cacheFile, "utf8"));
+    gateway.up = false;
     for (const [label, invalid] of [
       ["endpoint", { ...cache, baseUrl: "http://another-gateway/v1" }],
       ["expired", { ...cache, fetchedAt: Date.now() - 8 * 24 * 60 * 60 * 1000 }],

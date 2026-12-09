@@ -7,8 +7,11 @@ Types come from the installed `@earendil-works/pi-coding-agent` package (`Extens
 Pi resolves for hosted extensions. The file has no local type declarations and passes `tsc --strict`.
 
 The asynchronous extension factory reads the last discovered catalog before registering the provider.
-Pi waits for the factory, so RPC clients see cached models on their first catalog request. A first run
-without a cache still needs a network refresh before the full catalog is available.
+Pi waits for the factory before choosing a model and serving the first RPC catalog request. If the cache
+is missing, invalid, or older than seven days, the factory tries bounded discovery before registration.
+The gateway gets up to five seconds and external metadata up to two seconds from the start of discovery.
+If metadata is slow, Pi can still register the gateway's models using available metadata. If the gateway
+lookup fails, the built-in fallback registration is available until a later network refresh.
 
 Discovery order during a network-enabled refresh:
 
@@ -60,9 +63,8 @@ a partially written file. A failed gateway request retains the cached catalog. M
 from successful nonempty listings remain available until the missing-listing threshold is reached,
 including across process restarts. Empty listings do not count as removals.
 
-Cache-only refreshes never contact the network. `PI_OFFLINE=1` also disables network discovery.
-For the first launch without a cache, use RPC or interactive mode to populate it; print/list modes
-may only expose the static fallback catalog until a network refresh has completed.
+Cache-only refreshes never contact the network. Set `PI_OFFLINE=1` to skip startup discovery and network
+refreshes, including when the local cache has expired.
 
 If a discovered gateway model has no catalog context limit, discovery bypasses the cache TTL and
 fetches models.dev again before assigning fallback metadata. Missing-model retries are limited to
@@ -95,3 +97,6 @@ git diff --check
 For runtime checks, invoke the installed Pi binary directly with a separate `PI_CODING_AGENT_DIR`,
 not the sync-managed `pi` wrapper. Never pass a temporary `XDG_CACHE_HOME` to a sync-managed launcher:
 reconciliation can rewrite shared tool launchers to paths inside that temporary cache.
+In a fresh RPC session with an empty cache, send `get_available_models` as the first command. Confirm
+that the expected models have provider `cliproxy`, then select one by that provider and inspect
+`get_state`. After deploying an extension change, restart RPC hosts or use `/reload` in interactive Pi.
