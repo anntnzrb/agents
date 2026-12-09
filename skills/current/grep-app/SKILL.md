@@ -1,6 +1,6 @@
 ---
 name: grep-app
-description: "Use when searching public GitHub code with Grep.app for real-world API, regex, or config examples, not for local code."
+description: "Use when searching public GitHub code for real-world API usage, regex patterns, or configuration examples."
 license: AGPL-3.0-or-later
 metadata:
   author: anntnzrb
