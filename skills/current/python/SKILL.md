@@ -1,6 +1,6 @@
 ---
 name: python
-description: "Use when writing Python, editing .py files, using uv"
+description: "Use when writing or reviewing Python, editing .py files or pyproject.toml, or using uv, Ruff, pytest, or typed data shapes."
 license: AGPL-3.0-or-later
 metadata:
   author: anntnzrb
