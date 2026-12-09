@@ -13,7 +13,7 @@ from typing import Final
 
 from scripts.frontmatter import read_frontmatter
 
-MAX_DESCRIPTION_CHARS: Final[int] = 120
+MAX_DESCRIPTION_CHARS: Final[int] = 160
 MAX_NAME_CHARS: Final[int] = 64
 MAX_COMPATIBILITY_CHARS: Final[int] = 500
 EXPECTED_ARG_COUNT: Final[int] = 2

@@ -123,7 +123,7 @@ def test_missing_frontmatter_fails(tmp_path: Path) -> None:
 
 def test_long_description_fails(tmp_path: Path) -> None:
     """Overlong description fails quick validation."""
-    frontmatter = "---\nname: fixture-skill\ndescription: " + "x" * 121 + "\n---\n"
+    frontmatter = "---\nname: fixture-skill\ndescription: " + "x" * 161 + "\n---\n"
     result = run_validate(write_skill(tmp_path / "long", frontmatter))
     assert result.returncode == 1
     assert "too long" in result.stdout

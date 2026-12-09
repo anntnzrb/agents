@@ -8,8 +8,9 @@ The frontmatter `description` is the skill's trigger, not a summary. Harnesses l
 
 ## Writing rules
 
-- One sentence, at most 120 characters; `quick-validate` enforces the cap.
+- One sentence, at most 160 characters; `quick-validate` enforces the cap. Anthropic's own effective examples run 141 to 163 characters with a what-it-does clause plus a when-to-use clause; the Agent Skills spec hard limit is 1,024, but metadata is scarce shared context across every installed skill, so treat 160 as the house cap, not a quota to fill.
 - Start with `Use when` (or `Use for` / `Use before`), addressed to the agent. No "This skill", no first or second person, no marketing.
+- Front-load the distinctive capability nouns as early as the sentence allows. Harnesses under metadata budget pressure truncate every description to one uniform, budget-dependent length, so the tail is the first thing the model never sees. Do not length-tune phrasing to a guessed cut point; just put the load-bearing words first.
 - Describe the user's goal with concrete artifacts or actions. Keep product names that identify the target, such as GitHub for pull requests. When the skill chooses the tool, describe the need that leads to it, such as finding real API usages in public code.
 - When a sibling skill could claim the same prompt, add a short `not for <capability>` clause. Name the other capability, never the other skill, so archiving a skill never breaks another trigger.
 - Stay truthful to the body. Do not claim scope the skill lacks.
