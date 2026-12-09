@@ -1,6 +1,6 @@
 ---
 name: n8n
-description: "Use when creating, inspecting, activating, exporting, or managing n8n workflows via the REST CLI or n8n MCP tools."
+description: "Use when creating, inspecting, activating, exporting, or managing n8n workflows."
 license: AGPL-3.0-or-later
 metadata:
   author: anntnzrb
