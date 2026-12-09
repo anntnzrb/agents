@@ -10,7 +10,7 @@ The frontmatter `description` is the skill's trigger, not a summary. Harnesses l
 
 - One sentence, at most 120 characters; `quick-validate` enforces the cap.
 - Start with `Use when` (or `Use for` / `Use before`), addressed to the agent. No "This skill", no first or second person, no marketing.
-- Describe the user's situation in words users actually type. Front-load the most distinctive nouns: tool and product names, file types, artifacts.
+- Describe the user's goal with concrete artifacts or actions. Keep product names that identify the target, such as GitHub for pull requests. When the skill chooses the tool, describe the need that leads to it, such as finding real API usages in public code.
 - When a sibling skill could claim the same prompt, add a short `not for <capability>` clause. Name the other capability, never the other skill, so archiving a skill never breaks another trigger.
 - Stay truthful to the body. Do not claim scope the skill lacks.
 - Models skip skills for tasks they handle unaided; triggers matter most for multi-step or specialized work.
