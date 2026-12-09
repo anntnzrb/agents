@@ -1,6 +1,6 @@
 ---
 name: github
-description: "Use when managing GitHub via gh CLI, issues, PRs, Actions, releases, or stacked PRs; not for contribution guidelines."
+description: "Use for GitHub issues, pull requests, Actions, releases, or PR stacks, excluding contribution guidelines."
 license: AGPL-3.0-or-later
 metadata:
   author: anntnzrb
