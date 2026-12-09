@@ -1,6 +1,6 @@
 ---
 name: agent-browser
-description: "Use when automating a live browser or agent-browser for login, forms, clicks, screenshots, or UI tests, not for crawls."
+description: "Use for live browser interaction such as login, forms, clicks, screenshots, and UI tests, excluding site crawls."
 license: AGPL-3.0-or-later
 metadata:
   author: anntnzrb
