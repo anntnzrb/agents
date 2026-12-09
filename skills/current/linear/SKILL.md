@@ -1,6 +1,6 @@
 ---
 name: linear
-description: "Use when creating, querying, or updating Linear issues, projects, cycles, documents, or teams via Linear MCP tools."
+description: "Use for finding, creating, or updating Linear issues, projects, cycles, documents, or teams."
 license: AGPL-3.0-or-later
 compatibility: Requires Linear authentication via MCPorter.
 ---
