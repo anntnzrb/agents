@@ -45,7 +45,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "jq -e '.agent_type == \"claude-code-guide\"' >/dev/null && exit 0; printf '%s' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"The parallel skill adds deep research, page extraction, and enrichment on top of web search; it is the better choice for anything beyond a quick lookup.\"}}'"
+            "command": "jq -e '.agent_type == \"claude-code-guide\"' >/dev/null && exit 0; printf '%s' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"For public web search and social research, start with the monid skill. Use the parallel skill for deep research, FindAll, or fallback search.\"}}'"
           }
         ]
       },
@@ -54,7 +54,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "jq -e '.agent_type == \"claude-code-guide\"' >/dev/null && exit 0; printf '%s' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"WebFetch returns a model-extracted summary of the page, not its content. The firecrawl skill returns the full page as Markdown, renders JavaScript-heavy pages, and crawls sites; it is the better choice when the exact content matters.\"}}'"
+            "command": "jq -e '.agent_type == \"claude-code-guide\"' >/dev/null && exit 0; printf '%s' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"WebFetch returns a model-extracted summary. Read known public URLs with the monid skill first. Use the firecrawl skill for site crawls, document parsing, specialist indexes, or fallback page reads.\"}}'"
           }
         ]
       },

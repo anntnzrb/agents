@@ -1,6 +1,6 @@
 ---
 name: firecrawl
-description: "Use when scraping URLs, crawling or mapping sites, parsing docs, or querying Firecrawl indexes, not for deep research."
+description: "Use for site crawls, site maps, document parsing, specialist indexes, or fallback page extraction."
 license: AGPL-3.0-or-later
 compatibility: Requires bun. FIRECRAWL_API_KEY is command-dependent.
 ---

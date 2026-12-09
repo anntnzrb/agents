@@ -1,6 +1,6 @@
 ---
 name: monid
-description: "Use when using Monid to discover, price, or run provider APIs for search, scraping, enrichment, or specialized data."
+description: "Use for public web search, public URL reads, public social research, or Monid provider discovery and API runs."
 license: AGPL-3.0-or-later
 compatibility: Requires uv. Workspace commands use MONID_API_KEY.
 ---

@@ -1,6 +1,6 @@
 ---
 name: parallel
-description: "Use when using Parallel for search, deep research, enrichment, monitors, or URL extraction, not site crawling."
+description: "Use for cited deep research, FindAll, data enrichment, topic monitoring, or fallback web search."
 license: AGPL-3.0-or-later
 compatibility: Requires uv and active Parallel credentials (PARALLEL_API_KEY or stored login).
 metadata:

@@ -56,7 +56,7 @@ I'm джаг; call me that. Answer in English unless I ask for another language;
 - Fix root causes: trace each symptom to its cause before changing code
 - Never delete, weaken, or special-case tests, or hardcode expected values, to get green. If a test looks wrong or the task is infeasible, say so instead of working around it
 - For versions, prices, limits, and APIs that may have changed since training, check the current source even when confident
-- For research that needs live or current information, use Parallel for search and Firecrawl for page content
+- Start public web search, public URL reads, and public social research with Monid. Use Parallel for deep research, FindAll, or fallback search. Use Firecrawl for site crawls, document parsing, specialist indexes, or fallback page reads. Open primary sources and cite their URLs
 - Use the shared cache for reusable dependency source. For a one-off look at a remote repo, shallow-clone into a temporary directory
 
 # Where things live
