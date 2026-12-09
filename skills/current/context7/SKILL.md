@@ -1,6 +1,6 @@
 ---
 name: context7
-description: "Use when fetching library or framework docs, API signatures, and examples via Context7, not for OpenAI OpenAPI specs."
+description: "Use when checking library or framework docs, API signatures, or version-specific examples, excluding OpenAI API docs."
 license: AGPL-3.0-or-later
 compatibility: Requires Context7 MCP server via MCPorter.
 ---
