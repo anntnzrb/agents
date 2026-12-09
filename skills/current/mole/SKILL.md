@@ -1,7 +1,7 @@
 ---
 disable-model-invocation: true
 name: mole
-description: "Use when the user asks to run Mole mo CLI commands to analyze macOS disk usage, clean caches, or purge build artifacts."
+description: "Use for Mole mo CLI commands that analyze macOS disk usage, clean caches, uninstall apps, or purge build artifacts."
 license: AGPL-3.0-or-later
 ---
 
