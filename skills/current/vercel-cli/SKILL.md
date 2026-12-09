@@ -1,6 +1,6 @@
 ---
 name: vercel-cli
-description: "Use when deploying or managing projects with Vercel CLI or vc, environment variables, domains, or preview deployments."
+description: "Use when deploying to Vercel or managing Vercel projects, previews, domains, or environment variables."
 license: AGPL-3.0-or-later
 metadata:
   author: anntnzrb
