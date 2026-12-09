@@ -1,6 +1,6 @@
 ---
 name: ast-grep
-description: "Use when searching code with ast-grep or sg, matching AST structural syntax patterns, not for plain regex search."
+description: "Use for read-only code searches that match syntax trees, such as call shapes, imports, or declarations."
 license: AGPL-3.0-or-later
 metadata:
   author: anntnzrb
