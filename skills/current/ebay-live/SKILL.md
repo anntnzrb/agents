@@ -1,6 +1,6 @@
 ---
 name: ebay-live
-description: "Use when searching live eBay listings, auctions, Buy It Now prices, or deals."
+description: "Use when searching live eBay listings or auctions, comparing delivered prices, or shortlisting Buy It Now deals."
 license: AGPL-3.0-or-later
 ---
 
