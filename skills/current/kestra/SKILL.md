@@ -1,6 +1,6 @@
 ---
 name: kestra
-description: "Use when operating a Kestra instance or looking up Kestra flow tasks, schemas, or blueprints."
+description: "Use when operating a Kestra instance with kestractl or querying Kestra documentation, task schemas, or blueprints."
 license: AGPL-3.0-or-later
 ---
 
