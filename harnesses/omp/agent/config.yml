@@ -8,11 +8,11 @@
 modelRoles:
   default: "@sol"
   slow: "@sol"
-  smol: "@swe"
-  vision: "@swe"
-  commit: "@swe"
-  task: "@terra"
-  advisor: "@swe"
+  smol: "cliproxy/devin/swe-2-1:low"
+  vision: "cliproxy/devin/swe-2-1:low"
+  commit: "cliproxy/devin/swe-2-1:low"
+  task: "cliproxy/devin/swe-2-1:medium"
+  advisor: "cliproxy/devin/swe-2-1:low"
   tiny: local/lfm2.5-230m,@swe
   web: web/parallel
   judge: opencode-zen-jev/jev-1.13-free
@@ -20,7 +20,7 @@ modelRoles:
   sol: cliproxy/gpt-6.2-sol:medium
   opus: cliproxy/claude-opus-5-5:medium
   terra: cliproxy/gpt-6.1-terra:high
-  swe: cliproxy/devin/swe-2-1:xhigh
+  swe: cliproxy/devin/swe-2-1:high
 
 cycleOrder:
   - default

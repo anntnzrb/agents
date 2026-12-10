@@ -131,6 +131,8 @@ providers:
         thinking:
           mode: effort
           efforts:
+            - medium
+            - high
             - xhigh
           defaultLevel: xhigh
           requiresEffort: true
