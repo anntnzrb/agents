@@ -11,6 +11,8 @@ Read when changing threads, tasks, locks, atomics, channels, futures, or shutdow
 - MUST NOT hold synchronous lock guards or `RefCell` borrows across `.await`. Limit lexical guard scopes. [await_holding_lock; await_holding_refcell_ref]
 - MUST establish a consistent acquisition order when multiple locks are needed, and release locks before callbacks or long work. Data-race freedom does not prove deadlock freedom. [loom; self-check]
 - MUST keep ownership of every spawned thread or task through a `JoinHandle`, `JoinSet`, or task tracker, and join or cancel it on shutdown. NEVER fire and forget. [self-check]
+- When task failures matter, drain a Tokio `JoinSet` with `join_next`. Handle task errors and join errors separately. `shutdown` discards both and `join_all` can panic. [self-check]
+- Give mutable state one owner. When readers need snapshots, specify whether they finish on the old revision or cancel on change. Test a read across an update. [cargo test]
 - MUST make `tokio::select!` branches cancellation-safe, or document why dropping an in-progress branch loses no required work or state. [self-check]
 - MUST define shutdown and cancellation behavior, including the fact that a started blocking task may continue after its async handle is cancelled. [self-check]
 - MUST listen for shutdown signals on a dedicated task that does no blocking work. [self-check]
