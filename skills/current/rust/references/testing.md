@@ -5,6 +5,7 @@ Read before writing or reviewing tests, interpreting mutants, or adding verifica
 ## Test the contract
 
 - MUST test observable behavior through a public contract. Tests must still make sense if the implementation becomes a black box. [self-check]
+- For streaming APIs, specify which of completion, early stop, and error run finalization. Test that a stop consumes no further items. [cargo test]
 - MUST pin current behavior with characterization tests before refactoring code that lacks behavior tests. [cargo test; self-check]
 - MUST NOT restate constants, mirror implementation branches, or add assertion-free tests for coverage. Assert ordering, failure behavior, state transitions, and round-trip properties. [cargo-mutants; self-check]
 - NEVER add `#[should_panic]` tests. Non-test code does not panic, so tests assert `Result` and `Option` values. [governance-check]
@@ -39,7 +40,9 @@ Read before writing or reviewing tests, interpreting mutants, or adding verifica
 - MUST NOT add mutation skip attributes, exclusion regexes, file filters, or baseline-skip flags to evade verification. If a mutant is equivalent, follow the equivalent-mutant rule above. [self-check]
 - MUST NOT delete tests, add `#[ignore]` even with a reason, reduce assertions, or subtly weaken expected behavior. The governance check rejects lost or newly ignored tests. [ignore_without_reason; governance-check; cargo-mutants; self-check]
 - MUST NOT hide production defects under `#[cfg(not(test))]` or use conditional compilation to remove slow tests from type-checking. Keep slow tests compiled and follow the human-approved runtime schedule. [cfg_not_test; governance-check; self-check]
-- MUST check snapshots with `INSTA_UPDATE=no cargo insta test --check`. NEVER auto-accept or rewrite expected snapshots to match a failing implementation. [cargo insta; self-check]
+- Compare stable public output against reviewed synthetic fixtures. Compare JSON values when whitespace and object key order carry no meaning. Normalize only variable inputs such as temporary roots. Keep array order, field names, and error details visible. [cargo test]
+- For a canonicalizer, check that a second pass leaves the result unchanged. Also check the expected result, since a no-op is stable too. [cargo test]
+- MUST run fixture comparisons without rewriting expected output. For Insta, use `INSTA_UPDATE=no cargo insta test --check`. Review each intentional contract change before updating fixtures. [self-check]
 - MUST run doctests separately from Nextest through the gate's bundled `--doctests` helper. It runs `cargo test --doc --all-features --locked` with `--package` for each library package and does nothing for binary-only workspaces. Mutants run through Nextest also need ordinary tests for behavior otherwise covered only by doctests. [cargo test --doc; cargo-mutants]
 - MUST use `?` in runnable rustdoc examples instead of `unwrap()`. [cargo test --doc; self-check]
 
