@@ -7,7 +7,7 @@ Read before changing domain models, signatures, traits, modules, crates, or publ
 - MUST give distinct domain values distinct newtypes with private fields and validating constructors returning `Result<Self, E>`. [self-check]
 - MUST parse boundary input into refined types instead of returning `Result<(), E>` and discarding the validation proof. [self-check]
 - MUST separate boundary parsing from core execution on validated values. Strengthen parameter types before making core operations partial. [self-check]
-- MUST use enums for mutually exclusive states, typestate for lifecycle transitions, and `NonZero*` or non-empty wrappers for structural invariants. [non_zero_suggestions; self-check]
+- MUST use enums for mutually exclusive runtime states. Use typestate when callers can prove the transition order at compile time. Use `NonZero*` or non-empty wrappers for structural invariants. [self-check]
 - MUST replace `bool` parameters and three-state `Option<bool>` with named enums or separate methods. Trait implementations keep the trait's signature. [fn_params_excessive_bools; struct_excessive_bools; self-check]
 - MUST use integer newtypes or `bitflags` for independent combinable flags, rather than Rust enums that cannot represent every bit combination. [self-check]
 - MUST match owned enums exhaustively without wildcard arms. For external `#[non_exhaustive]` enums, handle known variants explicitly and give the required fallback meaningful behavior. [wildcard_enum_match_arm; match_wildcard_for_single_variants; self-check]
@@ -20,6 +20,8 @@ Read before changing domain models, signatures, traits, modules, crates, or publ
 - SHOULD use `Box<str>` or `Box<[T]>` for long-lived immutable sequences when capacity is no longer needed; on 64-bit targets, `Box<str>` is 16 bytes where `String` is 24, which saves little unless the program holds many small strings. [self-check]
 
 ## Design the API
+
+- Route text parsing and deserialization through one validating constructor. Test that both paths reject invalid input and produce equal keys for equivalent spellings. [cargo test]
 
 - MUST follow Rust casing, modifier-noun word order, and the `as_`, `to_`, and `into_` naming conventions. [nonstandard_style; self-check]
 - MUST name getters after their fields and provide iterators as `iter`, `iter_mut`, and `into_iter`. [self-check]
