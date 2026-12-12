@@ -132,24 +132,31 @@ export const runSync = Effect.fn("RunSync.runSync")(function* (env: SyncEnvValue
 // The 15-minute budget interrupts the sync fiber and allows 30 seconds for scoped
 // cleanup (process-group kills, stage removal) before giving up on it. An external
 // interruption (SIGINT/SIGTERM via runMain) gets the same cleanup window.
-export const runSyncWithDeadline = Effect.fn("RunSync.runSyncWithDeadline")(function* (env: SyncEnvValue) {
+export const withSyncDeadline = Effect.fn("RunSync.withSyncDeadline")(function* <E, R>(
+  work: Effect.Effect<boolean, E, R>,
+) {
   const output = yield* Output
-  const fiber = yield* Effect.forkDetach(runSync(env))
-  const interruptWithGrace = Fiber.interrupt(fiber).pipe(Effect.timeoutOption("30 seconds"))
-  const completed = yield* Fiber.await(fiber).pipe(
-    Effect.timeoutOption("15 minutes"),
-    Effect.onInterrupt(() => interruptWithGrace),
+  return yield* Effect.uninterruptibleMask((restore) =>
+    Effect.gen(function* () {
+      const fiber = yield* Effect.forkDetach(work)
+      const interruptWithGrace = Fiber.interrupt(fiber).pipe(Effect.timeoutOption("30 seconds"))
+      const completed = yield* restore(Fiber.await(fiber).pipe(Effect.timeoutOption("15 minutes"))).pipe(
+        Effect.onInterrupt(() => interruptWithGrace),
+      )
+      if (Option.isSome(completed)) {
+        return (yield* Fiber.join(fiber)) ? 0 : 1
+      }
+      const finished = yield* interruptWithGrace
+      yield* restore(output.err("timed out after 900s"))
+      if (Option.isNone(finished)) {
+        return yield* DeadlineCleanupOverrun.make({})
+      }
+      return 124
+    }),
   )
-  if (Option.isSome(completed)) {
-    return (yield* Fiber.join(fiber)) ? 0 : 1
-  }
-  yield* output.err("timed out after 900s")
-  const finished = yield* interruptWithGrace
-  if (Option.isNone(finished)) {
-    return yield* DeadlineCleanupOverrun.make({})
-  }
-  return 124
 })
+
+export const runSyncWithDeadline = (env: SyncEnvValue) => withSyncDeadline(runSync(env))
 
 export const syncMain = Effect.fn("RunSync.syncMain")(function* () {
   const env = yield* SyncEnv

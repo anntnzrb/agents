@@ -29,7 +29,9 @@ const allocatedBytes = Effect.fn("NpmCacheClean.allocatedBytes")(function* (
 
 const lockPaths = Effect.fn("NpmCacheClean.lockPaths")(function* (root: string) {
   const fs = yield* FileSystem.FileSystem
-  const names = yield* fs.readDirectory(root).pipe(Effect.orElseSucceed(() => [] as string[]))
+  const names = yield* fs
+    .readDirectory(root)
+    .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed([] as string[])))
   const paths: string[] = []
   for (const name of names) {
     const path = joinPath(root, name, "lock")
@@ -38,6 +40,24 @@ const lockPaths = Effect.fn("NpmCacheClean.lockPaths")(function* (root: string) 
     }
   }
   return paths
+})
+
+const runClean = Effect.fn("NpmCacheClean.runClean")(function* () {
+  const proc = yield* Proc
+  const output = yield* Output
+  const result = yield* proc.run(["npm", "cache", "clean", "--force"], { timeoutMs: 600_000 })
+  if (result.timedOut || result.outputLimited) {
+    yield* output.err(`npm cache clean --force ${result.timedOut ? "timed out" : "exceeded output limit"}`)
+    return result.timedOut ? 124 : 1
+  }
+  if (result.exitCode !== 0) {
+    const detail = Str.split(Str.trim(result.stderr || result.stdout), "\n").at(-1) ?? ""
+    yield* output.err(
+      `npm cache clean --force exited ${result.exitCode}${detail === "" ? "" : `: ${detail}`}`,
+    )
+    return result.exitCode
+  }
+  return 0
 })
 
 export const cleanNpmCache = Effect.fn("NpmCacheClean.cleanNpmCache")(function* (
@@ -54,14 +74,16 @@ export const cleanNpmCache = Effect.fn("NpmCacheClean.cleanNpmCache")(function* 
     return 0
   }
   const cache = joinPath(options.home ?? host.home, ".npm", "_cacache")
-  const info = yield* fs.stat(cache).pipe(Effect.option)
-  if (Option.isNone(info) || info.value.type !== "Directory") {
+  const info = yield* fs
+    .stat(cache)
+    .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(null)))
+  if (info?.type !== "Directory") {
     yield* say("skip npm: cache directory does not exist")
     return 0
   }
   const before = (yield* allocatedBytes(cache)) / 1_048_576n
   const paths = yield* lockPaths(joinPath(options.cacheHome ?? host.cacheHome, "npm-tools"))
-  const result = yield* Effect.scoped(
+  return yield* Effect.scoped(
     Effect.gen(function* () {
       const acquired = yield* lock.tryAcquireAll(paths)
       if (Option.isNone(acquired)) {
@@ -72,21 +94,13 @@ export const cleanNpmCache = Effect.fn("NpmCacheClean.cleanNpmCache")(function* 
         yield* say("would run: npm cache clean --force")
         return 0
       }
-      const commandResult = yield* proc.run(["npm", "cache", "clean", "--force"], { timeoutMs: 600_000 })
-      if (commandResult.exitCode !== 0) {
-        const detail =
-          Str.split(
-            Str.trim(commandResult.stderr === "" ? commandResult.stdout : commandResult.stderr),
-            "\n",
-          ).at(-1) ?? ""
-        yield* say(`npm cache clean --force exited ${commandResult.exitCode}: ${detail}`)
-        yield* say(`npm cache clean --force failed with exit code ${commandResult.exitCode}`)
-        return commandResult.exitCode
+      const status = yield* runClean()
+      if (status !== 0) {
+        return status
       }
       const after = (yield* allocatedBytes(cache)) / 1_048_576n
       yield* say(`npm cache ${before}M -> ${after}M`)
       return 0
     }),
   )
-  return result
 })

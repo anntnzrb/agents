@@ -2,17 +2,27 @@ import { Array as Arr, Effect, FileSystem, Path, Schema, String as Str } from "e
 
 import { SyncedState } from "#domain/State"
 import { Files } from "#platform/Files"
-import { Proc } from "#platform/Proc"
+import { Proc, processSucceeded } from "#platform/Proc"
 import { Output } from "#services/Output"
 
 export const SYNCED_STATE_FILE = "update.json"
 const GIT_TIMEOUT_MS = 60_000
 
+export class UpdateError extends Schema.TaggedError<UpdateError, { readonly brand: unique symbol }>()(
+  "UpdateError",
+  { message: Schema.String },
+) {}
+
 const git = Effect.fn("Update.git")(function* (home: string, ...args: string[]) {
   const proc = yield* Proc
   const result = yield* proc.run(["git", "-C", home, ...args], { timeoutMs: GIT_TIMEOUT_MS })
-  const ok = result.exitCode === 0 && !result.timedOut && !result.outputLimited
-  return { ok, text: Str.trim(ok ? result.stdout : result.stderr) }
+  const ok = processSucceeded(result)
+  const text = result.timedOut
+    ? "git timed out"
+    : result.outputLimited
+      ? "git output limit exceeded"
+      : Str.trim(ok ? result.stdout : result.stderr)
+  return { ok, text: ok || text !== "" ? text : `git exited ${result.exitCode}` }
 })
 
 // A checkout on another branch or with tracked edits belongs to whoever is working in it.
@@ -56,11 +66,13 @@ const advance = Effect.fn("Update.advance")(function* (home: string) {
     return false
   }
   const ancestor = yield* git(home, "merge-base", "--is-ancestor", "HEAD", "origin/main")
-  if (ancestor.ok) {
-    const merged = yield* git(home, "merge", "--ff-only", "--quiet", "origin/main")
-    if (!merged.ok) {
-      yield* output.warn(`update: fast-forward failed; keeping local checkout (${merged.text})`)
-    }
+  if (!ancestor.ok) {
+    yield* output.warn(`update: ancestry check failed; keeping local checkout (${ancestor.text})`)
+    return false
+  }
+  const merged = yield* git(home, "merge", "--ff-only", "--quiet", "origin/main")
+  if (!merged.ok) {
+    yield* output.warn(`update: fast-forward failed; keeping local checkout (${merged.text})`)
   }
   return true
 })
@@ -75,17 +87,26 @@ export const fastForwardSsot = Effect.fn("Update.fastForwardSsot")(function* (ho
     yield* output.warn(`update: fetch failed; keeping local checkout (${fetched.text})`)
   }
   // Up to date (the common case) costs one fetch and one rev-parse; merges run only when behind.
-  const revisions = yield* git(home, "rev-parse", "HEAD", "origin/main")
-  const [head, upstream] = revisions.ok ? Str.split(revisions.text, /\s+/u) : []
-  if (fetched.ok && head !== undefined && head !== upstream) {
+  if (fetched.ok) {
+    const revisions = yield* git(home, "rev-parse", "HEAD", "origin/main")
+    const [head, upstream] = Str.split(revisions.text, /\s+/u)
+    if (!revisions.ok || head === "" || upstream === undefined) {
+      return yield* UpdateError.make({
+        message: `update: cannot resolve HEAD and origin/main (${revisions.text})`,
+      })
+    }
+    if (head === upstream) {
+      return head
+    }
     if (!(yield* advance(home))) {
       return null
     }
-  } else if (head !== undefined) {
-    return head
   }
   const current = yield* git(home, "rev-parse", "HEAD")
-  return current.ok ? current.text : null
+  if (!current.ok || current.text === "") {
+    return yield* UpdateError.make({ message: `update: cannot resolve HEAD (${current.text})` })
+  }
+  return current.text
 })
 
 export const readSyncedCommit = Effect.fn("Update.readSyncedCommit")(function* (stateHome: string) {

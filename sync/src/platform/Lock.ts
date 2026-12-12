@@ -11,7 +11,11 @@ export class LockError extends Schema.TaggedError<LockError, { readonly brand: u
     operation: Schema.String,
     cause: Schema.Defect(),
   },
-) {}
+) {
+  override get message(): string {
+    return `${this.operation} ${this.path}: ${String(this.cause)}`
+  }
+}
 
 export class Lock extends Context.Service<
   Lock,

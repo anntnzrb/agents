@@ -13,20 +13,22 @@ The repository at `~/src/agents` declares the desired state for files that sync 
 | `~/.local/share/agents/sync-current/sync job refresh-packages` | Refreshes harness and tool packages; see [Maintenance jobs](#maintenance-jobs) |
 | `~/.local/share/agents/sync-current/sync job npm-cache-clean` | Runs the scheduled npm cache cleanup; see [Maintenance jobs](#maintenance-jobs) |
 
-Unknown commands and invalid arguments exit with status `2`. A manual sync exits with status `1` after a fatal reconciliation error.
+Help prints to stdout and exits `0`. Unknown commands and invalid arguments print usage to stderr and exit `2`. Neither needs a working checkout or `.env`. A successful manual sync can exit `0` without printing anything. Fatal startup and reconciliation errors print a diagnostic to stderr and exit `1`.
 
 ## Reconciliation stages
 
 A manual sync runs these stages in order:
 
-1. Build and validate the sync plan and managed cleanup plan before any bootstrap effects. Malformed input fails without managed writes. Adapter-declared bootstraps run only when their adapter is enabled.
+1. Build and validate the sync plan and managed cleanup plan before any bootstrap effects. Invalid plan inputs, such as malformed `agents.toml`, fail before managed writes. Adapter-declared bootstraps run only when their adapter is enabled.
 2. Remove stale top-level harness entries that earlier sync runs owned.
 3. Install the sync runtime and reconcile source files, managed JSON configuration, shared assets, skills, and generated configuration.
 4. Reconcile harness and tool launch wrappers.
 5. Record managed harness entries.
 6. Run extension-dependency hooks.
 
-The process lock is `~/.local/share/agents/sync-managed/sync.lock`. A second manual sync prints `sync: another sync is already running; skipping` and exits with status `0` without changing targets; `sync update` skips the round silently. A manual sync requests cancellation after 15 minutes and exits with status `124` on timeout. Cancellation gives scoped cleanup (process-group kills, stage removal) 30 seconds; when cleanup outlasts that window, the process still exits `124`. Pre-launch sync runs only without a valid package cache and uses the same budget; a timeout warns and continues to package preparation. The launched harness session is never killed by an expired sync timer.
+The process lock is `~/.local/share/agents/sync-managed/sync.lock`. A second manual sync prints `sync: another sync is already running; skipping` and exits with status `0` without changing targets; `sync update` skips the round silently.
+
+A manual sync requests cancellation after 15 minutes and exits with status `124` on timeout. Cancellation gives scoped cleanup (process-group kills, stage removal) 30 seconds; when cleanup outlasts that window, the process still exits `124`. Pre-launch sync runs only without a valid package cache and uses the same budget; a timeout warns and continues to package preparation only if cleanup finished within the grace period. The launched harness session is never killed by an expired sync timer. An interrupted sync (`SIGINT` or `SIGTERM`) gives cleanup the same grace period and exits `130`.
 
 ## File reconciliation
 
@@ -43,7 +45,7 @@ Sync uses its ownership records to remove stale top-level entries in harness hom
 
 ## Missing sources and errors
 
-Most missing source files and directories produce diagnostics but do not fail the run. Invalid committed configuration and hook failures are fatal.
+Missing optional files and directories produce diagnostics but do not fail the run. An absent harness directory disables that harness. Discovery errors, including broken harness or skills links, stop reconciliation before stale entries are removed. Source files declared in `preserveJsonKeys` must exist before cleanup. Invalid committed configuration and hook failures are fatal.
 
 Cold-launch sync treats reconciliation failures as warnings and continues to package preparation. A first launch without a valid package cache fails if preparation cannot install the package.
 
@@ -78,6 +80,8 @@ Every sync entrypoint except the first install runs from an installed runtime, s
 - Manual sync reruns `sync`; its exit status becomes the command's exit status.
 - `sync update` reruns `update`, which records the commit once the new runtime reconciles it.
 - A cold launch reruns `sync`, then continues to the harness; a failed rerun warns and still launches.
+
+If the rerun dies from a signal, its status is `128` plus the signal number. When interrupted, the parent sends `SIGTERM` to the rerun and waits up to 30 seconds before sending `SIGKILL`.
 
 The rerun logs `sync runtime changed; reconciling again with the new runtime` and carries `AGENTS_SYNC_HANDOFF=1` in its environment. A process started with that variable never hands off again, so one change costs at most one extra reconcile. When `sync update` itself runs as a handoff and the runtime changes again, it logs `update: sync runtime changed; reconciling again on the next run` and leaves the commit unrecorded for the next round.
 
@@ -116,7 +120,7 @@ The machine configuration schedules jobs and owns every long-running service, in
 - `sync job refresh-packages`: refreshes npm and static release packages for host-supported harnesses enabled in the SSOT or represented by installed managed wrappers, plus every registered tool launcher. It resolves npm packages from `latest`, verifies and smoke-checks npm installs, verifies static archive checksums and executables, rotates `current`/`previous`, and prunes using the same preparation functions as cold launch. Each package holds its own cache lock across resolution and installation; a busy lock logs a skip without waiting or making a network request. Per-package failures log and continue, keeping the cached version available. The job exits `0` for a successful or skipped round, including no work and partial failures; it exits nonzero only when every package fails or the job itself breaks.
 
   Per run, the job reads the npm registry configuration once (`npm config get`, so npmrc files, `npm_config_*` variables, and `@scope:registry` overrides apply) and scans running executables once. It refreshes up to four packages concurrently. Each npm package resolves `latest` from the registry's `<registry>/<package>/latest` document, a few kilobytes. On any registry failure, such as authentication, a proxy, or an outage, it falls back to `npm view`, which applies the complete npm configuration. Cold launches resolve with `npm view`. Installation always uses `npm install`.
-- `sync job npm-cache-clean`: cleans npm cache (`npm cache clean --force`) while holding exclusive locks on every `<cache>/npm-tools/*/lock` (`<cache>` is `$XDG_CACHE_HOME` or `~/.cache`); skips when busy or if npm is not installed. It exits `0` when there is nothing to do. Static releases lock `<install root>/lock` under their home-relative install root instead.
+- `sync job npm-cache-clean`: cleans npm cache (`npm cache clean --force`) while holding exclusive locks on every `<cache>/npm-tools/*/lock` (`<cache>` is `$XDG_CACHE_HOME` or `~/.cache`); skips when busy or if npm is not installed. It exits `0` when there is nothing to do. If it cannot enumerate the locks, it fails without running npm. A timeout exits `124`; exceeding the output limit exits `1`. Static releases lock `<install root>/lock` under their home-relative install root instead.
 
 ## Background updates
 
@@ -126,7 +130,7 @@ The machine configuration schedules `sync update` on each host; this repository 
 
 1. Skips the round if another sync holds the process lock; it never waits.
 2. Fast-forwards only a clean checkout on `main`. Uncommitted tracked changes, another branch, or local commits missing from `origin/main` mean someone is working there: the checkout is left as is and nothing is merged, stashed, or reset. A failed fetch (offline) keeps the local checkout. Each of these cases logs a `sync: warning: update: …` line naming the blocker (the changed files, the branch, or the local and upstream commit counts), so a host that stops converging shows why in its updater log; an up-to-date run logs nothing. An up-to-date checkout costs one fetch and one `rev-parse`; merge checks run only when `origin/main` moved.
-3. Reconciles only when the checked-out commit differs from the last one it reconciled successfully (`sync-managed/update.json`). A failed reconcile is retried on the next run.
+3. Resolves the checked-out commit and compares it with the last successfully reconciled commit (`sync-managed/update.json`). For a new commit, sync discovers harnesses and reads configuration from the checkout after the fast-forward. A revision lookup or reconciliation failure exits nonzero and leaves the previous record intact for retry.
 
 The updater runs from the installed runtime, so a pulled change to sync's own code is reconciled first by the previous runtime, which cannot know about anything the new code adds or removes, such as a new harness adapter. When that reconcile installs a new runtime, the updater does not record the commit and reruns `update` with the new runtime in the same round; see [Runtime handoff](#runtime-handoff).
 

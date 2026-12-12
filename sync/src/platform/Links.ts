@@ -10,7 +10,11 @@ export class LinksError extends Schema.TaggedError<LinksError, { readonly brand:
     operation: Schema.String,
     cause: Schema.Defect(),
   },
-) {}
+) {
+  override get message(): string {
+    return `${this.operation} ${this.path}: ${String(this.cause)}`
+  }
+}
 
 export class Links extends Context.Service<
   Links,

@@ -44,14 +44,15 @@ const runCopyJob = Effect.fn("RunJobs.runCopyJob")(function* (
       : files.syncManagedTree(job.src, job.dst, preserve, cache)
     return true
   }
-  const exists = yield* fs.exists(job.src)
-  if (!exists && (job._tag !== "File" || !(yield* files.isSymlink(job.src)))) {
+  if (job._tag === "PreserveJsonKeys") {
+    yield* syncJsonConfig(job.src, job.dst, job.preservePaths)
+    return true
+  }
+  if (!(yield* fs.exists(job.src)) && !(yield* files.isSymlink(job.src))) {
     yield* output.err(`missing source: ${job.src}`)
     return true
   }
-  if (job._tag === "PreserveJsonKeys") {
-    yield* syncJsonConfig(job.src, job.dst, job.preservePaths)
-  } else if (job.endpointTemplate) {
+  if (job.endpointTemplate) {
     if (job.deployment === null) {
       yield* output.err(`missing deployment for endpoint template: ${job.src}`)
       return false

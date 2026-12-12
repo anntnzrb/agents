@@ -18,6 +18,7 @@ import {
 import type { Harness } from "#domain/Harness"
 import { joinPath } from "#domain/PathText"
 import type { CliProxyEndpointTarget, ExtensionDepsHookPlan, HarnessPlan, Job, SyncPlan } from "#domain/Plan"
+import { statSource } from "#services/SyncEnv"
 import type { SyncEnvValue } from "#services/SyncEnv"
 
 export class PlannerError extends Schema.TaggedError<PlannerError, { readonly brand: unique symbol }>()(
@@ -27,7 +28,7 @@ export class PlannerError extends Schema.TaggedError<PlannerError, { readonly br
 
 export const topLevelEntryNames = Effect.fn("Planner.topLevelEntryNames")(function* (root: string) {
   const fs = yield* FileSystem.FileSystem
-  const info = yield* fs.stat(root).pipe(Effect.orElseSucceed(() => null))
+  const info = yield* statSource(root)
   if (info?.type !== "Directory") {
     return []
   }
@@ -53,12 +54,19 @@ const buildHarnessPlans = Effect.fn("Planner.buildHarnessPlans")(function* (
   env: SyncEnvValue,
   hasSkills: boolean,
 ) {
-  const paths = env.paths
+  const fs = yield* FileSystem.FileSystem
   const harnesses: HarnessPlan[] = []
   for (const harness of env.harnesses) {
     const root = harnessRoot(harness)
-    const sourceRoot = harnessSourceRoot(harness, paths.harnessesHome)
+    const sourceRoot = harnessSourceRoot(harness, env.paths.harnessesHome)
     const names = yield* topLevelEntryNames(sourceRoot)
+    for (const file of Rec.keys(harness.preserveJsonKeys)) {
+      const source = joinPath(sourceRoot, file)
+      const info = yield* fs.stat(source)
+      if (info.type !== "File") {
+        return yield* PlannerError.make({ message: `not a file: ${source}`, cause: info.type })
+      }
+    }
     const currentEntryNames = Arr.sort(
       [...new Set([harness.instructionFile, ...names, ...(hasSkills ? [SKILLS_DST_DIR] : [])])],
       Order.String,
@@ -71,7 +79,7 @@ const buildHarnessPlans = Effect.fn("Planner.buildHarnessPlans")(function* (
         root: joinPath(root, hook.rootDir),
         sourceRoot: joinPath(sourceRoot, hook.rootDir),
         relativeRoot: hook.rootDir === "." ? "" : hook.rootDir,
-        statePath: joinPath(paths.managedStateHome, `${harness.sourceName}.extension-deps.json`),
+        statePath: joinPath(env.paths.managedStateHome, `${harness.sourceName}.extension-deps.json`),
         timeoutMs: env.installTimeoutMs,
       }),
     )(harness.hooks)
@@ -83,7 +91,7 @@ const buildHarnessPlans = Effect.fn("Planner.buildHarnessPlans")(function* (
       root,
       sourceRoot,
       instructionTarget: harnessInstructionTarget(harness),
-      statePath: harnessManagedStatePath(harness, paths.managedStateHome),
+      statePath: harnessManagedStatePath(harness, env.paths.managedStateHome),
       currentEntryNames,
       cleanupEntryNames: currentEntryNames,
       hooks,
@@ -99,7 +107,7 @@ const readTemplates = Effect.fn("Planner.readTemplates")(function* (harnesses: r
     const found: string[] = []
     for (const candidate of plan.harness.cliproxyTemplates) {
       const source = joinPath(plan.sourceRoot, candidate)
-      const info = yield* fs.stat(source).pipe(Effect.orElseSucceed(() => null))
+      const info = yield* statSource(source)
       if (info?.type === "File") {
         const contents = yield* fs
           .readFileString(source)
@@ -212,7 +220,8 @@ const configJobs = (
 export const buildSyncPlan = Effect.fn("Planner.buildSyncPlan")(function* (env: SyncEnvValue) {
   const fs = yield* FileSystem.FileSystem
   const skillsSource = joinPath(env.paths.skillsHome, SKILLS_SOURCE_SUBDIR)
-  const skillsInfo = yield* fs.stat(skillsSource).pipe(Effect.orElseSucceed(() => null))
+  const skillsRoot = yield* statSource(env.paths.skillsHome)
+  const skillsInfo = skillsRoot === null ? null : yield* statSource(skillsSource)
   const harnesses = yield* buildHarnessPlans(env, skillsInfo?.type === "Directory")
   const settingsPath = joinPath(env.paths.ssotHome, AGENTS_SETTINGS_FILE)
   const text = yield* fs

@@ -19,7 +19,13 @@ afterEach(() => {
   }
 })
 
-test("clean skips a busy launcher and runs after its lock is released", async () => {
+test.each([
+  { timedOut: false, outputLimited: false, exitCode: 0, status: 0, error: "" },
+  { timedOut: true, outputLimited: false, exitCode: 0, status: 124, error: "timed out" },
+  { timedOut: false, outputLimited: true, exitCode: 0, status: 1, error: "exceeded output limit" },
+  { timedOut: false, outputLimited: false, exitCode: 137, status: 137, error: "exited 137" },
+])("clean respects locks and reports npm failures: %j", async (scenario) => {
+  const { timedOut, outputLimited, exitCode, status, error } = scenario
   const root = mkdtempSync(path.join(tmpdir(), "npm-clean-"))
   roots.push(root)
   mkdirSync(path.join(root, ".npm", "_cacache"), { recursive: true })
@@ -28,6 +34,7 @@ test("clean skips a busy launcher and runs after its lock is released", async ()
   writeFileSync(lockPath, "")
   const mutableCalls: string[][] = []
   const lines: string[] = []
+  const errors: string[] = []
   const host = Host.of({
     platform: "darwin",
     arch: "arm64",
@@ -51,7 +58,7 @@ test("clean skips a busy launcher and runs after its lock is released", async ()
             lines.push(s)
           }),
         writeError: () => Effect.void,
-        err: () => Effect.void,
+        err: (message) => Effect.sync(() => void errors.push(message)),
         warn: () => Effect.void,
       }),
     ),
@@ -64,7 +71,7 @@ test("clean skips a busy launcher and runs after its lock is released", async ()
         run: (command) =>
           Effect.sync(() => {
             mutableCalls.push([...command])
-            return { exitCode: 0, stdout: "", stderr: "", timedOut: false, outputLimited: false }
+            return { exitCode, stdout: "", stderr: "", timedOut, outputLimited }
           }),
         outcome: () => Effect.succeed({ _tag: "Success" as const }),
       }),
@@ -82,9 +89,10 @@ test("clean skips a busy launcher and runs after its lock is released", async ()
         }),
       )
       const result = yield* cleanNpmCache()
-      expect(result).toBe(0)
+      expect(result).toBe(status)
     }).pipe(Effect.provide(layer)),
   )
   expect(mutableCalls).toEqual([["npm", "cache", "clean", "--force"]])
   expect(Arr.join(lines, "")).toContain("a launcher holds an npm-tools lock")
+  expect(errors).toEqual(error === "" ? [] : [`npm cache clean --force ${error}`])
 })

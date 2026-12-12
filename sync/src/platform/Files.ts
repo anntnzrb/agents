@@ -41,7 +41,11 @@ export class FilesError extends Schema.TaggedError<FilesError, { readonly brand:
     path: Schema.String,
     cause: Schema.Defect(),
   },
-) {}
+) {
+  override get message(): string {
+    return `${this.operation} ${this.path}: ${String(this.cause)}`
+  }
+}
 
 export class Files extends Context.Service<
   Files,

@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process"
 import type { ChildProcessByStdio } from "node:child_process"
 import { accessSync, constants, statSync } from "node:fs"
+import { constants as osConstants } from "node:os"
 import path from "node:path"
 import type { Readable } from "node:stream"
 
@@ -40,7 +41,11 @@ export class ProcError extends Schema.TaggedError<ProcError, { readonly brand: u
     command: Schema.Array(Schema.String),
     cause: Schema.Defect(),
   },
-) {}
+) {
+  override get message(): string {
+    return `run ${this.command[0] ?? "command"}: ${String(this.cause)}`
+  }
+}
 
 const resolve = (
   command: string,
@@ -68,6 +73,9 @@ const resolve = (
   }
   return Option.none()
 }
+
+const exitStatus = (code: number | null, signal: NodeJS.Signals | null): number =>
+  code ?? (signal === null ? 1 : 128 + osConstants.signals[signal])
 
 type CapturedChild = ChildProcessByStdio<null, Readable, Readable>
 
@@ -122,7 +130,7 @@ const start = (
   }
   child.once("close", (code, signal) => {
     captured.finished = true
-    resolveDone(code ?? (signal === "SIGKILL" ? -9 : 1))
+    resolveDone(exitStatus(code, signal))
   })
   let total = 0
   const drain =
@@ -224,14 +232,22 @@ const runAttached = (command: readonly string[], env: Readonly<Record<string, st
   }
   return Effect.callback<number, ProcError>((resume) => {
     const child = spawn(executable, args, { env: { ...process.env, ...env }, stdio: "inherit" })
+    const closed = Promise.withResolvers<undefined>()
     child.once("error", (cause) => {
       resume(Effect.fail(ProcError.make({ command, cause })))
     })
-    child.once("close", (code) => {
-      resume(Effect.succeed(code ?? 1))
+    child.once("close", (code, signal) => {
+      closed.resolve(undefined)
+      resume(Effect.succeed(exitStatus(code, signal)))
     })
-    return Effect.sync(() => {
+    return Effect.gen(function* () {
       child.kill("SIGTERM")
+      const wait = Effect.promise(() => closed.promise)
+      const finished = yield* Effect.timeoutOption(wait, "30 seconds")
+      if (Option.isNone(finished)) {
+        child.kill("SIGKILL")
+        yield* wait
+      }
     })
   })
 }

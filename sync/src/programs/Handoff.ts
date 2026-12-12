@@ -13,7 +13,7 @@ export const runtimeRelease = Effect.fn("Handoff.runtimeRelease")(function* (env
   const fs = yield* FileSystem.FileSystem
   return yield* fs
     .readLink(joinPath(env.paths.runtimeHome, "sync-current"))
-    .pipe(Effect.orElseSucceed(() => null))
+    .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(null)))
 })
 
 /**

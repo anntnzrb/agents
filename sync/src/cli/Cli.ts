@@ -1,10 +1,12 @@
 import { Effect } from "effect"
 
+import { Host } from "#platform/Host"
 import { job } from "#programs/Jobs"
 import { launch } from "#programs/Launch"
 import { syncMain } from "#programs/RunSync"
 import { update } from "#programs/Update"
 import { Output } from "#services/Output"
+import { loadEnvironment, withSyncEnv } from "#services/SyncEnv"
 
 import { parseCli } from "./Parse"
 import type { CliCommand } from "./Parse"
@@ -14,13 +16,15 @@ const dispatch = Effect.fn("Cli.dispatch")(function* (
 ) {
   switch (command._tag) {
     case "Sync": {
-      return yield* syncMain()
+      return yield* syncMain().pipe(withSyncEnv)
     }
     case "Update": {
       return yield* update()
     }
     case "Launch": {
-      return yield* launch(command.name, command.args)
+      const host = yield* Host
+      const env = yield* loadEnvironment(host.home)
+      return yield* launch(env, command.name, command.args)
     }
     case "Job": {
       return yield* job(command.name)
@@ -39,12 +43,8 @@ export const runCli = Effect.fn("Cli.runCli")(function* (args: readonly string[]
     yield* output.writeError(command.text)
     return 2
   }
-  // Expected failures print once as `sync: <message>` and exit 1; a deadline cleanup
-  // overrun keeps its tag so the process boundary can force exit 124.
   return yield* dispatch(command).pipe(
-    Effect.catchIf(
-      (error) => error._tag !== "DeadlineCleanupOverrun",
-      (error) => output.err(error.message).pipe(Effect.as(1)),
-    ),
+    Effect.catchTag("DeadlineCleanupOverrun", () => Effect.succeed(124)),
+    Effect.catch((error) => output.err(error.message).pipe(Effect.as(1))),
   )
 })

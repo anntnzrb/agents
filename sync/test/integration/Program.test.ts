@@ -9,6 +9,7 @@ import {
   mkdtempSync,
   openSync,
   readFileSync,
+  readdirSync,
   readlinkSync,
   rmSync,
   statSync,
@@ -116,6 +117,7 @@ const fixture = () => {
 
 test("help and invalid command are handled at the process boundary", async () => {
   const home = homeFixture()
+  mkdirSync(path.join(home, "src/agents/.env"), { recursive: true })
   const helps = await Promise.all(
     Arr.map([["--help"], ["launch", "--help"], ["job", "--help"]], (args) => run(home, args)),
   )
@@ -127,6 +129,153 @@ test("help and invalid command are handled at the process boundary", async () =>
   expect(invalid.exitCode).toBe(2)
   expect(invalid.stderr.length).toBeGreaterThan(0)
 })
+
+test("startup failures produce one diagnostic on stderr, not a runtime stack on stdout", async () => {
+  const home = homeFixture()
+  const env = path.join(home, "src/agents/.env")
+  mkdirSync(env, { recursive: true })
+  expect(await run(home, [])).toEqual({
+    exitCode: 1,
+    stdout: "",
+    stderr: `sync: failed to read root environment file ${env}\n`,
+  })
+})
+
+test("lock errors identify the failing operation and path", async () => {
+  const home = homeFixture()
+  put(path.join(home, ".local"), "not a directory")
+  const result = await run(home, [])
+  expect(result.exitCode).toBe(1)
+  expect(result.stderr).toContain(`sync: mkdir ${path.join(home, ".local/share/agents/sync-managed")}`)
+})
+
+test("cache cleanup refuses to run npm when launcher locks cannot be enumerated", async () => {
+  const home = homeFixture()
+  mkdirSync(path.join(home, ".npm/_cacache"), { recursive: true })
+  mkdirSync(path.join(home, ".cache"))
+  symlinkSync("npm-tools", path.join(home, ".cache/npm-tools"))
+  put(path.join(home, "bin/npm"), '#!/bin/sh\ntouch "$HOME/cleaned"\n', 0o755)
+  const result = await run(home, ["job", "npm-cache-clean"])
+  expect(result.exitCode).toBe(1)
+  expect(result.stderr).toContain("npm-tools")
+  expect(existsSync(path.join(home, "cleaned"))).toBe(false)
+})
+
+test("interrupting a running sync cancels the installer and cleans its stage", async () => {
+  const { home } = fixture()
+  // The installer signals its parent only once it is running inside the staged release.
+  put(
+    path.join(home, "bin/bun"),
+    '#!/bin/sh\necho $$ > "$HOME/installer.pid"\nkill -TERM "$PPID"\nexec sleep 30\n',
+    0o755,
+  )
+  const result = await run(home, [])
+  expect(result.exitCode).toBe(130)
+  const pid = Number(readFileSync(path.join(home, "installer.pid"), "utf8"))
+  expect(() => process.kill(pid, 0)).toThrow()
+  expect(readdirSync(path.join(home, ".local/share/agents/sync-releases"))).toEqual([])
+}, 20_000)
+
+test.each(["codex", "missing-target"])(
+  "broken harness link to %s cannot retire managed files",
+  async (target) => {
+    const { home, ssot } = fixture()
+    const managed = path.join(home, ".codex/owned.txt")
+    put(managed, "keep me")
+    put(path.join(home, ".local/share/agents/sync-managed/codex.json"), '["owned.txt"]')
+    const source = path.join(ssot, "harnesses/codex")
+    rmSync(source, { recursive: true })
+    symlinkSync(target, source)
+    const result = await run(home, [])
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).toContain(source)
+    expect(readFileSync(managed, "utf8")).toBe("keep me")
+  },
+  180_000,
+)
+
+test("an invalid runtime pointer stops sync before stale entries are removed", async () => {
+  const { home } = fixture()
+  const current = path.join(home, ".local/share/agents/sync-current")
+  put(current, "not a link")
+  const managed = path.join(home, ".codex/owned.txt")
+  put(managed, "keep me")
+  put(path.join(home, ".local/share/agents/sync-managed/codex.json"), '["owned.txt"]')
+  const result = await run(home, [])
+  expect(result.exitCode).toBe(1)
+  expect(result.stderr).toContain(current)
+  expect(readFileSync(managed, "utf8")).toBe("keep me")
+})
+
+test("a missing required config fails before cleanup can remove local settings", async () => {
+  const { home, ssot } = fixture()
+  mkdirSync(path.join(ssot, "harnesses/devin"))
+  const config = path.join(home, ".config/devin/config.json")
+  put(config, '{"devin":"local"}')
+  put(path.join(home, ".local/share/agents/sync-managed/devin.json"), '["config.json"]')
+  const result = await run(home, [])
+  expect(result.exitCode).toBe(1)
+  expect(result.stderr).toContain(path.join(ssot, "harnesses/devin/config.json"))
+  expect(readFileSync(config, "utf8")).toBe('{"devin":"local"}')
+}, 180_000)
+
+test("update reports an unreadable Git revision instead of claiming success", async () => {
+  const home = homeFixture()
+  put(
+    path.join(home, "bin/git"),
+    `#!/bin/sh
+case "$3" in
+  symbolic-ref) echo main ;;
+  rev-parse) echo "bad revision" >&2; exit 128 ;;
+esac
+`,
+    0o755,
+  )
+  const result = await run(home, ["update"])
+  expect(result.exitCode).toBe(1)
+  expect(result.stderr).toContain("bad revision")
+  expect(existsSync(path.join(home, ".local/share/agents/sync-managed/update.json"))).toBe(false)
+})
+
+test("update reconciles newly pulled harnesses before marking the commit synced", async () => {
+  const { home, ssot } = fixture()
+  const origin = path.join(home, "origin")
+  const git = (cwd: string, ...args: string[]) => {
+    const result = Bun.spawnSync(
+      ["git", "-c", "user.name=test", "-c", "user.email=test@example.org", ...args],
+      {
+        cwd,
+        env: environment(home),
+      },
+    )
+    if (result.exitCode !== 0) {
+      throw new Error(result.stderr.toString())
+    }
+    return Str.trim(result.stdout.toString())
+  }
+  git(ssot, "init", "-b", "main")
+  git(ssot, "add", ".")
+  git(ssot, "commit", "-m", "base")
+  git(ssot, "clone", ssot, origin)
+  git(ssot, "remote", "add", "origin", origin)
+  const initial = await run(home, [])
+  expect(initial.exitCode).toBe(0)
+  put(path.join(origin, "harnesses/claude/new.txt"), "new content")
+  git(origin, "add", ".")
+  git(origin, "commit", "-m", "enable harness")
+  const head = git(origin, "rev-parse", "HEAD")
+  const result = await run(home, ["update"])
+  expect(result.exitCode).toBe(0)
+  const state = path.join(home, ".local/share/agents/sync-managed/update.json")
+  expect(readFileSync(state, "utf8")).toContain(head)
+  expect(readFileSync(path.join(home, ".claude/new.txt"), "utf8")).toBe("new content")
+  put(path.join(origin, "agents.toml"), "not valid =")
+  git(origin, "commit", "-am", "invalid settings")
+  const failed = await run(home, ["update"])
+  expect(failed.exitCode).toBe(1)
+  expect(failed.stderr).toContain("parse agents settings")
+  expect(readFileSync(state, "utf8")).toContain(head)
+}, 180_000)
 
 test("sync publishes an idempotent release, cleans owned entries and preserves user files", async () => {
   const { home, ssot } = fixture()
@@ -163,6 +312,15 @@ test("sync publishes an idempotent release, cleans owned entries and preserves u
   expect(compiledLaunch.stdout).toContain("hello world")
 }, 180_000)
 
+test("cached launch does not depend on unrelated harness discovery", async () => {
+  const home = homeFixture()
+  const harnesses = path.join(home, "src/agents/harnesses")
+  mkdirSync(harnesses, { recursive: true })
+  symlinkSync("codex", path.join(harnesses, "codex"))
+  seedCache(home, "#!/bin/sh\nexit 7\n")
+  expect(await run(home, ["launch", "mcporter"])).toEqual({ exitCode: 7, stdout: "", stderr: "" })
+})
+
 test("cached launch replaces the process, preserves PID, arguments and exit status", async () => {
   const home = homeFixture()
   seedCache(home, '#!/bin/sh\nprintf "pid=%s\\n" "$$"\nprintf "arg=<%s>\\n" "$@"\nexit 7\n')
@@ -182,11 +340,16 @@ test("cached launch replaces the process, preserves PID, arguments and exit stat
   expect(stderr).not.toContain("launch failed")
 })
 
-test("cold launch installs from npm and forwards the tool exit status", async () => {
-  const home = homeFixture()
-  put(
-    path.join(home, "bin/npm"),
-    `#!/bin/sh
+test.each(["missing", "invalid"])(
+  "cold launch forwards the tool exit status with %s settings",
+  async (settings) => {
+    const home = homeFixture()
+    if (settings === "invalid") {
+      put(path.join(home, "src/agents/agents.toml"), "not valid =")
+    }
+    put(
+      path.join(home, "bin/npm"),
+      `#!/bin/sh
 case "$1" in
   view) echo 1.0.0 ;;
   install)
@@ -200,12 +363,17 @@ case "$1" in
   *) exit 1 ;;
 esac
 `,
-    0o755,
-  )
-  const result = await run(home, ["launch", "mcporter", "--", "cold arg"])
-  expect(result.exitCode).toBe(9)
-  expect(result.stdout).toContain("cold:<cold arg>")
-})
+      0o755,
+    )
+    const result = await run(home, ["launch", "mcporter", "--", "cold arg"])
+    expect(result.exitCode).toBe(9)
+    expect(result.stdout).toContain("cold:<cold arg>")
+    if (settings === "invalid") {
+      expect(result.stderr).toContain("sync: warning:")
+      expect(result.stderr).toContain("parse agents settings")
+    }
+  },
+)
 
 test("a held sync lock skips reconciliation and is released on exit", async () => {
   const { home } = fixture()

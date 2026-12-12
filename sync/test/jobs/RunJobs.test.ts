@@ -61,3 +61,17 @@ test("directory jobs preserve configured paths and file jobs copy content", asyn
   expect(readFileSync(join(root, "copy"), "utf8")).toBe("new")
   expect(() => readFileSync(join(dst, "stale"))).toThrow()
 })
+
+test("a required JSON source cannot be skipped as an optional file", async () => {
+  const root = mkdtempSync(join(tmpdir(), "sync-jobs-"))
+  roots.push(root)
+  const dst = join(root, "dst")
+  writeFileSync(dst, "{}")
+  const result = await Effect.runPromise(
+    runJobsWithPreserve([
+      { _tag: "PreserveJsonKeys", src: join(root, "missing"), dst, preservePaths: [] },
+    ]).pipe(Effect.provide(live)),
+  )
+  expect(result).toBe(false)
+  expect(readFileSync(dst, "utf8")).toBe("{}")
+})

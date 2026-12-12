@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test"
+import { existsSync, mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
 
-import { Effect, Option, String as Str } from "effect"
+import { Effect, Fiber, Option, String as Str } from "effect"
 
 import { MAX_OUTPUT_BYTES } from "#domain/Constants"
 import { detailFromOutput } from "#domain/ProcessDetail"
@@ -83,3 +86,37 @@ describe("Proc", () => {
     expect(Buffer.byteLength(result.stdout) + Buffer.byteLength(result.stderr)).toBe(MAX_OUTPUT_BYTES)
   }, 10_000)
 })
+
+test("captured and attached children preserve signal exit status", async () => {
+  const result = await run(
+    Effect.gen(function* () {
+      const proc = yield* Proc
+      const captured = yield* proc.run(["/bin/sh", "-c", "kill -KILL $$"])
+      const attached = yield* proc.runAttached(["/bin/sh", "-c", "kill -TERM $$"], {})
+      return { captured: captured.exitCode, attached }
+    }),
+  )
+  expect(result).toEqual({ captured: 137, attached: 143 })
+})
+
+test("interrupting an attached child waits for its shutdown handler", async () => {
+  const root = mkdtempSync(path.join(tmpdir(), "sync-attached-"))
+  try {
+    await run(
+      Effect.gen(function* () {
+        const proc = yield* Proc
+        const script = `trap 'sleep 0.1; touch "$ROOT/done"; exit' TERM
+        touch "$ROOT/ready"
+        while :; do sleep 0.1; done`
+        const child = yield* Effect.forkChild(proc.runAttached(["/bin/sh", "-c", script], { ROOT: root }))
+        while (!existsSync(path.join(root, "ready"))) {
+          yield* Effect.sleep("10 millis")
+        }
+        yield* Fiber.interrupt(child)
+        expect(existsSync(path.join(root, "done"))).toBe(true)
+      }).pipe(Effect.timeout("5 seconds")),
+    )
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}, 10_000)

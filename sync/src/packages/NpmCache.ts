@@ -4,7 +4,7 @@ import { detailFromOutput } from "#domain/ProcessDetail"
 import { Host } from "#platform/Host"
 import { Links } from "#platform/Links"
 import { Lock } from "#platform/Lock"
-import { Proc } from "#platform/Proc"
+import { Proc, processSucceeded } from "#platform/Proc"
 import { RunningExecutables } from "#platform/RunningExecutables"
 import { Http } from "#services/Http"
 import { Output } from "#services/Output"
@@ -170,7 +170,7 @@ const installStage = Effect.fn("NpmCache.installStage")(function* (
     ],
     { timeoutMs },
   )
-  if (install.exitCode !== 0 || install.timedOut || install.outputLimited) {
+  if (!processSucceeded(install)) {
     return yield* fail(`npm install failed: ${detailFromOutput(install.stdout, install.stderr)}`)
   }
   const binary = binPath(stage, spec.bin)
@@ -181,7 +181,7 @@ const installStage = Effect.fn("NpmCache.installStage")(function* (
     return yield* fail(`installed package identity mismatch: ${spec.package}@${version}`)
   }
   const smoke = yield* proc.run([binary, "--version"], { cwd: stage, timeoutMs })
-  if (smoke.exitCode !== 0 || smoke.timedOut || smoke.outputLimited) {
+  if (!processSucceeded(smoke)) {
     return yield* fail(
       `installed package smoke check failed: ${detailFromOutput(smoke.stdout, smoke.stderr)}`,
     )
@@ -260,7 +260,7 @@ const decodeLatest = Schema.decodeUnknownEffect(Schema.fromJsonString(Latest))
 const viewLatest = Effect.fn("NpmCache.viewLatest")(function* (spec: NpmPackageSpec, timeoutMs: number) {
   const proc = yield* Proc
   const resolved = yield* proc.run(["npm", "view", `${spec.package}@latest`, "version"], { timeoutMs })
-  if (resolved.exitCode !== 0 || resolved.timedOut || resolved.outputLimited) {
+  if (!processSucceeded(resolved)) {
     return yield* fail(`could not resolve ${spec.package}@latest`)
   }
   return Str.trim(Str.replaceAll(/[\r\n]/gu, "")(resolved.stdout))

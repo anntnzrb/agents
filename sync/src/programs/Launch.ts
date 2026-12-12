@@ -1,6 +1,5 @@
-import { Array as Arr, Effect, FileSystem, Option } from "effect"
+import { Effect, FileSystem, Option } from "effect"
 
-import { supportedHarness } from "#domain/Harness"
 import { joinPath } from "#domain/PathText"
 import { toolLauncher, toolLauncherDefaultArgs } from "#domain/ToolLaunchers"
 import { harnessHasCache, launchHarness, launchNpmPackage } from "#packages/Launch"
@@ -10,27 +9,25 @@ import { Lock } from "#platform/Lock"
 import { rerunInCurrentRuntime, runtimeRelease, shouldHandOff } from "#programs/Handoff"
 import { runSyncWithDeadline } from "#programs/RunSync"
 import { Output } from "#services/Output"
-import { SyncEnv } from "#services/SyncEnv"
+import { discoverEnvironment, statSource } from "#services/SyncEnv"
+import type { Environment } from "#services/SyncEnv"
 
 const detail = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
-const syncBeforeLaunch = Effect.fn("Launch.syncBeforeLaunch")(function* () {
-  const env = yield* SyncEnv
+const syncBeforeLaunch = Effect.fn("Launch.syncBeforeLaunch")(function* (base: Environment) {
   const lock = yield* Lock
   const output = yield* Output
-  const outcome = yield* Effect.scoped(
+  const handOff = yield* Effect.scoped(
     Effect.gen(function* () {
-      const acquired = yield* lock
-        .tryAcquireSyncLock(env.paths.managedStateHome, joinPath(env.paths.managedStateHome, "sync.lock"))
-        .pipe(Effect.result)
-      if (acquired._tag === "Failure") {
-        yield* output.warn(`sync before launch unavailable: ${detail(acquired.failure)}`)
-        return { code: 0, handOff: false }
-      }
-      if (Option.isNone(acquired.success)) {
+      const acquired = yield* lock.tryAcquireSyncLock(
+        base.paths.managedStateHome,
+        joinPath(base.paths.managedStateHome, "sync.lock"),
+      )
+      if (Option.isNone(acquired)) {
         yield* output.warn("another sync is already running; continuing launch")
-        return { code: 0, handOff: false }
+        return undefined
       }
+      const env = yield* discoverEnvironment(base)
       const before = yield* runtimeRelease(env)
       const code = yield* runSyncWithDeadline(env)
       if (code === 124) {
@@ -38,67 +35,74 @@ const syncBeforeLaunch = Effect.fn("Launch.syncBeforeLaunch")(function* () {
       } else if (code !== 0) {
         yield* output.warn("continuing launch without completed sync")
       }
-      return { code: 0, handOff: code === 0 && (yield* shouldHandOff(env, before)) }
+      return code === 0 && (yield* shouldHandOff(env, before)) ? env : undefined
     }),
+  ).pipe(
+    Effect.catchIf(
+      (error) => error._tag !== "DeadlineCleanupOverrun" && error._tag !== "OutputError",
+      (error) => output.warn(`sync before launch unavailable: ${detail(error)}`).pipe(Effect.as(undefined)),
+    ),
   )
-  if (outcome.handOff && (yield* rerunInCurrentRuntime(env)) !== 0) {
+  if (handOff !== undefined && (yield* rerunInCurrentRuntime(handOff)) !== 0) {
     yield* output.warn("continuing launch without completed sync")
   }
-  return outcome.code
 })
 
-// A discovered harness wins; otherwise an installed harness is usable when the SSOT
-// is unavailable or its package is already cached; otherwise try the tool launchers.
-const resolveTarget = Effect.fn("Launch.resolveTarget")(function* (name: string, available: boolean) {
-  const env = yield* SyncEnv
-  const discovered = Option.getOrUndefined(Arr.findFirst(env.harnesses, (item) => item.sourceName === name))
-  if (discovered !== undefined) {
-    return { harness: discovered, tool: undefined }
+// Cached launches need host defaults, not discovery of the entire checkout.
+const resolveTarget = Effect.fn("Launch.resolveTarget")(function* (env: Environment, name: string) {
+  const fs = yield* FileSystem.FileSystem
+  const harness = env.harness(name)
+  if (harness !== undefined) {
+    if (yield* harnessHasCache(env.paths.home, harness)) {
+      return { harness, cached: true }
+    }
+    if (
+      !(yield* fs.exists(env.paths.ssotHome)) ||
+      (yield* statSource(joinPath(env.paths.harnessesHome, name)))?.type === "Directory"
+    ) {
+      return { harness, cached: false }
+    }
   }
-  const installed = supportedHarness(env.paths.home, name, env.platform)
-  if (installed !== undefined && (!available || (yield* harnessHasCache(env.paths.home, installed)))) {
-    return { harness: installed, tool: undefined }
+  const tool = toolLauncher(name)
+  if (tool === undefined) {
+    return undefined
   }
-  return { harness: undefined, tool: toolLauncher(name) }
+  const spec = { tool: tool.id, package: tool.package, bin: tool.bin }
+  const cached = yield* currentCachedPackage(spec, { home: env.paths.home })
+  return { tool, spec, cached: Option.isSome(cached) }
 })
 
-export const launch = Effect.fn("Launch.launch")(function* (name: string, args: readonly string[]) {
-  const env = yield* SyncEnv
+export const launch = Effect.fn("Launch.launch")(function* (
+  env: Environment,
+  name: string,
+  args: readonly string[],
+) {
   const fs = yield* FileSystem.FileSystem
   const output = yield* Output
   const exec = yield* Exec
-  const available = yield* fs.exists(env.paths.ssotHome)
-  const { harness, tool } = yield* resolveTarget(name, available)
-  if (harness === undefined && tool === undefined) {
+  const target = yield* resolveTarget(env, name)
+  if (target === undefined) {
     yield* output.err(`unsupported launch target: ${name}`)
     return 2
   }
   const launchEnv = { home: env.paths.home, rootEnv: env.rootEnv, installTimeoutMs: env.installTimeoutMs }
-  const spec = tool === undefined ? undefined : { tool: tool.id, package: tool.package, bin: tool.bin }
   const result = yield* Effect.gen(function* () {
-    const cachedPackage =
-      spec === undefined ? Option.none() : yield* currentCachedPackage(spec, { home: env.paths.home })
-    const cached =
-      spec === undefined
-        ? harness !== undefined && (yield* harnessHasCache(env.paths.home, harness))
-        : Option.isSome(cachedPackage)
-    if (!cached) {
+    if (!target.cached) {
+      const available = yield* fs.exists(env.paths.ssotHome)
       yield* available
-        ? syncBeforeLaunch()
+        ? syncBeforeLaunch(env)
         : output.warn("agent configuration source is unavailable; continuing with installed runtime")
     }
-    if (spec !== undefined && tool !== undefined) {
-      const plan = yield* launchNpmPackage(launchEnv, spec, [
-        ...toolLauncherDefaultArgs(launchEnv, tool),
+    if (target.tool !== undefined) {
+      const plan = yield* launchNpmPackage(launchEnv, target.spec, [
+        ...toolLauncherDefaultArgs(launchEnv, target.tool),
         ...args,
       ])
       return yield* exec.exec(plan)
     }
-    if (harness !== undefined) {
-      const plan = yield* launchHarness(launchEnv, harness, [...harness.launcher.defaultArgs, ...args])
-      return yield* exec.exec(plan)
-    }
-    return 2
+    const { harness } = target
+    const plan = yield* launchHarness(launchEnv, harness, [...harness.launcher.defaultArgs, ...args])
+    return yield* exec.exec(plan)
   }).pipe(Effect.result)
   if (result._tag === "Failure") {
     if (result.failure._tag === "DeadlineCleanupOverrun") {

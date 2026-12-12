@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
@@ -80,6 +80,7 @@ test("plans runtime, managed entries, hooks and skills", async () => {
 
 test("preserves devin keys and publishes only declared templates with placeholders", async () => {
   const env = fixture(["devin", "claude", "codex"])
+  writeFileSync(path.join(env.paths.harnessesHome, "devin/config.json"), "{}")
   writeFileSync(
     path.join(env.paths.harnessesHome, "claude/settings.json"),
     `{"url":"\${CLIPROXY_CLIENT_ORIGIN}"}`,
@@ -129,4 +130,13 @@ test("missing directories are empty and malformed settings fail planning", async
     buildSyncPlan(env).pipe(Effect.flip, Effect.provide(BunFileSystem.layer)),
   )
   expect(result._tag).toBe("PlannerError")
+})
+
+test.each(["skills", "skills/current"])("a broken %s link is not planned as a removal", async (name) => {
+  const env = fixture(["codex"])
+  const source = path.join(env.paths.ssotHome, name)
+  mkdirSync(path.dirname(source), { recursive: true })
+  symlinkSync(name === "skills" ? "missing" : "current", source)
+  const result = await run(buildSyncPlan(env).pipe(Effect.result))
+  expect(result._tag).toBe("Failure")
 })

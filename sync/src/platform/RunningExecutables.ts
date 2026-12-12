@@ -4,7 +4,7 @@ import path from "node:path"
 import { Array as Arr, Context, Effect, Layer, Option, String as Str } from "effect"
 
 import { RUNNING_EXECUTABLES_TIMEOUT_MS } from "#domain/Constants"
-import { Proc } from "#platform/Proc"
+import { Proc, processSucceeded } from "#platform/Proc"
 
 // realpath(strict=False) retains paths that disappeared while processes were inspected.
 const realPath = (pathname: string): string => {
@@ -58,12 +58,7 @@ export class RunningExecutables extends Context.Service<
             timeoutMs: RUNNING_EXECUTABLES_TIMEOUT_MS,
           })
           .pipe(Effect.option)
-        if (
-          Option.isNone(result) ||
-          result.value.timedOut ||
-          result.value.outputLimited ||
-          result.value.stdout === ""
-        ) {
+        if (Option.isNone(result) || !processSucceeded(result.value) || result.value.stdout === "") {
           return Option.none<ReadonlySet<string>>()
         }
         return yield* Effect.sync(() => {

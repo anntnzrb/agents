@@ -21,7 +21,7 @@ import { RunningExecutables } from "#platform/RunningExecutables"
 import { launch } from "#programs/Launch"
 import { Live as HttpLayer } from "#services/Http"
 import { PosixLayer as OutputLayer } from "#services/Output"
-import { SyncEnv } from "#services/SyncEnv"
+import type { Environment } from "#services/SyncEnv"
 
 const roots: string[] = []
 afterEach(() => {
@@ -71,14 +71,13 @@ test("launch prepends tool and harness defaults before forwarded arguments", asy
     isPidAlive: () => Effect.succeed(false),
   })
   const hostLayer = Layer.succeed(Host, host)
-  const syncEnv = SyncEnv.of({
+  const syncEnv: Environment = {
     paths: syncEnvPaths(home),
-    harnesses: [harness],
     platform: "linux",
     rootEnv: { SHARED_ENV: "root", ROOT_ONLY_ENV: "root" },
     installTimeoutMs: 1000,
     harness: (id) => (id === harness.id ? harness : undefined),
-  })
+  }
   const runningExecutables = RunningExecutables.layer.pipe(Layer.provide(Layer.merge(Proc.layer, hostLayer)))
   const layer = Layer.mergeAll(
     BunServices.layer,
@@ -91,11 +90,10 @@ test("launch prepends tool and harness defaults before forwarded arguments", asy
     runningExecutables,
     OutputLayer,
     HttpLayer,
-    Layer.succeed(SyncEnv, syncEnv),
     Layer.succeed(Exec, Exec.of({ exec: recordPlan })),
   )
-  await Effect.runPromise(launch("codex", ["user"]).pipe(Effect.provide(layer)))
-  await Effect.runPromise(launch("mcporter", ["user"]).pipe(Effect.provide(layer)))
+  await Effect.runPromise(launch(syncEnv, "codex", ["user"]).pipe(Effect.provide(layer)))
+  await Effect.runPromise(launch(syncEnv, "mcporter", ["user"]).pipe(Effect.provide(layer)))
   expect(plans).toMatchObject([
     {
       args: ["--harness-default", "user"],
