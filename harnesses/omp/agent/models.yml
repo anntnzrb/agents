@@ -13,7 +13,8 @@ providers:
     modelOverrides:
       gpt-6.3-astra:
         reasoning: true
-        contextWindow: 272000
+        contextWindow: 1050000
+        maxTokens: 128000
         compat:
           supportsReasoningEffort: true
         thinking:
@@ -291,6 +292,7 @@ providers:
 # - GPT-6.1 Sol:
 #   - Codex / Work 500K default: https://x.com/thsottiaux/status/2109430343346581527
 #   - Subscription long-context fee waiver: https://x.com/thsottiaux/status/2109430894604026039
+# - GPT-6.3 Astra: https://developers.openai.com/api/docs/models/gpt-6.3-astra
 # - GPT-6 Astra:
 #   - OpenAI Responses API & Compaction Architecture (https://developers.openai.com/api/docs/guides/compaction)
 #   - RULER COLM 2024 (https://arxiv.org/abs/2404.06654)
