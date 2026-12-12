@@ -13,7 +13,7 @@
     "CLAUDE_CODE_SUBAGENT_MODEL": "claude-haiku-5-5",
     "ENABLE_TOOL_SEARCH": "true"
   },
-  "model": "opus[1m]",
+  "model": "opus",
   "modelSettings": {
     "claude-opus-5-5": {
       "effortLevel": "medium"

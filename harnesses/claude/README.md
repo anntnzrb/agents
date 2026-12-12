@@ -8,7 +8,7 @@ Sync publishes this directory into `~/.claude/`, `HARNESS.md` as `~/.claude/CLAU
 - The instruction file is published as `CLAUDE.md` because Claude Code does not read a user-level `~/.claude/AGENTS.md`.
 - `env.ANTHROPIC_BASE_URL` takes the gateway origin, not the `/v1` base URL: Claude Code appends `/v1/messages`.
 - `env.ANTHROPIC_AUTH_TOKEN` is a placeholder; the gateway holds the Claude login and accepts any key. Do not run `/login`.
-- The 1M context window comes from the `[1m]` model suffix; plain `opus` through the gateway gets 200k.
+- Opus 4.7+, Sonnet 5+, and Haiku 5.5 get their native 1M window through the gateway without a `[1m]` suffix. The default `auto` auto-compact window still compacts them near 400K; `autoCompactWindow` raises it.
 - `env.ENABLE_TOOL_SEARCH` depends on the gateway passing `tool_reference` through. If MCP tool calls start failing, remove it.
 - Every model a subagent names must be in the gateway's `/models` catalog; otherwise the subagent fails with `unknown provider for model`.
 - `agents/explore.md` replaces the built-in `Explore` agent so it honors `CLAUDE_CODE_SUBAGENT_MODEL`. The override loses the built-in's CLAUDE.md skipping, so keep `omitClaudeMd` in it.
