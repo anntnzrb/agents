@@ -20,8 +20,8 @@ role = "review"
 use_for = "A code diff that changes behavior, before the orchestrator reports it done"
 not_for = "Prose-only, mechanical, or typo-sized diffs"
 provider = "codex"
-model = "gpt-6.2-sol"
-options = { reasoningEffort = "medium" }
+model = "gpt-6.3-astra"
+options = { reasoningEffort = "high" }
 
 [scout]
 role = "research"
