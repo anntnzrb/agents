@@ -62,7 +62,7 @@ Run sync from the repository root:
 bun run --cwd sync sync
 ```
 
-Sync installs its own runtime under `~/.local/share/agents/`, publishes harness configuration files and tool configs, and generates launch wrappers in `~/.local/bin/`.
+Sync installs its own runtime under `~/.local/share/agents/`, publishes harness configuration files and tool configs, generates launch wrappers in `~/.local/bin/`, and installs the latest managed harness and tool packages. Run the same command after editing local configuration.
 
 ## Verify gateway connectivity
 
@@ -79,4 +79,4 @@ curl -fsS "$base_url/models" | jq -e '.data | type == "array" and length > 0'
 
 Choose an adapter whose source directory exists under `harnesses/` and whose `platforms` field includes your host. Read its launcher in `sync/src/domain/HarnessAdapters.ts`, then run that wrapper command (for example `codex`, `pi`, or `omp`).
 
-The wrapper hands the command to the installed sync runtime, which launches the cached harness package with your arguments; a first launch also syncs and installs the package. The wrapper exits with the harness exit status.
+The wrapper hands the command to the installed sync runtime, which launches the cached harness package with your arguments; it syncs and installs the requested package only if the cache is missing or invalid. The wrapper exits with the harness exit status.

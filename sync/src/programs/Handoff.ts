@@ -8,6 +8,9 @@ import type { SyncEnvValue } from "#services/SyncEnv"
 
 const HANDOFF_ENV = "AGENTS_SYNC_HANDOFF"
 
+// Older launchers also rerun the default command with a reconciliation-only marker.
+export const isLaunchHandoff = Host.useSync((host) => host.env[HANDOFF_ENV] === "1")
+
 /** The release the `sync-current` link points at, or null when it is absent. */
 export const runtimeRelease = Effect.fn("Handoff.runtimeRelease")(function* (env: SyncEnvValue) {
   const fs = yield* FileSystem.FileSystem
@@ -36,14 +39,15 @@ export const shouldHandOff = Effect.fn("Handoff.shouldHandOff")(function* (
 /** Run sync again under the newly published runtime; the caller must have released the sync lock. */
 export const rerunInCurrentRuntime = Effect.fn("Handoff.rerunInCurrentRuntime")(function* (
   env: SyncEnvValue,
-  ...args: string[]
+  origin: "sync" | "update" | "launch",
 ) {
   const output = yield* Output
   const proc = yield* Proc
   yield* output.warn("sync runtime changed; reconciling again with the new runtime")
   const runtime = joinPath(env.paths.runtimeHome, "sync-current", "sync")
+  const command = origin === "update" ? [runtime, "update"] : [runtime]
   return yield* proc
-    .runAttached([runtime, ...args], { [HANDOFF_ENV]: "1" })
+    .runAttached(command, { [HANDOFF_ENV]: origin === "launch" ? "1" : origin })
     .pipe(
       Effect.catchTag("ProcError", (error) =>
         output.err(`rerun with the new runtime failed: ${String(error.cause)}`).pipe(Effect.as(1)),

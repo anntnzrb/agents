@@ -21,6 +21,7 @@ Commands:
   sync (default)
     Reconciles harness configurations, instruction files (HARNESS.md),
     skills, tools, secrets, and generated launch wrappers (~/.local/bin).
+    Then refreshes managed harnesses and tools to their latest releases.
 
   launch <name> [-- <args...>]
     Executes the cached harness or tool immediately; without a cache,

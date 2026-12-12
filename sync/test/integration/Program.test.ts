@@ -88,6 +88,33 @@ const seedCache = (home: string, script: string) => {
 
 const fixture = () => {
   const home = homeFixture()
+  // Keep package resolution and installation local, including in the compiled runtime.
+  put(
+    path.join(home, "bin/npm"),
+    `#!/bin/sh
+set -eu
+case "$1" in
+  config) exit 1 ;;
+  view)
+    echo "$2" >> "$HOME/lookups"
+    if [ "$2" = '@openai/codex@latest' ] && [ -f "$HOME/offline" ]; then exit 1; fi
+    cat "$HOME/latest" ;;
+  install)
+    root="$3/node_modules"
+    for spec do :; done
+    name="\${spec%@*}"
+    bin="\${name##*/}"
+    if [ "$name" = '@getpaseo/cli' ]; then bin=paseo; fi
+    mkdir -p "$root/$name" "$root/.bin"
+    printf '{"name":"%s","version":"%s"}' "$name" "\${spec##*@}" > "$root/$name/package.json"
+    printf '#!/bin/sh\\necho %s\\n' "\${spec##*@}" > "$root/.bin/$bin"
+    chmod +x "$root/.bin/$bin" ;;
+  *) exit 1 ;;
+esac
+`,
+    0o755,
+  )
+  put(path.join(home, "latest"), "1.0.0")
   const server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
@@ -260,6 +287,8 @@ test("update reconciles newly pulled harnesses before marking the commit synced"
   git(ssot, "remote", "add", "origin", origin)
   const initial = await run(home, [])
   expect(initial.exitCode).toBe(0)
+  const lookups = path.join(home, "lookups")
+  put(lookups, "")
   put(path.join(origin, "harnesses/claude/new.txt"), "new content")
   git(origin, "add", ".")
   git(origin, "commit", "-m", "enable harness")
@@ -268,6 +297,7 @@ test("update reconciles newly pulled harnesses before marking the commit synced"
   expect(result.exitCode).toBe(0)
   const state = path.join(home, ".local/share/agents/sync-managed/update.json")
   expect(readFileSync(state, "utf8")).toContain(head)
+  expect(readFileSync(lookups, "utf8")).toBe("")
   expect(readFileSync(path.join(home, ".claude/new.txt"), "utf8")).toBe("new content")
   put(path.join(origin, "agents.toml"), "not valid =")
   git(origin, "commit", "-am", "invalid settings")
@@ -275,6 +305,46 @@ test("update reconciles newly pulled harnesses before marking the commit synced"
   expect(failed.exitCode).toBe(1)
   expect(failed.stderr).toContain("parse agents settings")
   expect(readFileSync(state, "utf8")).toContain(head)
+}, 180_000)
+
+test("cold launch handoff prepares only the requested package", async () => {
+  const { home } = fixture()
+  const runtime = path.join(home, ".local/share/agents")
+  mkdirSync(runtime, { recursive: true })
+  symlinkSync("sync-releases/old", path.join(runtime, "sync-current"))
+  const result = await run(home, ["launch", "codex", "--", "--version"])
+  expect(result.exitCode).toBe(0)
+  expect(result.stderr).toContain("sync runtime changed")
+  expect(result.stdout).toBe("1.0.0\n")
+  expect(readFileSync(path.join(home, "lookups"), "utf8")).toBe("@openai/codex@latest\n")
+}, 180_000)
+
+test("manual sync applies local edits and refreshes once across runtime handoff", async () => {
+  const { home, ssot } = fixture()
+  const first = await run(home, [])
+  expect(first.exitCode).toBe(0)
+  expect(first.stdout).toContain("harnesses and tools are up to date")
+  expect(readFileSync(path.join(home, "lookups"), "utf8")).toContain("@openai/codex@latest")
+  const wrapper = path.join(home, ".local/bin/codex")
+  expect(await run(home, ["--version"], wrapper)).toMatchObject({ exitCode: 0, stdout: "1.0.0\n" })
+  put(path.join(home, "latest"), "2.0.0")
+  put(path.join(ssot, "sync/src/revision.ts"), "export {}")
+  put(path.join(ssot, "harnesses/codex/custom.txt"), "local edit")
+  const second = await run(home, ["sync"])
+  expect(second.exitCode).toBe(0)
+  expect(second.stderr).toContain("sync runtime changed")
+  expect(readFileSync(path.join(home, ".codex/custom.txt"), "utf8")).toBe("local edit")
+  expect(await run(home, ["--version"], wrapper)).toMatchObject({ exitCode: 0, stdout: "2.0.0\n" })
+  const lookups = Str.split(readFileSync(path.join(home, "lookups"), "utf8"), "\n")
+  expect(Arr.filter((name) => name === "@openai/codex@latest")(lookups)).toHaveLength(2)
+  put(path.join(home, "offline"), "")
+  put(path.join(ssot, "HARNESS.md"), "new instructions")
+  const failed = await run(home, [])
+  expect(failed.exitCode).toBe(1)
+  expect(failed.stderr).toContain("refresh-packages: codex:")
+  expect(failed.stdout).not.toContain("up to date")
+  expect(readFileSync(path.join(home, ".codex/AGENTS.md"), "utf8")).toBe("new instructions")
+  expect(await run(home, ["--version"], wrapper)).toMatchObject({ exitCode: 0, stdout: "2.0.0\n" })
 }, 180_000)
 
 test("sync publishes an idempotent release, cleans owned entries and preserves user files", async () => {
@@ -306,6 +376,7 @@ test("sync publishes an idempotent release, cleans owned entries and preserves u
   const compiledHelp = await run(home, ["--help"], release)
   expect(compiledHelp.exitCode).toBe(0)
   expect(Str.toLowerCase(compiledHelp.stdout)).toContain("usage")
+  rmSync(path.join(home, ".cache/npm-tools/mcporter"), { recursive: true })
   seedCache(home, '#!/bin/sh\nprintf "compiled:<%s>\\n" "$@"\nexit 7\n')
   const compiledLaunch = await run(home, ["launch", "mcporter", "--", "hello world"], release)
   expect(compiledLaunch.exitCode).toBe(7)
@@ -386,7 +457,9 @@ test("a held sync lock skips reconciliation and is released on exit", async () =
   try {
     expect(library.symbols.flock(fd, 2 | 4)).toBe(0)
     const contended = await run(home, [])
-    expect(contended.exitCode).toBe(0)
+    expect(contended.exitCode).toBe(1)
+    expect(existsSync(path.join(home, "lookups"))).toBe(false)
+    expect(await run(home, ["update"])).toEqual({ exitCode: 0, stdout: "", stderr: "" })
     expect(contended.stderr).toContain("already running")
     expect(existsSync(path.join(home, ".codex/AGENTS.md"))).toBe(false)
   } finally {

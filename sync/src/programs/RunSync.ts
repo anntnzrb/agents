@@ -8,8 +8,9 @@ import { ensurePythonEnv } from "#jobs/PythonEnv"
 import { runJobsWithPreserve } from "#jobs/RunJobs"
 import { pruneUnreferencedReleases } from "#jobs/RuntimeRelease"
 import { reconcileWrappers } from "#jobs/Wrappers"
+import { refreshPackages } from "#packages/RefreshPackages"
 import { Lock } from "#platform/Lock"
-import { rerunInCurrentRuntime, runtimeRelease, shouldHandOff } from "#programs/Handoff"
+import { isLaunchHandoff, rerunInCurrentRuntime, runtimeRelease, shouldHandOff } from "#programs/Handoff"
 import {
   clearExtensionHookState,
   prepareExtensionHookState,
@@ -132,8 +133,8 @@ export const runSync = Effect.fn("RunSync.runSync")(function* (env: SyncEnvValue
 // The 15-minute budget interrupts the sync fiber and allows 30 seconds for scoped
 // cleanup (process-group kills, stage removal) before giving up on it. An external
 // interruption (SIGINT/SIGTERM via runMain) gets the same cleanup window.
-export const withSyncDeadline = Effect.fn("RunSync.withSyncDeadline")(function* <E, R>(
-  work: Effect.Effect<boolean, E, R>,
+export const withSyncDeadline = Effect.fn("RunSync.withSyncDeadline")(function* <A, E, R>(
+  work: Effect.Effect<A, E, R>,
 ) {
   const output = yield* Output
   return yield* Effect.uninterruptibleMask((restore) =>
@@ -144,7 +145,7 @@ export const withSyncDeadline = Effect.fn("RunSync.withSyncDeadline")(function* 
         Effect.onInterrupt(() => interruptWithGrace),
       )
       if (Option.isSome(completed)) {
-        return (yield* Fiber.join(fiber)) ? 0 : 1
+        return yield* Fiber.join(fiber)
       }
       const finished = yield* interruptWithGrace
       yield* restore(output.err("timed out after 900s"))
@@ -156,7 +157,28 @@ export const withSyncDeadline = Effect.fn("RunSync.withSyncDeadline")(function* 
   )
 })
 
-export const runSyncWithDeadline = (env: SyncEnvValue) => withSyncDeadline(runSync(env))
+export const runSyncWithDeadline = (env: SyncEnvValue) =>
+  withSyncDeadline(runSync(env).pipe(Effect.map((success) => (success ? 0 : 1))))
+
+const reconcileAndRefresh = Effect.fn("RunSync.reconcileAndRefresh")(function* (env: SyncEnvValue) {
+  const before = yield* runtimeRelease(env)
+  if (!(yield* runSync(env))) {
+    return 1
+  }
+  if (yield* shouldHandOff(env, before)) {
+    return "handoff" as const
+  }
+  if (yield* isLaunchHandoff) {
+    return 0
+  }
+  const output = yield* Output
+  yield* output.write("sync: configuration applied; refreshing harnesses and tools...\n")
+  const code = yield* refreshPackages("manual")
+  if (code === 0) {
+    yield* output.write("sync: harnesses and tools are up to date\n")
+  }
+  return code
+})
 
 export const syncMain = Effect.fn("RunSync.syncMain")(function* () {
   const env = yield* SyncEnv
@@ -169,13 +191,11 @@ export const syncMain = Effect.fn("RunSync.syncMain")(function* () {
         joinPath(env.paths.managedStateHome, "sync.lock"),
       )
       if (Option.isNone(acquired)) {
-        yield* output.err("another sync is already running; skipping")
-        return { code: 0, handOff: false }
+        yield* output.err("another sync is already running; retry when it finishes")
+        return 1
       }
-      const before = yield* runtimeRelease(env)
-      const code = yield* runSyncWithDeadline(env)
-      return { code, handOff: code === 0 && (yield* shouldHandOff(env, before)) }
+      return yield* withSyncDeadline(reconcileAndRefresh(env))
     }),
   )
-  return outcome.handOff ? yield* rerunInCurrentRuntime(env) : outcome.code
+  return outcome === "handoff" ? yield* rerunInCurrentRuntime(env, "sync") : outcome
 })

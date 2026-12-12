@@ -65,7 +65,7 @@ The app and daemon use the default control socket under `~/.codex/app-server-con
 Three lifecycles operate independently:
 
 - Sync's background update publishes repository changes and regenerated configuration. It only pulls a clean checkout.
-- Launching the `codex` wrapper resolves the current npm release, validates it, and falls back to a working cached package if the network fails.
+- Manual sync and scheduled package refreshes update the managed npm release. The `codex` wrapper launches the cached version immediately and installs the package only when no valid cache exists.
 - The native daemon updater downloads its own managed package under `~/.codex/packages/app-server-daemon/`, checks releases hourly by default, and replaces the running server when its release changes. It does not depend on relaunching the npm wrapper.
 
 Native updates enter a graceful drain and reject new turns during shutdown. The default grace is bounded, so a long turn is not guaranteed to finish before replacement. Do not treat this as Amp's idle-only update policy. Manual `codex app-server daemon update` and `restart` also affect active work.

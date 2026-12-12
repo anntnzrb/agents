@@ -43,7 +43,7 @@ const syncBeforeLaunch = Effect.fn("Launch.syncBeforeLaunch")(function* (base: E
       (error) => output.warn(`sync before launch unavailable: ${detail(error)}`).pipe(Effect.as(undefined)),
     ),
   )
-  if (handOff !== undefined && (yield* rerunInCurrentRuntime(handOff)) !== 0) {
+  if (handOff !== undefined && (yield* rerunInCurrentRuntime(handOff, "launch")) !== 0) {
     yield* output.warn("continuing launch without completed sync")
   }
 })
