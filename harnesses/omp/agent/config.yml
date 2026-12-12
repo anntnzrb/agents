@@ -17,7 +17,7 @@ modelRoles:
   web: web/parallel
   judge: opencode-zen-jev/jev-1.13-free
 
-  astra: cliproxy/gpt-6.3-astra:high
+  astra: cliproxy/gpt-6.3-astra:medium
   opus: cliproxy/claude-opus-5-5:medium
   terra: cliproxy/gpt-6.1-terra:high
   swe: cliproxy/devin/swe-2-1:high
