@@ -8,12 +8,6 @@ suppress_unstable_features_warning = true
 
 web_search = "live"
 
-developer_instructions = """
-Follow user limits on delegation. Keep quick or dependent work in the main thread. Delegate independent work when parallelism, fresh context, or an independent review materially helps.
-Use explorers for read-only investigation and workers for implementation. Give children a self-contained goal, scope, deliverable, and completion check. Assign workers file ownership and isolate overlapping edits in separate worktrees. Keep delegation with the primary agent.
-Use completion messages and wait only when the next step needs a child result. A wait timeout only means no update arrived. The primary agent owns integration and verifies the actual changes and evidence before reporting completion.
-"""
-
 # -----------------------------------------------------------------------------
 # MODEL
 # -----------------------------------------------------------------------------
@@ -86,6 +80,7 @@ chronicle = false
 daemon_auto_start = false
 default_mode_request_user_input = true
 memories = false
+multi_agent_v2 = true
 prevent_idle_sleep = true
 
 [memories]
@@ -127,18 +122,6 @@ status_line_use_colors = true
 [desktop]
 show-context-window-usage = true
 enabled-reasoning-efforts = ["low", "medium", "high", "xhigh", "max", "ultra"]
-
-# -----------------------------------------------------------------------------
-# AGENTS
-# -----------------------------------------------------------------------------
-
-[agents]
-max_concurrent_threads_per_session = 12
-default_subagent_model = "gpt-6-luna"
-default_subagent_reasoning_effort = "xhigh"
-
-[features.multi_agent_v2]
-enabled = true
 
 # -----------------------------------------------------------------------------
 # MISC
