@@ -6,8 +6,8 @@
 # ─────────────────────────────────────────────────────────────────────────────
 
 modelRoles:
-  default: "@sol"
-  slow: "@sol"
+  default: "@astra"
+  slow: "@astra"
   smol: "cliproxy/devin/swe-2-1:low"
   vision: "cliproxy/devin/swe-2-1:low"
   commit: "cliproxy/devin/swe-2-1:low"
@@ -17,7 +17,7 @@ modelRoles:
   web: web/parallel
   judge: opencode-zen-jev/jev-1.13-free
 
-  sol: cliproxy/gpt-6.2-sol:medium
+  astra: cliproxy/gpt-6.3-astra:high
   opus: cliproxy/claude-opus-5-5:medium
   terra: cliproxy/gpt-6.1-terra:high
   swe: cliproxy/devin/swe-2-1:high
@@ -25,7 +25,7 @@ modelRoles:
 cycleOrder:
   - default
   - opus
-  - sol
+  - astra
   - terra
   - swe
 

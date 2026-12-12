@@ -11,6 +11,15 @@ providers:
       # the rest on openai-completions. It also reports context_length per model.
       type: proxy
     modelOverrides:
+      gpt-6.3-astra:
+        reasoning: true
+        contextWindow: 272000
+        compat:
+          supportsReasoningEffort: true
+        thinking:
+          mode: effort
+          efforts: [low, medium, high, xhigh, max]
+        input: [text, image]
       gpt-6.2-sol:
         reasoning: true
         contextWindow: 588236 # 85% trigger = 500K, same budget as the rest of the GPT-6 family
