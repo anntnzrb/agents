@@ -1,7 +1,11 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import type { ExtensionAPI, ExtensionContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { spawn } from "node:child_process";
-import { access } from "node:fs/promises";
+import { once } from "node:events";
+import { access, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import bg, { middle } from "./index.ts";
 
 // Above the 10 s `until` deadline plus fixed pauses, so slow runners fail on assertions, not the runner clock.
@@ -287,4 +291,22 @@ test("jobs and logs die with Pi even when Pi is killed with SIGKILL", async () =
   expect(left).toBe(0);
   let removed = false; for (const end = Date.now() + 3000; !removed && Date.now() < end; await pause(100)) removed = await access(log).then(() => false, () => true);
   expect(removed).toBe(true);
+});
+
+test.skipIf(process.platform !== "linux")("a tag inside a multiline value does not make a process a Pi job", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "pi-bg-owner-"));
+  const tag = `${process.pid}-${Date.now()}`;
+  const other = spawn("sleep", ["30"], { env: { ...process.env, OTHER: `prefix\nPI_BG_OWNER=${tag}\nsuffix` } });
+  const exited = once(other, "exit");
+  try {
+    await once(other, "spawn");
+    const reaper = spawn("/bin/sh", [fileURLToPath(new URL("./reaper.sh", import.meta.url)), dir, tag], { stdio: "ignore" });
+    expect(await once(reaper, "exit")).toEqual([0, null]);
+    expect(other.signalCode).toBeNull();
+    expect(other.exitCode).toBeNull();
+  } finally {
+    other.kill();
+    await exited;
+    await rm(dir, { recursive: true, force: true });
+  }
 });

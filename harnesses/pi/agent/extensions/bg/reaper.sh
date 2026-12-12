@@ -15,9 +15,8 @@ while IFS= read -r line; do
 done
 tagged() {
   if [ -r /proc/self/environ ]; then
-    for e in /proc/[0-9]*/environ; do
-      tr '\0' '\n' < "$e" 2>/dev/null | grep -qx "PI_BG_OWNER=$tag" && { p=${e#/proc/}; echo "${p%/environ}"; }
-    done
+    # Scan once per signal. Only NUL delimits environment entries; values can contain newlines.
+    grep -Fxlz "PI_BG_OWNER=$tag" /proc/[0-9]*/environ 2>/dev/null | cut -d/ -f3
   else
     ps -E -ww -o pid= -o command= -U "$(id -u)" 2>/dev/null | grep -F " PI_BG_OWNER=$tag" | awk '{print $1}'
   fi
