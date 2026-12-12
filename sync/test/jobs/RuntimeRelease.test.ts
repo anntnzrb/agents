@@ -39,12 +39,13 @@ const layer = Layer.mergeAll(
   Proc.layer,
   OutputLive,
 )
+const runtimeSource = 'if (process.argv[2] === "--help") console.log("Usage:\\n  sync [sync]")\n'
 const fixture = () => {
   const root = mkdtempSync(path.join(tmpdir(), "runtime-release-"))
   roots.push(root)
   const sourceRoot = path.join(root, "source")
   mkdirSync(path.join(sourceRoot, "src"), { recursive: true })
-  writeFileSync(path.join(sourceRoot, "src", "main.ts"), 'console.log("runtime")\n')
+  writeFileSync(path.join(sourceRoot, "src", "main.ts"), runtimeSource)
   writeFileSync(path.join(sourceRoot, "bun.lock"), readFileSync(new URL("../../bun.lock", import.meta.url)))
   writeFileSync(
     path.join(sourceRoot, "package.json"),
@@ -68,7 +69,7 @@ test("installs a compiled release, reuses it, and publishes changed sources atom
   expect(new Set(readdirSync(first))).toEqual(new Set([".release-complete", "sync"]))
   await Effect.runPromise(installRuntimeRelease(job).pipe(Effect.provide(layer)))
   expect(realpathSync(job.currentLink)).toBe(first)
-  writeFileSync(path.join(job.sourceRoot, "src", "main.ts"), 'console.log("changed")\n')
+  writeFileSync(path.join(job.sourceRoot, "src", "main.ts"), `${runtimeSource}// changed\n`)
   await Effect.runPromise(installRuntimeRelease(job).pipe(Effect.provide(layer)))
   expect(realpathSync(job.currentLink)).not.toBe(first)
   expect(existsSync(first)).toBe(true)
@@ -78,11 +79,11 @@ test("installs a compiled release, reuses it, and publishes changed sources atom
   expect(existsSync(first)).toBe(false)
 })
 
-test("rebuilds a cached release whose executable cannot run", async () => {
+test.each([127, 0])("rebuilds a cached release with silent --help (status %i)", async (status) => {
   const job = fixture()
   await Effect.runPromise(installRuntimeRelease(job).pipe(Effect.provide(layer)))
   const first = realpathSync(job.currentLink)
-  writeFileSync(path.join(first, "sync"), "#!/bin/sh\nexit 127\n")
+  writeFileSync(path.join(first, "sync"), `#!/bin/sh\nexit ${status}\n`)
   expect(statSync(path.join(first, "sync")).size).toBeLessThan(1024)
   await Effect.runPromise(installRuntimeRelease(job).pipe(Effect.provide(layer)))
   expect(realpathSync(job.currentLink)).toBe(first)
@@ -127,3 +128,17 @@ test("pruning preserves incomplete and foreign directories, and reclaims dead st
   expect(existsSync(incomplete)).toBe(true)
   expect(existsSync(stage)).toBe(false)
 })
+
+test.each(["export {}", 'console.log("unrelated output")'])(
+  "rejects a successful runtime without sync help: %s",
+  async (source) => {
+    const job = fixture()
+    writeFileSync(path.join(job.sourceRoot, "src/main.ts"), source)
+    const result = await Effect.runPromise(
+      installRuntimeRelease(job).pipe(Effect.result, Effect.provide(layer)),
+    )
+    expect(result._tag).toBe("Failure")
+    expect(existsSync(job.currentLink)).toBe(false)
+    expect(readdirSync(job.releasesRoot)).toEqual([])
+  },
+)

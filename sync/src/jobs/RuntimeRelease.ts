@@ -6,7 +6,7 @@ import { compareCodePoints } from "#domain/Fingerprint"
 import type { SyncRuntimeInstallJob } from "#domain/Plan"
 import { Host } from "#platform/Host"
 import { Links } from "#platform/Links"
-import { Proc } from "#platform/Proc"
+import { Proc, processSucceeded } from "#platform/Proc"
 import { Output } from "#services/Output"
 
 export class RuntimeReleaseError extends Schema.TaggedError<
@@ -85,24 +85,6 @@ const structurallyComplete = Effect.fn("RuntimeRelease.structurallyComplete")(fu
   return (yield* fs.stat(binary)).type === "File"
 })
 
-const complete = Effect.fn("RuntimeRelease.complete")(function* (directory: string, timeoutMs: number) {
-  const path = yield* Path.Path
-  const proc = yield* Proc
-  if (!(yield* structurallyComplete(directory))) {
-    return false
-  }
-  const binary = path.join(directory, "sync")
-  const result = yield* Effect.result(
-    proc.run([binary, "--help"], { cwd: directory, timeoutMs: Math.min(timeoutMs, 10_000) }),
-  )
-  return (
-    result._tag === "Success" &&
-    !result.success.timedOut &&
-    !result.success.outputLimited &&
-    result.success.exitCode === 0
-  )
-})
-
 const publish = Effect.fn("RuntimeRelease.publish")(function* (current: string, release: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
@@ -119,7 +101,7 @@ const runChecked = Effect.fn("RuntimeRelease.runChecked")(function* (
 ) {
   const proc = yield* Proc
   const result = yield* proc.run(command, { cwd, timeoutMs })
-  if (result.timedOut || result.outputLimited || result.exitCode !== 0) {
+  if (!processSucceeded(result)) {
     const detail = result.timedOut
       ? "timed out"
       : result.outputLimited
@@ -127,6 +109,30 @@ const runChecked = Effect.fn("RuntimeRelease.runChecked")(function* (
         : Str.trim(result.stderr || result.stdout || "unknown error")
     return yield* RuntimeReleaseError.make({ message: `${label}: ${detail}` })
   }
+  return result.stdout
+})
+
+const smokeCheck = Effect.fn("RuntimeRelease.smokeCheck")(function* (directory: string, timeoutMs: number) {
+  const path = yield* Path.Path
+  const stdout = yield* runChecked(
+    [path.join(directory, "sync"), "--help"],
+    directory,
+    timeoutMs,
+    "runtime smoke check failed",
+  )
+  if (!/^usage:\s+sync\b/imu.test(stdout)) {
+    return yield* RuntimeReleaseError.make({
+      message: "runtime smoke check failed: --help did not print sync usage",
+    })
+  }
+})
+
+const complete = Effect.fn("RuntimeRelease.complete")(function* (directory: string, timeoutMs: number) {
+  if (!(yield* structurallyComplete(directory))) {
+    return false
+  }
+  const checked = yield* Effect.result(smokeCheck(directory, Math.min(timeoutMs, 10_000)))
+  return checked._tag === "Success"
 })
 
 const releaseId = Effect.fn("RuntimeRelease.releaseId")(function* (job: SyncRuntimeInstallJob) {
@@ -168,7 +174,7 @@ const compileStage = Effect.fn("RuntimeRelease.compileStage")(function* (stage: 
     timeoutMs,
     "runtime build failed",
   )
-  yield* runChecked([path.join(stage, "sync"), "--help"], stage, timeoutMs, "runtime smoke check failed")
+  yield* smokeCheck(stage, timeoutMs)
 })
 
 const buildRelease = Effect.fn("RuntimeRelease.buildRelease")(function* (

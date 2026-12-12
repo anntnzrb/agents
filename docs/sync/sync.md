@@ -57,7 +57,7 @@ Endpoint publication replaces the `${CLIPROXY_CLIENT_BASE_URL}` and `${CLIPROXY_
 
 ## Installed runtime
 
-Sync stages `sync/src/`, `sync/package.json`, and `sync/bun.lock` under `~/.local/share/agents/sync-releases/`. It runs `bun install --frozen-lockfile --production`, then `bun build --compile src/main.ts --outfile sync`, and smoke-checks the executable with `--help`. The compiled executable embeds its sources and dependencies, so sync then removes the build inputs. A complete release at `~/.local/share/agents/sync-releases/<releaseId>/` contains only the `sync` executable and the `.release-complete` marker. Before reuse, sync also verifies that the cached executable runs `--help` successfully, so a release left unrunnable by a host runtime change is rebuilt instead of republished.
+Sync stages `sync/src/`, `sync/package.json`, and `sync/bun.lock` under `~/.local/share/agents/sync-releases/`. It runs `bun install --frozen-lockfile --production`, then `bun build --compile src/main.ts --outfile sync`, and smoke-checks the executable with `--help`. The compiled executable embeds its sources and dependencies, so sync then removes the build inputs. A complete release at `~/.local/share/agents/sync-releases/<releaseId>/` contains only the `sync` executable and the `.release-complete` marker. New and cached executables must exit `0` and print sync usage to stdout for `--help`. Sync rebuilds a cached release that fails this check instead of republishing it.
 
 Sync activates a complete release by atomically replacing the `~/.local/share/agents/sync-current` symlink. Generated wrappers execute `sync-current/sync`.
 
