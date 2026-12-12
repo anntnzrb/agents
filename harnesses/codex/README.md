@@ -46,13 +46,9 @@ The custom provider advertises Responses WebSocket support. The gateway's Codex 
 
 ## Model discovery
 
-The provider in `config.toml` uses command-backed authentication, which enables
-native catalog discovery. Codex requests the provider's `/models` endpoint with
-`client_version` on startup and when its cache expires. The gateway returns
-Codex `ModelInfo` metadata, which Codex merges into its bundled catalog and
-exposes through `model/list`. The merged cache lives in
-`~/.codex/models_cache.json` and remains untracked. Bundled native entries come
-from the installed Codex binary.
+Run `codex` to use the installed CLI's bundled model catalog. Run `codex -p gateway` to include models advertised by CLIProxyAPI. Both routes send model requests to the same gateway.
+
+The gateway profile enables catalog discovery through command-backed authentication. Gateway entries can replace bundled instructions, tool capabilities, and reasoning options for matching model IDs. If a new model lacks a tool, compare `codex debug models --bundled` with the gateway's `/models?client_version=<version>` response. Use `/model` to check the active session.
 
 ## Service ownership
 

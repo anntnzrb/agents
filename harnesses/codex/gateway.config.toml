@@ -1,0 +1,4 @@
+# Command-backed auth enables gateway model discovery on the keyless provider.
+[model_providers.cliproxy.auth]
+command = "echo"
+args = ["cliproxy"]
