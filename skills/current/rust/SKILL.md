@@ -39,13 +39,13 @@ MUST read every `Always` row in full before writing or reviewing code. MUST read
 2. MUST model domain values, states, ownership, and typed failures before writing logic. [self-check]
 3. MUST iterate with `cargo check`, `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`, and tests. [cargo check; clippy; nextest]
 4. MUST write behavior tests that detect broken implementations. Mutation testing runs in the CI `mutants` job, not the local gate (testing.md). Improve tests for missed mutants that CI reports. [cargo-mutants; CI]
-5. MUST run the public `gate` command in the target workspace with the intended base. It runs the ordered checks below and stops at the first failure. [scripts/cli.py gate]
+5. MUST run the public `gate` command with the intended base unless the user or project explicitly specifies a replacement. In that case run the prescribed checks and report any differences in coverage. [scripts/cli.py gate; self-check]
 6. MUST complete every definition-of-done item before reporting success. [self-check; CI]
 7. If a gate seems wrong, MUST stop and report the lint, location, and reason. NEVER suppress it, edit gate configuration without the user's request, or preserve the defect behind a lint-evading rewrite. [governance-check; self-check]
 
 ## Definition of done
 
-- [ ] MUST pass the full local gate before reporting done. When the repository has CI, MUST also obtain green CI; otherwise report CI as unrun. Report every blocked or unrun check explicitly. [scripts/cli.py gate; CI]
+- [ ] MUST pass the full local gate or its explicit replacement before reporting done. When the repository has CI, MUST also obtain green CI; otherwise report CI as unrun. Report every blocked or unrun check explicitly. [scripts/cli.py gate; CI]
 - [ ] MUST add no `allow` attribute, including inner, multiline, or conditional forms, and no `expect` or `unsafe` outside escape-hatch paths. [allow_attributes; governance-check]
 - [ ] MUST leave tests present, enabled, and at least as strong. Add no `ignore` or conditions on existing tests or test modules, and do not reduce assertions. [ignore_without_reason; governance-check; cargo-mutants; self-check]
 - [ ] MUST leave gate files, `[workspace.lints]`, `[lints]`, and `[profile.*]` unchanged unless the user asked to install or change them. Agents may edit root `members`, `[workspace.package]`, and `[workspace.dependencies]`. [governance-check; repository rulesets]
@@ -101,7 +101,7 @@ uv run --script <skill-dir>/scripts/cli.py verify-fixtures
 
 Exit codes: 0 success, 1 gate or runtime failure, 2 argument errors including a nonexistent `--path`, and 127 a directly missing executable or file. Invalid governed configuration and failed child commands return 1.
 
-Gate order:
+Generic CLI gate order:
 
 1. `cargo fmt --all --check`
 2. `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`

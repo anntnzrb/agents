@@ -15,6 +15,8 @@ Read before running the full gate, installing gates, auditing a Rust repository,
 
 ## Execute the installed gate
 
+If the user or repository explicitly replaces the generic gate, follow that verification procedure. Identify any missing coverage. A failed check never authorizes switching procedures. The steps below describe the generic gate.
+
 - MUST run `uv run --script <skill-dir>/scripts/cli.py gate --base <base-ref> --path <workspace>` with the intended review base. [scripts/cli.py gate]
 - MUST leave mutation testing to the CI `mutants` job. It tests mutants in the pull request or pushed diff, caps lints through a rustc workspace wrapper, and builds in an isolated target directory. The local gate does not run mutants. [cargo-mutants; CI]
 - MAY reproduce a CI-reported mutant locally only with the CI job's wrapper and isolated target directory. A bare `cargo mutants` run reports mutants that fail on denied lints as unviable instead of testing them. [cargo-mutants; self-check]
