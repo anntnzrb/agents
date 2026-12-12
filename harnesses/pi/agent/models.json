@@ -8,6 +8,9 @@
         "gpt-6.2-sol": {
           "contextWindow": 288384
         },
+        "gpt-6.3-astra": {
+          "contextWindow": 272000
+        },
         "gpt-6.1-sol": {
           "contextWindow": 288384
         },
