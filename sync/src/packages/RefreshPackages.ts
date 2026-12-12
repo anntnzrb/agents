@@ -8,7 +8,7 @@ import { TOOL_LAUNCHERS } from "#domain/ToolLaunchers"
 import { refreshNpmPackage } from "#packages/NpmCache"
 import type { NpmPackageSpec } from "#packages/NpmCache"
 import { refreshStaticRelease } from "#packages/StaticRelease"
-import { Proc } from "#platform/Proc"
+import { Proc, processSucceeded } from "#platform/Proc"
 import { RunningExecutables } from "#platform/RunningExecutables"
 import { Output } from "#services/Output"
 import { SyncEnv } from "#services/SyncEnv"
@@ -39,7 +39,7 @@ const npmRegistries = Effect.fn("RefreshPackages.npmRegistries")(function* (pack
     .run(["npm", "config", "get", ...keys], { timeoutMs: NPM_CONFIG_TIMEOUT_MS })
     .pipe(Effect.option)
   const values = new Map<string, string>()
-  if (Option.isSome(result) && result.value.exitCode === 0 && !result.value.timedOut) {
+  if (Option.isSome(result) && processSucceeded(result.value)) {
     for (const line of Str.split(result.value.stdout, "\n")) {
       const entry = /^([^=]+)=\s*(https?:\/\/\S+)\s*$/u.exec(line)
       if (entry?.[1] !== undefined && entry[2] !== undefined) {

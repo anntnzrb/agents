@@ -26,7 +26,7 @@ afterEach(() => {
   }
 })
 
-const fixture = () => {
+const fixture = (truncated = false) => {
   const home = mkdtempSync(path.join(tmpdir(), "refresh-packages-"))
   dirs.push(home)
   const warnings: string[] = []
@@ -91,6 +91,15 @@ const fixture = () => {
         runAttached: () => Effect.succeed(0),
         run: (command) =>
           Effect.sync(() => {
+            if (truncated && command[1] === "config") {
+              return {
+                exitCode: 0,
+                stdout: "registry=https://partial.invalid",
+                stderr: "",
+                timedOut: false,
+                outputLimited: true,
+              }
+            }
             if (command[1] === "view") {
               attempted.push(command[2] ?? "")
             }
@@ -113,20 +122,23 @@ const fixture = () => {
   }
 }
 
-test("continues after each failed package and fails only when the entire round fails", async () => {
-  const f = fixture()
-  expect(await f.run()).toBe(1)
-  expect(Arr.sort(f.attempted, Order.String)).toEqual([
-    "@getpaseo/cli@latest",
-    "@openai/codex@latest",
-    "@steipete/summarize@latest",
-    "mcporter@latest",
-  ])
-  expect(f.warnings).toHaveLength(4)
-  expect(Arr.some<string>((warning) => Str.includes("refresh-packages: codex:")(warning))(f.warnings)).toBe(
-    true,
-  )
-})
+test.each(["failed", "truncated"])(
+  "falls back to npm view on %s configuration and tries every package",
+  async (config) => {
+    const f = fixture(config === "truncated")
+    expect(await f.run()).toBe(1)
+    expect(Arr.sort(f.attempted, Order.String)).toEqual([
+      "@getpaseo/cli@latest",
+      "@openai/codex@latest",
+      "@steipete/summarize@latest",
+      "mcporter@latest",
+    ])
+    expect(f.warnings).toHaveLength(4)
+    expect(Arr.some<string>((warning) => Str.includes("refresh-packages: codex:")(warning))(f.warnings)).toBe(
+      true,
+    )
+  },
+)
 
 test("a busy package makes a partially failed round successful", async () => {
   const f = fixture()
