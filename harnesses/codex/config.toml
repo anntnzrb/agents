@@ -18,10 +18,10 @@ Use completion messages and wait only when the next step needs a child result. A
 # MODEL
 # -----------------------------------------------------------------------------
 
-model = "gpt-6.2-sol"
+model = "gpt-6.3-astra"
 model_provider = "cliproxy"
-review_model = "gpt-6.2-sol"
-model_reasoning_effort = "medium"
+review_model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
 model_verbosity = "low"
 # Reasoning stays enabled; omit summaries that hide_agent_reasoning hides.
 model_reasoning_summary = "none"
