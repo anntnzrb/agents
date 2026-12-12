@@ -14,7 +14,6 @@ providers:
       gpt-6.3-astra:
         reasoning: true
         contextWindow: 320000 # 85% trigger = 272K, the Codex default window for Astra
-        maxTokens: 128000
         compat:
           supportsReasoningEffort: true
         thinking:
@@ -23,8 +22,7 @@ providers:
         input: [text, image]
       gpt-6.2-sol:
         reasoning: true
-        contextWindow: 588236 # 85% trigger = 500K, same budget as the rest of the GPT-6 family
-        maxTokens: 128000
+        contextWindow: 588236 # 85% trigger = 500K
         compat:
           supportsReasoningEffort: true
         thinking:
@@ -37,8 +35,7 @@ providers:
           - image
       gpt-6.1-terra:
         reasoning: true
-        contextWindow: 588236 # 85% trigger = 500K, same budget as the rest of the GPT-6 family
-        maxTokens: 128000
+        contextWindow: 588236 # 85% trigger = 500K
         compat:
           supportsReasoningEffort: true
         thinking:
@@ -49,13 +46,12 @@ providers:
           - text
           - image
       gpt-6-luna:
-        contextWindow: 588236 # 85% trigger = 500K, same budget as the rest of the GPT-6 family
+        contextWindow: 588236 # 85% trigger = 500K
         compat:
           supportsReasoningEffort: true
       gpt-6.1-sol:
         reasoning: true
         contextWindow: 588236 # 85% trigger = 500K; Codex subscription usage has no long-context surcharge (API pricing is separate)
-        maxTokens: 128000
         compat:
           supportsReasoningEffort: true
         thinking:
@@ -292,9 +288,7 @@ providers:
 # - GPT-6.1 Sol:
 #   - Codex / Work 500K default: https://x.com/thsottiaux/status/2109430343346581527
 #   - Subscription long-context fee waiver: https://x.com/thsottiaux/status/2109430894604026039
-# - GPT-6.3 Astra:
-#   - Codex default window: https://learn.chatgpt.com/docs/models
-#   - Output limit: https://developers.openai.com/api/docs/models/gpt-6.3-astra
+# - GPT-6.3 Astra: Codex default window (https://learn.chatgpt.com/docs/models)
 # - GPT-6 Astra:
 #   - OpenAI Responses API & Compaction Architecture (https://developers.openai.com/api/docs/guides/compaction)
 #   - RULER COLM 2024 (https://arxiv.org/abs/2404.06654)
