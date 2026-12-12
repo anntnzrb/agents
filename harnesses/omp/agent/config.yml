@@ -95,9 +95,6 @@ compaction:
   idleEnabled: true
   idleTimeoutSeconds: 60
   thresholdPercent: 85
-  modelThresholds:
-    # Keep the Sol compaction budget without understating Astra’s window.
-    cliproxy/gpt-6.3-astra: f500000
   methodOrder:
     - shake
     - snapcompact
