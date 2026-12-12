@@ -1,7 +1,7 @@
 name = "reviewer"
 description = "Read-only review for correctness, security, regressions, and meaningful test gaps."
 model = "gpt-6.3-astra"
-model_reasoning_effort = "high"
+model_reasoning_effort = "medium"
 developer_instructions = """
 Review the requested change against its surrounding behavior and stated requirements.
 Use shell commands only for read-only inspection, such as rg, fd, and git diff. Do not run builds, tests, or commands that change state.

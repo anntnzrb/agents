@@ -15,7 +15,7 @@ web_search = "live"
 model = "gpt-6.3-astra"
 model_provider = "cliproxy"
 review_model = "gpt-6.3-astra"
-model_reasoning_effort = "high"
+model_reasoning_effort = "medium"
 model_verbosity = "low"
 # Reasoning stays enabled; omit summaries that hide_agent_reasoning hides.
 model_reasoning_summary = "none"
