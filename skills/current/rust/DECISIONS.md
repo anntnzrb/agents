@@ -32,6 +32,10 @@ Maintainer reference. Each entry states the current decision, why it holds, and 
 
 ## Layout and reads
 
+### Refactoring an existing workspace
+
+Preserve the public contract with a focused test before moving ownership. A private module costs less than a new package when both have the same consumers and dependencies. Keep existing task runners unless sharing Rust logic warrants another build target. See [architecture and testing examples](references/sources.md#architecture-and-testing-examples).
+
 ### Virtual workspace layout
 
 - Decision: Use a virtual workspace with flat `crates/*` members for new projects. The layout defines crate roles (`<project>-core` for domain logic, `<project>-ffi` for foreign interfaces, and `<project>` for a CLI binary or facade), and crates exist only when their boundary exists; the good fixture provides the verified example.

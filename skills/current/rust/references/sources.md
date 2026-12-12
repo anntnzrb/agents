@@ -349,6 +349,21 @@ Read date: 2026-10-17. Status: provided by user (EPUB, read in full).
 
 ## Reference repositories
 
+### Architecture and testing examples
+
+Choose an example by the failure it prevents. Follow each link to the reviewed revision.
+
+| Source | Decision |
+| --- | --- |
+| [openai/codex](https://github.com/openai/codex/blob/128bc1f0bc7dbcade45d3452e3373738ee01598b/codex-rs/app-server-protocol/src/schema_fixtures_tests.rs#L18-L45) | Compare generated JSON and TypeScript against checked-in fixtures. Use a value comparison for a JSON-only client. |
+| [rust-lang/cargo](https://github.com/rust-lang/cargo/blob/e88a5e96b787cac3682aab2eebcaeecf5859d8e6/crates/cargo-test-support/src/compare.rs#L179-L193) | Replace temporary roots with named placeholders. Keep meaningful path components and diagnostics visible. |
+| [astral-sh/ruff](https://github.com/astral-sh/ruff/blob/91da9cefa4ea5c9582a03ee75846139db9425e34/crates/ruff_python_formatter/tests/fixtures.rs#L378-L403) | Format a complete file twice and check stability. A partial range can move after an edit. |
+| [rust-lang/rust-analyzer](https://github.com/rust-lang/rust-analyzer/blob/271bcc0ad9d89541511fbd9288e8a613b53bafc5/crates/ide/src/lib.rs#L193-L206) | `AnalysisHost` applies changes and issues query snapshots. Decide whether a later change invalidates an earlier read. |
+| [astral-sh/uv](https://github.com/astral-sh/uv/blob/4beab086383cda16c11141168a697f9ef11197db/crates/uv-normalize/src/package_name.rs#L79-L105) | Deserialize package names through the same parser that normalizes text input. |
+| [BurntSushi/ripgrep](https://github.com/BurntSushi/ripgrep/blob/3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f/crates/searcher/src/sink.rs#L110-L129) | A sink can stop a search successfully. Only a failure skips the finish callback. Define both outcomes before extracting a callback. |
+| [tokio-rs/tokio](https://github.com/tokio-rs/tokio/blob/33148bdf2273618f39f051b86594318b86b8965d/tokio/src/task/join_set.rs#L378-L396) | `JoinSet::shutdown` discards task outcomes. Drain with `join_next` when errors matter. Check the locked version before use. |
+| [rustls/rustls](https://github.com/rustls/rustls/blob/96b105bced9febea2b8cf08c729e3c2fb0e019d9/rustls/src/builder.rs#L118-L161) | `ConfigBuilder` carries the required configuration step in its type. Use this for caller obligations known at compile time. |
+
 ### rust-lang/rust-analyzer
 
 URL: https://github.com/rust-lang/rust-analyzer

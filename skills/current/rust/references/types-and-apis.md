@@ -51,6 +51,9 @@ Read before changing domain models, signatures, traits, modules, crates, or publ
 
 ## Modules and workspaces
 
+- Before moving code, trace a real request from input to output. Identify who validates it, who changes state, and who reports failures. Keep decisions testable with values alone. [self-check]
+- Start with a private module. Split a crate when the compiler can enforce a dependency boundary or another consumer needs it. Check normal dependencies before and after with `cargo tree --locked -e normal -p <package>`. [cargo tree]
+
 Every new project uses one layout, from its first crate. Existing repositories keep their layout during a gate retrofit; see the retrofit checklist in [gates-and-ci.md](gates-and-ci.md#retrofit-checklist). [tests/fixtures/good](../tests/fixtures/good/) is a verified instance; copy its manifest shape.
 
 ```text
@@ -73,7 +76,7 @@ Every new project uses one layout, from its first crate. Existing repositories k
 - MUST set internal unpublished workspace crates to `publish = false` and `version = "0.0.0"`. [cargo metadata; self-check]
 - MUST use `foo.rs` with `foo/` submodules, rather than `foo/mod.rs`. [mod_module_files]
 - MUST split modules by responsibility without one-function file sprawl or monolithic files. [self-check]
-- SHOULD use a workspace `xtask` for repeated multi-step automation rather than scattered shell scripts. [self-check]
+- Reuse the project task runner. Consider an `xtask` when several commands need the same Rust logic, such as parsing workspace metadata. [self-check]
 - MUST keep features additive, without mutually exclusive or disabling features. [cargo hack check --feature-powerset; self-check]
 - MUST NOT store runtime state in mutable globals. Reserve `LazyLock` and `OnceLock` for truly process-wide immutable values. [self-check]
 
