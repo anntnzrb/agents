@@ -1,6 +1,6 @@
 import { Effect, Path, String as Str } from "effect"
 
-import { Proc } from "#platform/Proc"
+import { Proc, processSucceeded } from "#platform/Proc"
 import { Output } from "#services/Output"
 
 export const ensurePythonEnv = Effect.fn("PythonEnv.ensurePythonEnv")(function* (
@@ -14,7 +14,7 @@ export const ensurePythonEnv = Effect.fn("PythonEnv.ensurePythonEnv")(function* 
   const venvDir = path.join(home, ...segments)
   const python = path.join(venvDir, "bin", "python")
   const existing = yield* proc.run([python, "--version"], { timeoutMs: 10_000 })
-  if (!existing.timedOut && !existing.outputLimited && existing.exitCode === 0) {
+  if (processSucceeded(existing)) {
     return
   }
   if (!(yield* proc.commandExists("uv"))) {
@@ -23,18 +23,22 @@ export const ensurePythonEnv = Effect.fn("PythonEnv.ensurePythonEnv")(function* 
   }
   const options = { timeoutMs }
   const install = yield* proc.run(["uv", "python", "install"], options)
-  if (install.timedOut || install.outputLimited || install.exitCode !== 0) {
+  if (!processSucceeded(install)) {
     yield* output.warn("uv python install failed; skipping.")
     return
   }
   const find = yield* proc.run(["uv", "python", "find"], options)
+  if (!processSucceeded(find)) {
+    yield* output.warn("uv python find failed; skipping.")
+    return
+  }
   const latest = Str.trim(find.stdout)
-  if (find.outputLimited || latest === "") {
+  if (latest === "") {
     yield* output.warn("uv python find returned empty; skipping.")
     return
   }
   const venv = yield* proc.run(["uv", "venv", "--clear", "--python", latest, venvDir], options)
-  if (venv.timedOut || venv.outputLimited || venv.exitCode !== 0) {
+  if (!processSucceeded(venv)) {
     yield* output.warn("failed to create python-env")
   }
 })

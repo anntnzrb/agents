@@ -57,3 +57,44 @@ test("python bootstrap skips an existing environment and warns if uv is missing"
   await Effect.runPromise(ensurePythonEnv(home, [".omp", "python-env"], 1000).pipe(Effect.provide(layer)))
   expect(warnings).toEqual(["uv not found; skipping python-env bootstrap."])
 })
+
+test("a failed interpreter lookup cannot trigger uv venv --clear using partial output", async () => {
+  const calls: string[][] = []
+  const proc = await Effect.runPromise(Proc.pipe(Effect.provide(Proc.layer)))
+  const layer = Layer.mergeAll(
+    BunPath.layer,
+    Layer.succeed(
+      Proc,
+      Proc.of({
+        ...proc,
+        commandExists: () => Effect.succeed(true),
+        run: (args) =>
+          Effect.sync(() => {
+            calls.push([...args])
+            return {
+              exitCode: args[2] === "install" ? 0 : 1,
+              stdout: "/partial",
+              stderr: "",
+              timedOut: false,
+              outputLimited: false,
+            }
+          }),
+      }),
+    ),
+    Layer.succeed(
+      Output,
+      Output.of({
+        write: () => Effect.void,
+        writeError: () => Effect.void,
+        err: () => Effect.void,
+        warn: () => Effect.void,
+      }),
+    ),
+  )
+  await Effect.runPromise(ensurePythonEnv("/home/test", ["env"], 1000).pipe(Effect.provide(layer)))
+  expect(calls).toEqual([
+    ["/home/test/env/bin/python", "--version"],
+    ["uv", "python", "install"],
+    ["uv", "python", "find"],
+  ])
+})

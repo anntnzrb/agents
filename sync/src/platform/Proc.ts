@@ -17,6 +17,10 @@ export const ProcessResult = Schema.Struct({
   outputLimited: Schema.Boolean,
 })
 export type ProcessResult = typeof ProcessResult.Type
+
+export const processSucceeded = (result: ProcessResult): boolean =>
+  result.exitCode === 0 && !result.timedOut && !result.outputLimited
+
 export const CommandOutcome = Schema.Union([
   Schema.TaggedStruct("Success", {}),
   Schema.TaggedStruct("MissingCommand", {}),
