@@ -46,9 +46,9 @@ The custom provider advertises Responses WebSocket support. The gateway's Codex 
 
 ## Model discovery
 
-Run `codex` to use the installed CLI's bundled model catalog. Run `codex -p gateway` to include models advertised by CLIProxyAPI. Both routes send model requests to the same gateway.
+Codex sends requests to CLIProxyAPI but uses the installed CLI's bundled model catalog. Keep command-backed authentication unset on the keyless gateway. It enables remote discovery, which can replace bundled instructions, tool capabilities, and reasoning options for matching model IDs.
 
-The gateway profile enables catalog discovery through command-backed authentication. Gateway entries can replace bundled instructions, tool capabilities, and reasoning options for matching model IDs. If a new model lacks a tool, compare `codex debug models --bundled` with the gateway's `/models?client_version=<version>` response. Use `/model` to check the active session.
+Use `codex debug models` to inspect the effective catalog and `codex debug models --bundled` to compare it with the installed release.
 
 ## Service ownership
 
