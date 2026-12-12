@@ -5,7 +5,7 @@
     "mode": "on",
     "inlineBudget": 6000
   },
-  "defaultTools": ["bash", "read", "write", "edit", "apply_patch", "codemode"],
+  "defaultTools": ["bash", "read", "write", "edit", "codemode"],
   "doubleEscapeAction": "none",
   "editorPaddingX": 1,
   "extensions": ["-builtin:llama.cpp", "-extensions/find/index.ts"],

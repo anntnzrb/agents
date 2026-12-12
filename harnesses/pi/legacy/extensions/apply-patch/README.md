@@ -36,20 +36,20 @@ The [pi-codex-conversion reference](https://github.com/IgorWarzocha/howaboua-pi-
 
 ## Load and validate
 
-After sync publishes the extension, run `/reload` in Pi or restart it. To load this checkout directly from the repository root:
+Sync and CI skip this archived extension. To load it manually from the repository root:
 
 ```sh
-pi --no-extensions -e ./harnesses/pi/agent/extensions/apply-patch/index.ts
+pi --no-extensions -e ./harnesses/pi/legacy/extensions/apply-patch/index.ts
 ```
 
 With Pi's host packages available to Bun, run:
 
 ```sh
-bun test harnesses/pi/agent/extensions/apply-patch/
+bun test harnesses/pi/legacy/extensions/apply-patch/
 git diff --check
 ```
 
-CI runs the offline unit tests without invoking a harness or provider. Native engine assertions remain in `native.integration.ts`, outside Bun's default test discovery. Run them manually from an extension checkout with its dependencies installed and `codex` on `PATH`:
+Native engine assertions remain in `native.integration.ts`, outside Bun's default test discovery. Run them manually from an extension checkout with its dependencies installed and `codex` on `PATH`:
 
 ```bash
 bun test ./apply-patch/native.integration.ts
