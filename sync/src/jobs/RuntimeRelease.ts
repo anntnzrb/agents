@@ -78,7 +78,7 @@ const structurallyComplete = Effect.fn("RuntimeRelease.structurallyComplete")(fu
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const marker = path.join(directory, ".release-complete")
-  const binary = path.join(directory, "sync")
+  const binary = path.join(directory, path.sep === "\\" ? "sync.exe" : "sync")
   if (!(yield* fs.exists(marker)) || !(yield* fs.exists(binary))) {
     return false
   }
@@ -115,7 +115,7 @@ const runChecked = Effect.fn("RuntimeRelease.runChecked")(function* (
 const smokeCheck = Effect.fn("RuntimeRelease.smokeCheck")(function* (directory: string, timeoutMs: number) {
   const path = yield* Path.Path
   const stdout = yield* runChecked(
-    [path.join(directory, "sync"), "--help"],
+    [path.join(directory, path.sep === "\\" ? "sync.exe" : "sync"), "--help"],
     directory,
     timeoutMs,
     "runtime smoke check failed",
@@ -169,7 +169,14 @@ const compileStage = Effect.fn("RuntimeRelease.compileStage")(function* (stage: 
     "runtime dependency install failed",
   )
   yield* runChecked(
-    ["bun", "build", "--compile", path.join(stage, "src", "main.ts"), "--outfile", path.join(stage, "sync")],
+    [
+      "bun",
+      "build",
+      "--compile",
+      path.join(stage, "src", "main.ts"),
+      "--outfile",
+      path.join(stage, path.sep === "\\" ? "sync.exe" : "sync"),
+    ],
     stage,
     timeoutMs,
     "runtime build failed",

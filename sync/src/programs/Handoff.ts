@@ -44,7 +44,11 @@ export const rerunInCurrentRuntime = Effect.fn("Handoff.rerunInCurrentRuntime")(
   const output = yield* Output
   const proc = yield* Proc
   yield* output.warn("sync runtime changed; reconciling again with the new runtime")
-  const runtime = joinPath(env.paths.runtimeHome, "sync-current", "sync")
+  const runtime = joinPath(
+    env.paths.runtimeHome,
+    "sync-current",
+    env.platform === "win32" ? "sync.exe" : "sync",
+  )
   const command = origin === "update" ? [runtime, "update"] : [runtime]
   return yield* proc
     .runAttached(command, { [HANDOFF_ENV]: origin === "launch" ? "1" : origin })

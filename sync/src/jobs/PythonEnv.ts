@@ -12,7 +12,8 @@ export const ensurePythonEnv = Effect.fn("PythonEnv.ensurePythonEnv")(function* 
   const proc = yield* Proc
   const output = yield* Output
   const venvDir = path.join(home, ...segments)
-  const python = path.join(venvDir, "bin", "python")
+  const python =
+    path.sep === "\\" ? path.join(venvDir, "Scripts", "python.exe") : path.join(venvDir, "bin", "python")
   const existing = yield* proc.run([python, "--version"], { timeoutMs: 10_000 })
   if (processSucceeded(existing)) {
     return

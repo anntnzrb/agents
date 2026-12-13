@@ -64,9 +64,10 @@ test("installs a compiled release, reuses it, and publishes changed sources atom
   const job = fixture()
   await Effect.runPromise(installRuntimeRelease(job).pipe(Effect.provide(layer)))
   const first = realpathSync(job.currentLink)
-  expect(existsSync(path.join(first, "sync"))).toBe(true)
+  const binary = process.platform === "win32" ? "sync.exe" : "sync"
+  expect(existsSync(path.join(first, binary))).toBe(true)
   expect(readFileSync(path.join(first, ".release-complete"), "utf8")).toBe(`${path.basename(first)}\n`)
-  expect(new Set(readdirSync(first))).toEqual(new Set([".release-complete", "sync"]))
+  expect(new Set(readdirSync(first))).toEqual(new Set([".release-complete", binary]))
   await Effect.runPromise(installRuntimeRelease(job).pipe(Effect.provide(layer)))
   expect(realpathSync(job.currentLink)).toBe(first)
   writeFileSync(path.join(job.sourceRoot, "src", "main.ts"), `${runtimeSource}// changed\n`)
@@ -83,11 +84,15 @@ test.each([127, 0])("rebuilds a cached release with silent --help (status %i)", 
   const job = fixture()
   await Effect.runPromise(installRuntimeRelease(job).pipe(Effect.provide(layer)))
   const first = realpathSync(job.currentLink)
-  writeFileSync(path.join(first, "sync"), `#!/bin/sh\nexit ${status}\n`)
-  expect(statSync(path.join(first, "sync")).size).toBeLessThan(1024)
+  const binary = path.join(first, process.platform === "win32" ? "sync.exe" : "sync")
+  writeFileSync(
+    binary,
+    process.platform === "win32" ? `@exit /b ${status}\r\n` : `#!/bin/sh\nexit ${status}\n`,
+  )
+  expect(statSync(binary).size).toBeLessThan(1024)
   await Effect.runPromise(installRuntimeRelease(job).pipe(Effect.provide(layer)))
   expect(realpathSync(job.currentLink)).toBe(first)
-  expect(statSync(path.join(first, "sync")).size).toBeGreaterThan(1024)
+  expect(statSync(binary).size).toBeGreaterThan(1024)
 })
 
 test("failure leaves current intact and removes staging directory", async () => {
@@ -95,7 +100,7 @@ test("failure leaves current intact and removes staging directory", async () => 
   mkdirSync(job.releasesRoot)
   const previous = path.join(job.releasesRoot, "previous")
   mkdirSync(previous)
-  symlinkSync(previous, job.currentLink)
+  symlinkSync(previous, job.currentLink, process.platform === "win32" ? "junction" : undefined)
   writeFileSync(path.join(job.sourceRoot, "src", "main.ts"), "this is not valid TypeScript !!!")
   const result = await Effect.runPromise(
     installRuntimeRelease(job).pipe(Effect.result, Effect.provide(layer)),
@@ -116,10 +121,10 @@ test("pruning preserves incomplete and foreign directories, and reclaims dead st
     mkdirSync(dir)
   }
   for (const dir of [current, old]) {
-    writeFileSync(path.join(dir, "sync"), "binary")
+    writeFileSync(path.join(dir, process.platform === "win32" ? "sync.exe" : "sync"), "binary")
     writeFileSync(path.join(dir, ".release-complete"), "complete\n")
   }
-  symlinkSync(current, job.currentLink)
+  symlinkSync(current, job.currentLink, process.platform === "win32" ? "junction" : undefined)
   await Effect.runPromise(
     pruneUnreferencedReleases(job.releasesRoot, job.currentLink, 60_000).pipe(Effect.provide(layer)),
   )

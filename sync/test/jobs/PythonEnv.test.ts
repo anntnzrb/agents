@@ -4,13 +4,14 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 
 import { BunFileSystem, BunPath } from "@effect/platform-bun"
-import { Effect, Layer, String as Str } from "effect"
+import { Effect, Layer } from "effect"
 
 import { ensurePythonEnv } from "#jobs/PythonEnv"
 import { Proc } from "#platform/Proc"
 import { Output } from "#services/Output"
 
 const roots: string[] = []
+const interpreter = process.platform === "win32" ? "Scripts/python.exe" : "bin/python"
 afterEach(() => {
   for (const root of roots.splice(0)) {
     rmSync(root, { recursive: true, force: true })
@@ -26,7 +27,7 @@ test("python bootstrap skips an existing environment and warns if uv is missing"
     runAttached: () => Effect.succeed(0),
     run: (args) =>
       Effect.sync(() => ({
-        exitCode: args[0] !== undefined && Str.endsWith("/python")(args[0]) && !existsSync(args[0]) ? 1 : 0,
+        exitCode: args[0] !== undefined && existsSync(args[0]) ? 0 : 1,
         stdout: "",
         stderr: "",
         timedOut: false,
@@ -49,11 +50,12 @@ test("python bootstrap skips an existing environment and warns if uv is missing"
     Layer.succeed(Proc, proc),
     Layer.succeed(Output, output),
   )
-  mkdirSync(path.join(home, ".omp/python-env/bin"), { recursive: true })
-  writeFileSync(path.join(home, ".omp/python-env/bin/python"), "")
+  const python = path.join(home, ".omp/python-env", interpreter)
+  mkdirSync(path.dirname(python), { recursive: true })
+  writeFileSync(python, "")
   await Effect.runPromise(ensurePythonEnv(home, [".omp", "python-env"], 1000).pipe(Effect.provide(layer)))
   expect(warnings).toEqual([])
-  rmSync(path.join(home, ".omp/python-env/bin/python"))
+  rmSync(python)
   await Effect.runPromise(ensurePythonEnv(home, [".omp", "python-env"], 1000).pipe(Effect.provide(layer)))
   expect(warnings).toEqual(["uv not found; skipping python-env bootstrap."])
 })
@@ -93,7 +95,7 @@ test("a failed interpreter lookup cannot trigger uv venv --clear using partial o
   )
   await Effect.runPromise(ensurePythonEnv("/home/test", ["env"], 1000).pipe(Effect.provide(layer)))
   expect(calls).toEqual([
-    ["/home/test/env/bin/python", "--version"],
+    [path.join("/home/test/env", interpreter), "--version"],
     ["uv", "python", "install"],
     ["uv", "python", "find"],
   ])
