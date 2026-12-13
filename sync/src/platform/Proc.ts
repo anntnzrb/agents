@@ -1,11 +1,11 @@
-import { spawn } from "node:child_process"
+import { execFileSync, spawn } from "node:child_process"
 import type { ChildProcessByStdio } from "node:child_process"
-import { accessSync, constants, statSync } from "node:fs"
+import { accessSync, constants, existsSync, statSync } from "node:fs"
 import { constants as osConstants } from "node:os"
 import path from "node:path"
 import type { Readable } from "node:stream"
 
-import { Array as Arr, Context, Effect, Layer, Option, Record as Rec, Schema, String as Str } from "effect"
+import { Context, Effect, Layer, Option, Record as Rec, Schema, String as Str } from "effect"
 
 import { MAX_OUTPUT_BYTES } from "#domain/Constants"
 import { detailFromOutput } from "#domain/ProcessDetail"
@@ -47,47 +47,81 @@ export class ProcError extends Schema.TaggedError<ProcError, { readonly brand: u
   }
 }
 
+const isWindows = process.platform === "win32"
+
+const buildEnv = (overrides: Readonly<Record<string, string | null>> | undefined): NodeJS.ProcessEnv => {
+  // Windows environment names are case-insensitive, plain JS object keys aren't.
+  const env: NodeJS.ProcessEnv = isWindows ? {} : { ...process.env }
+  if (isWindows) {
+    for (const key of Rec.keys({ ...process.env })) {
+      const value = process.env[key]
+      if (value !== undefined) {
+        env[Str.toUpperCase(key)] = value
+      }
+    }
+  }
+  for (const [name, value] of Rec.toEntries(overrides ?? {})) {
+    const key = isWindows ? Str.toUpperCase(name) : name
+    if (value === null) {
+      Reflect.deleteProperty(env, key)
+    } else {
+      env[key] = value
+    }
+  }
+  return env
+}
+
+const executableExists = (candidate: string, enforceExecBits: boolean): boolean => {
+  try {
+    const stat = statSync(candidate)
+    if (stat.isDirectory() || (enforceExecBits && (stat.mode & 0o111) === 0)) {
+      return false
+    }
+    accessSync(candidate, constants.X_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+
 const resolve = (
   command: string,
   cwd: string | undefined,
   searchPath: string | undefined,
 ): Option.Option<string> => {
-  const direct = Str.includes("/")(command)
-  const candidates = direct
-    ? [cwd !== undefined && cwd !== "" && !path.isAbsolute(command) ? path.join(cwd, command) : command]
-    : Arr.map(
-        Arr.filter(Str.split(searchPath ?? "", path.delimiter), (part) => part !== ""),
-        (part) => path.join(part, command),
-      )
-  for (const candidate of candidates) {
-    try {
-      const stat = statSync(candidate)
-      if (stat.isDirectory() || (!direct && (stat.mode & 0o111) === 0)) {
-        continue
-      }
-      accessSync(candidate, constants.X_OK)
+  if (isWindows) {
+    return Option.fromNullishOr(Bun.which(command, { PATH: searchPath ?? "", cwd: cwd ?? process.cwd() }))
+  }
+  if (Str.includes("/")(command)) {
+    const direct =
+      cwd !== undefined && cwd !== "" && !path.isAbsolute(command) ? path.join(cwd, command) : command
+    return executableExists(direct, false) ? Option.some(direct) : Option.none()
+  }
+  for (const directory of Str.split(searchPath ?? "", path.delimiter)) {
+    if (directory === "") {
+      continue
+    }
+    const candidate = path.join(directory, command)
+    if (executableExists(candidate, true)) {
       return Option.some(candidate)
-    } catch {
-      // A missing or inaccessible candidate does not stop PATH search.
     }
   }
   return Option.none()
 }
 
-const exitStatus = (code: number | null, signal: NodeJS.Signals | null): number =>
-  code ?? (signal === null ? 1 : 128 + osConstants.signals[signal])
+const exitStatus = (code: number | null, signal: NodeJS.Signals | null): number => {
+  if (code !== null) {
+    return code
+  }
+  if (signal === null) {
+    return 1
+  }
+  return 128 + (osConstants.signals[signal] ?? 0)
+}
 
 type CapturedChild = ChildProcessByStdio<null, Readable, Readable>
 
-const killGroup = (child: CapturedChild): void => {
-  try {
-    if (child.pid !== undefined) {
-      process.kill(-child.pid, "SIGKILL")
-      return
-    }
-  } catch {
-    // The process group may already have exited.
-  }
+const killPid = (child: CapturedChild): void => {
   try {
     child.kill("SIGKILL")
   } catch {
@@ -103,6 +137,23 @@ interface Captured {
   outputLimited: boolean
   finished: boolean
   discard: boolean
+}
+
+const killCaptured = (captured: Captured): void => {
+  try {
+    if (captured.child.pid !== undefined) {
+      if (isWindows) {
+        // Stop descendants holding the pipes before terminating their parent.
+        execFileSync("taskkill.exe", ["/pid", String(captured.child.pid), "/T", "/F"], { stdio: "ignore" })
+      } else {
+        process.kill(-captured.child.pid, "SIGKILL")
+      }
+      return
+    }
+  } catch {
+    // The process group may already have exited.
+  }
+  killPid(captured.child)
 }
 
 const start = (
@@ -145,7 +196,7 @@ const start = (
           chunks.push(data.subarray(0, available))
         }
         captured.outputLimited = true
-        killGroup(child)
+        killCaptured(captured)
       } else {
         chunks.push(data)
         total += data.length
@@ -167,33 +218,45 @@ const emptyResult = (): ProcessResult => ({
 const releaseCaptured = (resource: Captured) =>
   Effect.gen(function* () {
     if (!resource.finished) {
-      killGroup(resource.child)
+      killCaptured(resource)
     }
     yield* Effect.promise(() => resource.done.then(() => undefined).catch(() => undefined))
   })
 
-const run = Effect.fn("Proc.run")(function* (command: readonly string[], options: RunProcessOptions = {}) {
-  const first = command[0]
+const resolveCommand = (command: readonly string[], cwd: string | undefined, env: NodeJS.ProcessEnv) => {
+  const [first, ...args] = command
   if (first === undefined || first === "") {
-    return emptyResult()
+    return undefined
   }
-  const env: NodeJS.ProcessEnv = { ...process.env }
-  for (const [key, value] of Rec.toEntries(options.env ?? {})) {
-    if (value === null) {
-      Reflect.deleteProperty(env, key)
-    } else {
-      env[key] = value
+  // Run npm's JS entrypoint instead of interpolating package arguments into cmd.exe.
+  const npm = isWindows && first === "npm"
+  const resolved = resolve(npm ? "node" : first, cwd, env["PATH"])
+  if (Option.isNone(resolved)) {
+    return undefined
+  }
+  const executable = resolved.value
+  if (npm) {
+    const cli = path.join(path.dirname(executable), "node_modules", "npm", "bin", "npm-cli.js")
+    if (!existsSync(cli)) {
+      return undefined
     }
+    args.unshift(cli)
   }
-  const executable = resolve(first, options.cwd, env["PATH"])
-  if (Option.isNone(executable)) {
+  return { executable, args }
+}
+
+const run = Effect.fn("Proc.run")(function* (command: readonly string[], options: RunProcessOptions = {}) {
+  const env = buildEnv(options.env)
+  const resolved = resolveCommand(command, options.cwd, env)
+  if (resolved === undefined) {
     return emptyResult()
   }
+  const { executable, args } = resolved
   return yield* Effect.scoped(
     Effect.gen(function* () {
       const captured = yield* Effect.acquireRelease(
         Effect.try({
-          try: () => start(executable.value, command.slice(1), options, env),
+          try: () => start(executable, args, options, env),
           catch: (cause) => ProcError.make({ command, cause }),
         }),
         releaseCaptured,
@@ -208,7 +271,7 @@ const run = Effect.fn("Proc.run")(function* (command: readonly string[], options
       const timedOut = Option.isNone(completed)
       if (timedOut) {
         captured.discard = true
-        killGroup(captured.child)
+        killCaptured(captured)
       }
       const exitCode = Option.isNone(completed) ? yield* wait : completed.value
       return {
@@ -231,7 +294,7 @@ const runAttached = (command: readonly string[], env: Readonly<Record<string, st
     return Effect.succeed(127)
   }
   return Effect.callback<number, ProcError>((resume) => {
-    const child = spawn(executable, args, { env: { ...process.env, ...env }, stdio: "inherit" })
+    const child = spawn(executable, args, { env: buildEnv(env), stdio: "inherit" })
     const closed = Promise.withResolvers<undefined>()
     child.once("error", (cause) => {
       resume(Effect.fail(ProcError.make({ command, cause })))
@@ -281,9 +344,7 @@ export class Proc extends Context.Service<
       cwd?: string,
       env?: Readonly<Record<string, string | null>>,
     ) {
-      return yield* Effect.sync(() =>
-        resolve(command, cwd, env?.["PATH"] === null ? undefined : (env?.["PATH"] ?? process.env["PATH"])),
-      )
+      return yield* Effect.sync(() => resolve(command, cwd, buildEnv(env)["PATH"]))
     })
     const commandExists = Effect.fn("Proc.commandExists")(function* (command: string, cwd?: string) {
       const executable = yield* resolveExecutable(command, cwd)

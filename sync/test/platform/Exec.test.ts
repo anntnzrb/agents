@@ -1,8 +1,11 @@
 import { expect, test } from "bun:test"
 
-import { Effect } from "effect"
+import { Effect, Layer } from "effect"
 
 import { Exec, PosixLayer } from "#platform/Exec"
+import { Proc } from "#platform/Proc"
+
+const layer = Layer.mergeAll(PosixLayer, Proc.layer)
 
 test("exec reports a failed replacement", async () => {
   const program = Effect.gen(function* () {
@@ -10,11 +13,11 @@ test("exec reports a failed replacement", async () => {
     return yield* exec.exec({ executable: "/nonexistent/sync-executable", args: [], env: {} })
   })
   const failure = Effect.flip(program)
-  const result = await Effect.runPromise(failure.pipe(Effect.provide(PosixLayer)))
+  const result = await Effect.runPromise(failure.pipe(Effect.provide(layer)))
   expect(result.message).toBe("exec /nonexistent/sync-executable failed")
 })
 
-test("exec replaces the process after flushing output", async () => {
+test.if(process.platform !== "win32")("exec replaces the process after flushing output", async () => {
   const source = `
     import { Effect } from "effect";
     import { Exec, PosixLayer } from "#platform/Exec";

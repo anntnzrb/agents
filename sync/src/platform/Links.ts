@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { lstatSync, readlinkSync, renameSync, symlinkSync, unlinkSync } from "node:fs"
+import nodePath from "node:path"
 
 import { Context, Effect, Layer, Option, Schema } from "effect"
 
@@ -37,22 +38,29 @@ const unlinkIfPresent = (path: string): void => {
   }
 }
 
+const { dirname, isAbsolute, relative, resolve } = nodePath
+const windows = process.platform === "win32"
+
+const readTarget = (path: string): Option.Option<string> => {
+  try {
+    if (!lstatSync(path).isSymbolicLink()) {
+      throw new Error(`cache entry is not a symlink: ${path}`)
+    }
+    const target = readlinkSync(path)
+    // Junctions report absolute targets; normalize back to the relative form
+    // the publisher uses so idempotence comparisons match.
+    return Option.some(windows && isAbsolute(target) ? relative(dirname(path), target) : target)
+  } catch (error) {
+    if (isMissing(error)) {
+      return Option.none<string>()
+    }
+    throw error
+  }
+}
+
 const readLinkTarget = Effect.fn("Links.readLinkTarget")(function* (path: string) {
   return yield* Effect.try({
-    try: () => {
-      try {
-        const stat = lstatSync(path)
-        if (!stat.isSymbolicLink()) {
-          throw new Error(`cache entry is not a symlink: ${path}`)
-        }
-        return Option.some(readlinkSync(path))
-      } catch (error) {
-        if (isMissing(error)) {
-          return Option.none<string>()
-        }
-        throw error
-      }
-    },
+    try: () => readTarget(path),
     catch: (cause) => LinksError.make({ path, operation: "read link", cause }),
   })
 })
@@ -60,19 +68,33 @@ const readLinkTarget = Effect.fn("Links.readLinkTarget")(function* (path: string
 const replaceLink = Effect.fn("Links.replaceLink")(function* (path: string, target: string) {
   yield* Effect.try({
     try: () => {
+      const existing = readTarget(path)
+      if (Option.isSome(existing) && existing.value === target) {
+        return
+      }
       const temp = `${path}.${randomUUID()}.tmp`
-      symlinkSync(target, temp)
+      // Junctions store absolute targets but need no privilege on Windows,
+      // unlike directory symlinks; the absolute form also matches readlinkSync.
+      if (windows) {
+        symlinkSync(resolve(dirname(path), target), temp, "junction")
+      } else {
+        symlinkSync(target, temp)
+      }
       try {
-        try {
-          if (!lstatSync(path).isSymbolicLink()) {
-            throw new Error(`unmanaged conflict at ${path}`)
-          }
-        } catch (error) {
-          if (!isMissing(error)) {
-            throw error
-          }
+        if (!windows || Option.isNone(existing)) {
+          renameSync(temp, path)
+          return
         }
-        renameSync(temp, path)
+        // Windows cannot rename over a junction. Keep the previous pointer for rollback.
+        const previous = `${temp}.old`
+        renameSync(path, previous)
+        try {
+          renameSync(temp, path)
+        } catch (error) {
+          renameSync(previous, path)
+          throw error
+        }
+        unlinkIfPresent(previous)
       } finally {
         unlinkIfPresent(temp)
       }

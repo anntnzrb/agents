@@ -49,6 +49,10 @@ export class RunningExecutables extends Context.Service<
     Effect.gen(function* () {
       const proc = yield* Proc
       const get = Effect.gen(function* () {
+        // Windows reports the script interpreter, not the cached tool. Don't prune live versions.
+        if (process.platform === "win32") {
+          return Option.none<ReadonlySet<string>>()
+        }
         const linux = yield* linuxExecutables
         if (Option.isSome(linux)) {
           return linux
