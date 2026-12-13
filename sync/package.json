@@ -30,15 +30,15 @@
     "gates": "bun run check && bun test"
   },
   "dependencies": {
-    "@effect/platform-bun": "4.1.6",
-    "effect": "4.1.6"
+    "@effect/platform-bun": "4.2.1",
+    "effect": "4.2.1"
   },
   "devDependencies": {
-    "@effect/tsgo": "0.73.7",
+    "@effect/tsgo": "0.76.2",
     "@types/bun": "1.4.5",
-    "oxfmt": "0.80.0",
-    "oxlint": "1.95.0",
-    "oxlint-tsgolint": "7.0.2008",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
     "typescript": "7.0.2"
   }
 }
