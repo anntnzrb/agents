@@ -2,7 +2,7 @@
 
 Follow this tutorial to configure and synchronize agent environments, launch wrappers, and harness configuration files.
 
-Sync supports macOS, Linux, and native Windows. On Windows, use the PowerShell steps below instead of the Bash examples.
+Sync supports macOS, Linux, and native Windows. On Windows, use the PowerShell 7 steps below instead of the Bash examples.
 
 ## Install the required commands
 
@@ -27,7 +27,27 @@ Each command prints its version.
 
 ## Set up on Windows
 
-Use native Windows builds of Git, Bun, Node.js with npm, and `uv`. Windows supplies `tar.exe` for ZIP releases. Run these commands in PowerShell, not WSL:
+Use PowerShell 7 (`pwsh`), not WSL. `powershell.exe` is Windows PowerShell 5.1, which Microsoft has [deprecated](https://support.microsoft.com/en-us/servicing/os/windows/docs/2026/11/kb5137172-windows-powershell-5-1-deprecation); the steps also run there, but new shells should be `pwsh`. Windows supplies `tar.exe` for ZIP releases.
+
+Install native Windows builds of PowerShell 7, Git, Bun, Node.js LTS with npm, and `uv`, then open a new `pwsh` window so the updated `Path` applies:
+
+```powershell
+winget install -e --id Microsoft.PowerShell
+winget install -e --id Git.Git
+winget install -e --id Oven-sh.Bun
+winget install -e --id OpenJS.NodeJS.LTS
+winget install -e --id astral-sh.uv
+```
+
+Update them later with `winget upgrade --all`.
+
+Enable Git long paths before cloning. Managed npm packages nest deeply under `%USERPROFILE%\.cache`, and Windows rejects paths longer than 260 characters unless long paths are enabled:
+
+```powershell
+git config --global core.longpaths true
+```
+
+Clone and run sync in `pwsh`:
 
 ```powershell
 git clone https://github.com/anntnzrb/agents.git "$HOME\src\agents"
@@ -40,7 +60,13 @@ $env:Path = "$HOME\.local\bin;$env:Path"
 & "$HOME\.local\share\agents\sync-current\sync.exe" --help
 ```
 
-Keep `.env` private using Windows file permissions. Add `%USERPROFILE%\.local\bin` to your user `Path` for future shells. Use a local NTFS checkout so sync can create directory junctions without administrator rights. WSL uses its own Linux home and runtime.
+Keep `.env` private using Windows file permissions. Add `%USERPROFILE%\.local\bin` to your user `Path` for future shells. Use a local NTFS checkout so sync can create directory junctions without administrator rights or Developer Mode. WSL uses its own Linux home and runtime.
+
+If Git reports `Filename too long` or npm fails with `ENAMETOOLONG`, also set the `LongPathsEnabled` registry value to `1` from an elevated `pwsh`, then restart the shell:
+
+```powershell
+New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force
+```
 
 Continue with [Start a harness](#start-a-harness).
 
