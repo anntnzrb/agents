@@ -35,9 +35,13 @@ Positional arguments and repeated `--context` values pass user intent to the pla
 
 Other subcommands: `cli.py models [--filter TEXT]` lists the model ids the configured endpoint advertises, so a model can be chosen before a run. `cli.py rewrite --base <rev>` is described under Modes. `run` stays the default when no subcommand is given.
 
-Environment variables: `AUTOMMIT_MODEL`, `AUTOMMIT_BASE_URL`, `AUTOMMIT_API_KEY`, `AUTOMMIT_TIMEOUT`, `AUTOMMIT_REASONING_EFFORT`, plus the `OPENAI_*` aliases.
+Environment variables: `AUTOMMIT_MODEL`, `AUTOMMIT_FALLBACK_MODELS`, `AUTOMMIT_BASE_URL`, `AUTOMMIT_API_KEY`, `AUTOMMIT_TIMEOUT`, `AUTOMMIT_REASONING_EFFORT`, plus the `OPENAI_*` aliases.
 
-Precedence: CLI flags, then environment variables, then the owner defaults in `lib/autommit/config.py` (`DEFAULT_MODEL`, `DEFAULT_API_KEY`, `DEFAULT_REASONING_EFFORT`, `DEFAULT_TIMEOUT`). The default endpoint is `gateway.base_url` from the `agents.toml` that sync installs under `~/.local/share/agents/`; without it, pass `--base-url` or set `AUTOMMIT_BASE_URL`. With sync installed, a bare `cli.py` run needs no flag or variable. Change a default in the SSOT. Autommit creates no configuration file.
+Precedence: CLI flags, then environment variables, then the owner defaults in `lib/autommit/config.py` (`DEFAULT_MODEL`, `DEFAULT_FALLBACK_MODELS`, `DEFAULT_API_KEY`, `DEFAULT_REASONING_EFFORT`, `DEFAULT_TIMEOUT`).
+
+When the model runs out of quota or credits, the run moves to the next model in the fallback chain instead of failing; see `references/protocol.md` for which errors count. `AUTOMMIT_FALLBACK_MODELS` replaces the chain with a comma-separated list, and an empty value disables fallback. Use `cli.py models` to see which ids the gateway offers.
+
+The default endpoint is `gateway.base_url` from the `agents.toml` that sync installs under `~/.local/share/agents/`; without it, pass `--base-url` or set `AUTOMMIT_BASE_URL`. With sync installed, a bare `cli.py` run needs no flag or variable. Change a default in the SSOT. Autommit creates no configuration file.
 
 `keyless` is the conventional value for a gateway that accepts any key. Against an endpoint that requires a real key it produces `provider_error` with HTTP 401 or 403, not `missing_api_key`.
 

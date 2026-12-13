@@ -21,6 +21,7 @@ from autommit.client import (
 )
 from autommit.config import (
     DEFAULT_API_KEY,
+    DEFAULT_FALLBACK_MODELS,
     DEFAULT_MODEL,
     DEFAULT_REASONING_EFFORT,
     DEFAULT_TIMEOUT,
@@ -247,6 +248,79 @@ class TransportLadderTests(unittest.TestCase):
         )
         self.assertEqual(len(calls), 3)
 
+    def test_quota_exhaustion_falls_back_to_the_next_model(self) -> None:
+        seen: list[object] = []
+
+        def post(payload: dict[str, object]) -> HttpResponse:
+            seen.append(payload["model"])
+            if payload["model"] == "primary":
+                return HttpResponse(429, {"error": {"message": "usage limit reached"}})
+            if payload["model"] == "broke":
+                return HttpResponse(402, {"error": {"message": "insufficient balance"}})
+            return _content(PLAN)
+
+        notes: list[str] = []
+        request = replace(
+            _request(),
+            model="primary",
+            fallback_models=("broke", "spare"),
+            notify=notes.append,
+        )
+        result = call_planner(request, post=post, attempts=2, backoff=0)
+        self.assertEqual(seen, ["primary", "primary", "broke", "spare"])
+        self.assertEqual(result["commits"], PLAN["commits"])
+        self.assertTrue(any("falling back to spare" in note for note in notes))
+
+    def test_forbidden_quota_falls_back_but_other_errors_do_not(self) -> None:
+        seen: list[object] = []
+
+        def post(payload: dict[str, object]) -> HttpResponse:
+            seen.append(payload["model"])
+            if payload["model"] == "primary":
+                return HttpResponse(
+                    403, {"error": {"message": "x", "code": "insufficient_quota"}}
+                )
+            return HttpResponse(401, {"error": {"message": "invalid api key"}})
+
+        request = replace(_request(), model="primary", fallback_models=("spare",))
+        with self.assertRaises(AutommitError) as raised:
+            _ = call_critic(request, post=post, attempts=1)
+        self.assertEqual(seen, ["primary", "spare"])
+        self.assertIn("HTTP 401", raised.exception.message)
+
+    def test_relayed_resource_exhausted_retries_then_falls_back(self) -> None:
+        seen: list[object] = []
+
+        def post(payload: dict[str, object]) -> HttpResponse:
+            seen.append(payload["model"])
+            if payload["model"] == "primary":
+                return HttpResponse(
+                    200,
+                    {
+                        "error": {
+                            "code": 429,
+                            "message": "Resource has been exhausted (e.g. check quota).",
+                            "status": "RESOURCE_EXHAUSTED",
+                        }
+                    },
+                )
+            return _content(PLAN)
+
+        request = replace(_request(), model="primary", fallback_models=("spare",))
+        result = call_planner(request, post=post, attempts=2, backoff=0)
+        self.assertEqual(seen, ["primary", "primary", "spare"])
+        self.assertEqual(result["commits"], PLAN["commits"])
+
+    def test_exhausted_chain_reports_the_last_quota_error(self) -> None:
+        def post(payload: dict[str, object]) -> HttpResponse:
+            return HttpResponse(503, {"error": {"message": f"{payload['model']} out"}})
+
+        request = replace(_request(), model="primary", fallback_models=("spare",))
+        with self.assertRaises(AutommitError) as raised:
+            _ = call_planner(request, post=post, attempts=1)
+        self.assertEqual(raised.exception.code, "provider_error")
+        self.assertIn("spare out", raised.exception.message)
+
     def test_unusable_responses_become_invalid_plan(self) -> None:
         def post(payload: dict[str, object]) -> HttpResponse:
             del payload
@@ -351,6 +425,8 @@ class ConfigResolutionTests(unittest.TestCase):
             settings = _agents_settings(Path(temp_dir), "https://gateway.test/v1/")
             config = load_config(environ={}, settings=settings)
         self.assertEqual(config.model, DEFAULT_MODEL)
+        self.assertEqual(config.fallback_models, DEFAULT_FALLBACK_MODELS)
+        self.assertNotIn(DEFAULT_MODEL, DEFAULT_FALLBACK_MODELS)
         self.assertEqual(config.base_url, "https://gateway.test/v1")
         self.assertEqual(config.api_key, DEFAULT_API_KEY)
         self.assertEqual(config.reasoning_effort, DEFAULT_REASONING_EFFORT)
@@ -378,6 +454,24 @@ class ConfigResolutionTests(unittest.TestCase):
                 with self.assertRaises(AutommitError) as raised:
                     _ = load_config(environ={}, settings=settings)
                 self.assertEqual(raised.exception.code, "invalid_config")
+
+    def test_fallback_models_come_from_the_environment_without_the_primary(
+        self,
+    ) -> None:
+        base = ConfigOverrides(model="spare", base_url="https://e.test/v1")
+        config = load_config(
+            overrides=base, environ={"AUTOMMIT_FALLBACK_MODELS": " a, spare ,,b "}
+        )
+        self.assertEqual(config.fallback_models, ("a", "b"))
+        disabled = load_config(overrides=base, environ={"AUTOMMIT_FALLBACK_MODELS": ""})
+        self.assertEqual(disabled.fallback_models, ())
+        chosen = load_config(
+            overrides=ConfigOverrides(
+                model=DEFAULT_FALLBACK_MODELS[0], base_url="https://e.test/v1"
+            ),
+            environ={},
+        )
+        self.assertNotIn(DEFAULT_FALLBACK_MODELS[0], chosen.fallback_models)
 
     def test_openai_environment_aliases_are_honored(self) -> None:
         config = load_config(

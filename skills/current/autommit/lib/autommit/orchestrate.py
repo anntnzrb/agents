@@ -113,6 +113,7 @@ class _Brain:
     timeout: float
     reasoning_effort: str | None = None
     notify: Callable[[str], None] | None = None
+    fallback_models: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -229,6 +230,7 @@ def _planner_request(
         reasoning_effort=brain.reasoning_effort,
         label=label,
         notify=brain.notify,
+        fallback_models=brain.fallback_models,
     )
 
 
@@ -245,6 +247,7 @@ def _critic_request(
         reasoning_effort=brain.reasoning_effort,
         label=label,
         notify=brain.notify,
+        fallback_models=brain.fallback_models,
     )
 
 
@@ -279,6 +282,7 @@ def _brain(options: RunOptions) -> _Brain:
         timeout=config.timeout,
         reasoning_effort=config.reasoning_effort,
         notify=None if options.json_output else _stderr_line,
+        fallback_models=config.fallback_models,
     )
 
 

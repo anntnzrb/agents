@@ -10,7 +10,12 @@ from typing import Final, TypeIs
 from autommit.errors import AutommitError
 
 # owner defaults; flags and environment variables override each one
-DEFAULT_MODEL: Final[str] = "gpt-6.1-terra"
+DEFAULT_MODEL: Final[str] = "gemini-4-hydrogen-high"
+# tried in order when the current model's quota or credits run out
+DEFAULT_FALLBACK_MODELS: Final[tuple[str, ...]] = (
+    "claude-sonnet-5-5",
+    "gpt-6.1-terra",
+)
 DEFAULT_API_KEY: Final[str] = "keyless"
 DEFAULT_REASONING_EFFORT: Final[str] = "high"
 DEFAULT_TIMEOUT: Final[float] = 300.0
@@ -20,6 +25,7 @@ DEFAULT_TIMEOUT: Final[float] = 300.0
 AGENTS_SETTINGS: Final[Path] = Path.home() / ".local/share/agents/agents.toml"
 
 MODEL_ENV: Final[tuple[str, ...]] = ("AUTOMMIT_MODEL",)
+FALLBACK_MODELS_ENV: Final[str] = "AUTOMMIT_FALLBACK_MODELS"
 BASE_URL_ENV: Final[tuple[str, ...]] = ("AUTOMMIT_BASE_URL", "OPENAI_BASE_URL")
 API_KEY_ENV: Final[tuple[str, ...]] = ("AUTOMMIT_API_KEY", "OPENAI_API_KEY")
 TIMEOUT_ENV: Final[tuple[str, ...]] = ("AUTOMMIT_TIMEOUT",)
@@ -35,6 +41,7 @@ class AutommitConfig:
     api_key: str
     timeout: float
     reasoning_effort: str
+    fallback_models: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +95,14 @@ def _first_timeout(candidates: Sequence[object], default: float) -> float:
         if parsed is not None:
             return parsed
     return default
+
+
+def _fallback_models(environ: Mapping[str, str], model: str) -> tuple[str, ...]:
+    """Read the comma-separated chain; an empty variable disables fallback."""
+    raw = environ.get(FALLBACK_MODELS_ENV)
+    names = DEFAULT_FALLBACK_MODELS if raw is None else tuple(raw.split(","))
+    chain = (name.strip() for name in names)
+    return tuple(dict.fromkeys(name for name in chain if name and name != model))
 
 
 def _is_table(value: object) -> TypeIs[Mapping[str, object]]:
@@ -149,4 +164,5 @@ def load_config(
         api_key=api_key,
         timeout=timeout,
         reasoning_effort=reasoning_effort,
+        fallback_models=_fallback_models(resolved_env, model),
     )

@@ -40,6 +40,11 @@ BACKOFF_SECONDS: Final[float] = 1.5
 HEARTBEAT_SECONDS: Final[float] = 30.0
 RETRYABLE_STATUSES: Final[frozenset[int]] = frozenset({429, 500, 502, 503, 504})
 UNSUPPORTED_RUNG_STATUSES: Final[frozenset[int]] = frozenset({400, 422})
+# out of quota or credits on this model; another model may still answer
+QUOTA_STATUSES: Final[frozenset[int]] = frozenset({402, 429, 503})
+QUOTA_ERROR_CODES: Final[frozenset[str]] = frozenset(
+    {"insufficient_quota", "insufficient_credits", "usage_limit_reached"}
+)
 OK_STATUS: Final[int] = 200
 
 PLAN_TOOL_NAME: Final[str] = "submit_plan"
@@ -156,6 +161,7 @@ class ModelRequest:
     reasoning_effort: str | None = None
     label: str = "Model call"
     notify: Callable[[str], None] | None = None
+    fallback_models: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -206,6 +212,35 @@ def _error_detail(body: dict[str, object]) -> str:
         if isinstance(msg_val, str) and msg_val.strip():
             return msg_val.strip()
     return "no error detail"
+
+
+def _relayed_error(response: HttpResponse) -> bool:
+    """Gateways relay upstream rejections as HTTP 200 with an error and no choices."""
+    return bool(response.body.get("error")) and not response.body.get("choices")
+
+
+def _effective_status(response: HttpResponse) -> int:
+    """Read the upstream status a gateway relayed inside a 200 error body."""
+    error = response.body.get("error")
+    if response.status != OK_STATUS or not _is_dict(error):
+        return response.status
+    code = error.get("code")
+    if error.get("status") == "RESOURCE_EXHAUSTED":
+        return 429
+    return code if isinstance(code, int) and code in RETRYABLE_STATUSES else OK_STATUS
+
+
+def _quota_exhausted(response: HttpResponse) -> bool:
+    if _effective_status(response) in QUOTA_STATUSES:
+        return True
+    error = response.body.get("error")
+    if not _is_dict(error):
+        return False
+    return any(error.get(key) in QUOTA_ERROR_CODES for key in ("code", "type"))
+
+
+class _QuotaExhaustedError(AutommitError):
+    """The model is out of quota; the caller may try the next model."""
 
 
 def _extract_content(body: dict[str, object]) -> str:
@@ -382,8 +417,30 @@ def _call_model(request: ModelRequest, options: _CallOptions) -> dict[str, objec
             "Set AUTOMMIT_API_KEY or OPENAI_API_KEY, or pass an API key argument.",
         )
     send = _http_post(request) if options.post is None else options.post
+    models = (request.model, *request.fallback_models)
+    for index, model in enumerate(models):
+        try:
+            return _call_one_model(request, model, send, options)
+        except _QuotaExhaustedError as error:
+            if index + 1 == len(models):
+                raise AutommitError(
+                    error.code, error.message, error.exit_code
+                ) from error
+            if request.notify is not None:
+                request.notify(
+                    f"{request.label}: {model} is out of quota; falling back to {models[index + 1]}"
+                )
+    raise AssertionError("the model chain always holds the primary model")
+
+
+def _call_one_model(
+    request: ModelRequest,
+    model: str,
+    send: Callable[[dict[str, object]], HttpResponse],
+    options: _CallOptions,
+) -> dict[str, object]:
     base_payload: dict[str, object] = {
-        "model": request.model,
+        "model": model,
         "messages": [
             {"role": "system", "content": request.system},
             {"role": "user", "content": request.user},
@@ -417,15 +474,15 @@ def _call_model(request: ModelRequest, options: _CallOptions) -> dict[str, objec
                     f"{request.base_url} is unreachable: {error}.",
                     1,
                 ) from error
-            if response.status in RETRYABLE_STATUSES:
-                if attempt + 1 < attempts:
-                    time.sleep(options.backoff * (attempt + 1))
-                    continue
-                raise AutommitError(
-                    "provider_error",
-                    f"{request.base_url} returned HTTP {response.status}: {_error_detail(response.body)}.",
-                    1,
-                )
+            status = _effective_status(response)
+            if status in RETRYABLE_STATUSES and attempt + 1 < attempts:
+                time.sleep(options.backoff * (attempt + 1))
+                continue
+            detail = f"{request.base_url} returned HTTP {status} for {model}: {_error_detail(response.body)}."
+            if _quota_exhausted(response):
+                raise _QuotaExhaustedError("provider_error", detail, 1)
+            if status in RETRYABLE_STATUSES:
+                raise AutommitError("provider_error", detail, 1)
             if response.status in UNSUPPORTED_RUNG_STATUSES:
                 last_unsupported = response
                 break
@@ -436,7 +493,7 @@ def _call_model(request: ModelRequest, options: _CallOptions) -> dict[str, objec
                     1,
                 )
             # gateways relay upstream rejections (e.g. context overflow) as 200 + error
-            if response.body.get("error") and not response.body.get("choices"):
+            if _relayed_error(response):
                 raise AutommitError(
                     "provider_error",
                     f"{request.base_url} returned an error: {_error_detail(response.body)}.",

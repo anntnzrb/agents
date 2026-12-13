@@ -111,6 +111,7 @@ class _Brain:
     timeout: float
     reasoning_effort: str | None = None
     notify: Callable[[str], None] | None = None
+    fallback_models: tuple[str, ...] = ()
 
 
 def _write(message: str) -> None:
@@ -488,6 +489,7 @@ def _brain(options: RunOptions) -> _Brain:
         timeout=config.timeout,
         reasoning_effort=config.reasoning_effort,
         notify=None if options.json_output else _stderr_line,
+        fallback_models=config.fallback_models,
     )
 
 
