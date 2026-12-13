@@ -8,6 +8,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 from tests.conftest import (
     CLI_PATH,
     EXIT_SUCCESS,
@@ -243,6 +245,10 @@ def test_retry_after_stall_requeues_last_turn(harness: Harness) -> None:
     _ = wait_for_file_state(harness, worker_id, {"running"}, timeout=5.0)
 
 
+@pytest.mark.skipif(
+    not sys.platform.startswith("linux"),
+    reason="ps reports a symlinked interpreter by its own name only on Linux",
+)
 def test_owner_skips_nix_wrapped_launcher(harness: Harness) -> None:
     """Verify owner detection skips Nix wrapper launchers."""
     bin_dir = harness.tmp_path / "bin"
