@@ -5,6 +5,7 @@ import { STATIC_RELEASE_VERSION_PATTERN, StaticReleaseManifest } from "#domain/R
 import { Host } from "#platform/Host"
 import { Links } from "#platform/Links"
 import { Lock } from "#platform/Lock"
+import { Proc, processSucceeded } from "#platform/Proc"
 import { RunningExecutables } from "#platform/RunningExecutables"
 import { Http } from "#services/Http"
 import { Output } from "#services/Output"
@@ -18,6 +19,20 @@ const failure = (message: string, cause?: unknown) => StaticReleaseError.make({ 
 const versionsPath = (path: Path.Path, home: string, release: StaticRelease) =>
   path.join(home, ...release.installSegments, "_versions")
 const isReleaseVersion = (value: string) => STATIC_RELEASE_VERSION_PATTERN.test(value)
+
+const releaseExecutable = (path: Path.Path, version: string, release: StaticRelease) => {
+  const file = path.join(version, ...release.executableSegments)
+  return path.sep === "\\" ? `${file}.exe` : file
+}
+
+const isExecutable = Effect.fn("StaticRelease.isExecutable")(function* (file: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  return yield* fs.stat(file).pipe(
+    Effect.map((stat) => stat.type === "File" && (path.sep === "\\" || (stat.mode & 0o111) !== 0)),
+    Effect.orElseSucceed(() => false),
+  )
+})
 
 export const currentStaticRelease = Effect.fn("StaticRelease.current")(function* (
   release: StaticRelease,
@@ -36,7 +51,7 @@ export const currentStaticRelease = Effect.fn("StaticRelease.current")(function*
     if (path.dirname(version) !== root || !isReleaseVersion(path.basename(version))) {
       return Option.none<string>()
     }
-    const executable = yield* fs.realPath(path.join(version, ...release.executableSegments))
+    const executable = yield* fs.realPath(releaseExecutable(path, version, release))
     const relative = path.relative(version, executable)
     if (
       relative === "" ||
@@ -46,8 +61,7 @@ export const currentStaticRelease = Effect.fn("StaticRelease.current")(function*
     ) {
       return Option.none<string>()
     }
-    const stat = yield* fs.stat(executable)
-    return stat.type === "File" && (stat.mode & 0o111) !== 0 ? Option.some(executable) : Option.none<string>()
+    return (yield* isExecutable(executable)) ? Option.some(executable) : Option.none<string>()
   }).pipe(Effect.orElseSucceed(() => Option.none<string>()))
 })
 
@@ -229,7 +243,7 @@ const publishMan = Effect.fn("StaticRelease.publishMan")(function* (
   const versions = versionsPath(path, home, release)
   const versionDir = path.join(versions, version)
   const current = path.join(versions, "current")
-  if (release.manSegments === null || release.manDestSegments === null) {
+  if (path.sep === "\\" || release.manSegments === null || release.manDestSegments === null) {
     return
   }
   const source = path.join(versionDir, ...release.manSegments)
@@ -301,6 +315,22 @@ const publish = Effect.fn("StaticRelease.publish")(function* (
   yield* publishMan(release, home, version)
 })
 
+// Windows ships bsdtar, which reads ZIP archives and rejects traversal by default.
+const extractZip = Effect.fn("StaticRelease.extractZip")(function* (
+  archive: Uint8Array,
+  stage: string,
+  timeoutMs: number,
+) {
+  const fs = yield* FileSystem.FileSystem
+  const proc = yield* Proc
+  const file = yield* fs.makeTempFileScoped({ suffix: ".zip" })
+  yield* fs.writeFile(file, archive)
+  const result = yield* proc.run(["tar.exe", "-xf", file, "-C", stage], { timeoutMs })
+  if (!processSucceeded(result)) {
+    return yield* failure(`archive extraction failed: ${result.stderr || "tar.exe failed"}`)
+  }
+})
+
 const install = Effect.fn("StaticRelease.install")(function* (
   versions: string,
   version: string,
@@ -323,15 +353,18 @@ const install = Effect.fn("StaticRelease.install")(function* (
         "",
       )
       if (actual !== asset.sha256) {
-        return yield* failure(`checksum mismatch for release-${version}.tar.gz`)
+        return yield* failure(`checksum mismatch for release-${version}`)
       }
-      yield* extract(archive, stage).pipe(
-        Effect.timeoutOrElse({
-          duration: Math.max(0, timeoutMs),
-          orElse: () => Effect.fail(failure("archive extraction timed out")),
-        }),
-      )
-      yield* fs.writeFileString(path.join(stage, "distribution"), "curl-bash\n")
+      const windows = path.sep === "\\"
+      yield* windows
+        ? extractZip(archive, stage, timeoutMs)
+        : extract(archive, stage).pipe(
+            Effect.timeoutOrElse({
+              duration: Math.max(0, timeoutMs),
+              orElse: () => Effect.fail(failure("archive extraction timed out")),
+            }),
+          )
+      yield* fs.writeFileString(path.join(stage, "distribution"), windows ? "powershell\n" : "curl-bash\n")
       const versionDir = path.join(versions, version)
       yield* fs.remove(versionDir, { recursive: true, force: true })
       yield* fs.rename(stage, versionDir)
@@ -384,12 +417,7 @@ const locked = Effect.fn("StaticRelease.locked")(function* (
     return yield* failure(`static release ${manifest.version} missing platform ${target}`)
   }
   const versionDir = path.join(versions, manifest.version)
-  const executable = path.join(versionDir, ...release.executableSegments)
-  const isExecutable = (file: string) =>
-    fs.stat(file).pipe(
-      Effect.map((stat) => stat.type === "File" && (stat.mode & 0o111) !== 0),
-      Effect.orElseSucceed(() => false),
-    )
+  const executable = releaseExecutable(path, versionDir, release)
   if (!(yield* isExecutable(executable))) {
     yield* install(versions, manifest.version, asset, timeoutMs)
   }

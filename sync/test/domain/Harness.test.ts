@@ -94,6 +94,8 @@ test("resolves release metadata, permissions, and preserved settings", () => {
         "darwin-x64": "x86_64-apple-darwin",
         "linux-arm64": "aarch64-unknown-linux",
         "linux-x64": "x86_64-unknown-linux",
+        "win32-arm64": "aarch64-pc-windows",
+        "win32-x64": "x86_64-pc-windows",
       },
       manSegments: ["share", "man", "man1"],
       manDestSegments: [".local", "share", "man", "man1"],
