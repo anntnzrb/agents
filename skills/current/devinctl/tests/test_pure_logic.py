@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 from devinctl.constants import EFFORT_MODELS, EFFORTS
 from devinctl.messaging import talk_target_allowed
+from devinctl.procs import owner_excluded
 from devinctl.records import (
     TokenCounts,
     WorkerStatus,
@@ -102,3 +103,17 @@ def test_throttle_increase_adds_one_until_the_ceiling() -> None:
     ceiling = 3
     assert increased_limit(initial_limit, ceiling) == initial_limit + 1
     assert increased_limit(ceiling, ceiling) == ceiling
+
+
+def test_owner_walk_skips_launchers_including_nix_wrappers() -> None:
+    """Skip shells, uv, and Nix-wrapped launchers when looking for the owner."""
+    for name in (
+        "bash",
+        "uv",
+        ".uv-wrapped",
+        "/nix/store/x/bin/.uv-wrapped",
+        "python3.14",
+    ):
+        assert owner_excluded(name), name
+    for name in ("claude", "codex", "omp", "fakeharness"):
+        assert not owner_excluded(name), name
