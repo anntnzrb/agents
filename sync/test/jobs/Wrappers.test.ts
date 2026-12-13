@@ -35,7 +35,7 @@ const roots: string[] = []
 const fixture = () => {
   const home = mkdtempSync(join(tmpdir(), "sync-wrappers-"))
   roots.push(home)
-  return { ...syncEnvPaths(home), harnesses: [] }
+  return { ...syncEnvPaths(home), harnesses: [], platform: "linux" as const }
 }
 afterEach(() => {
   for (const root of roots.splice(0)) {
@@ -70,6 +70,13 @@ test("rendered scripts quote arguments and forward caller arguments", () => {
     "paseo",
     "summarize",
   ])
+})
+
+test("Windows tool wrappers use .cmd names", () => {
+  const env = { ...fixture(), platform: "win32" as const }
+  const destinations = wrapperDestinations(env)
+  const names = Arr.map((entry: { readonly path: string }) => path.basename(entry.path))(destinations)
+  expect(names).toEqual(["mcporter.cmd", "paseo.cmd", "summarize.cmd"])
 })
 
 test("reconciliation owns marked files, preserves conflicts and removes only safe stale files", async () => {

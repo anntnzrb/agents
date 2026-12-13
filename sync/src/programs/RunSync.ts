@@ -106,7 +106,11 @@ export const runSync = Effect.fn("RunSync.runSync")(function* (env: SyncEnvValue
     return false
   }
   const output = yield* Output
-  const wrappers = yield* reconcileWrappers({ ...env.paths, harnesses: env.harnesses }).pipe(Effect.result)
+  const wrappers = yield* reconcileWrappers({
+    ...env.paths,
+    harnesses: env.harnesses,
+    platform: env.platform,
+  }).pipe(Effect.result)
   if (wrappers._tag === "Failure") {
     yield* output.err(`wrapper reconciliation failed: ${wrappers.failure.message}`)
     return false

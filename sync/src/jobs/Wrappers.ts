@@ -1,6 +1,7 @@
 import { Array as Arr, Effect, FileSystem, Path, Schema, String as Str } from "effect"
 
 import type { Harness, SyncEnvPaths } from "#domain/Harness"
+import type { HostPlatform } from "#domain/HarnessAdapters"
 import { stripJsonc } from "#domain/Jsonc"
 import { joinPath } from "#domain/PathText"
 import { normalizeWrapperState, uniqueSorted, WrapperState } from "#domain/State"
@@ -23,11 +24,32 @@ export interface WrapperReconcileResult {
 }
 export type WrapperEnv = Pick<SyncEnvPaths, "home" | "runtimeHome" | "managedStateHome"> & {
   readonly harnesses: readonly Harness[]
+  readonly platform: HostPlatform
 }
 
 export const shellQuote = (value: string): string => `'${Str.replaceAll("'", `'"'"'`)(value)}'`
+export const wrapperFileName = (bin: string, platform: HostPlatform): string =>
+  platform === "win32" ? `${bin}.cmd` : bin
 export const wrapperDirectory = (env: Pick<SyncEnvPaths, "home">): string =>
   joinPath(env.home, ".local", "bin")
+
+// %~dp0 expands to the wrapper directory without embedding the profile path in a batch file.
+const renderWindowsLaunchWrapper = (sourceName: string): string =>
+  Arr.join(
+    [
+      "@echo off",
+      `rem ${WRAPPER_MARKER}`,
+      "setlocal DisableDelayedExpansion",
+      String.raw`if not exist "%~dp0..\share\agents\sync-current\sync.exe" (`,
+      "  echo agents: sync runtime is missing; run sync from the agents repository 1>&2",
+      "  exit /b 127",
+      ")",
+      `"%~dp0..\\share\\agents\\sync-current\\sync.exe" launch ${sourceName} -- %*`,
+      "exit /b %errorlevel%",
+      "",
+    ],
+    "\r\n",
+  )
 
 export const renderLaunchWrapper = (runtimeHome: string, sourceName: string): string => {
   const executable = shellQuote(joinPath(runtimeHome, "sync-current", "sync"))
@@ -59,16 +81,20 @@ export const renderManagedToolWrapper = (executable: string, args: readonly stri
     "\n",
   )
 
-export const wrapperDestinations = (env: WrapperEnv): WrapperDestination[] => [
-  ...Arr.map((harness: Harness) => ({
-    path: joinPath(wrapperDirectory(env), harness.launcher.bin),
-    content: renderLaunchWrapper(env.runtimeHome, harness.sourceName),
-  }))(env.harnesses),
-  ...Arr.map((tool: (typeof TOOL_LAUNCHERS)[number]) => ({
-    path: joinPath(wrapperDirectory(env), tool.bin),
-    content: renderLaunchWrapper(env.runtimeHome, tool.id),
-  }))(TOOL_LAUNCHERS),
-]
+export const wrapperDestinations = (env: WrapperEnv): WrapperDestination[] => {
+  const directory = wrapperDirectory(env)
+  const destination = (bin: string, name: string) => ({
+    path: joinPath(directory, wrapperFileName(bin, env.platform)),
+    content:
+      env.platform === "win32"
+        ? renderWindowsLaunchWrapper(name)
+        : renderLaunchWrapper(env.runtimeHome, name),
+  })
+  return [
+    ...Arr.map((harness: Harness) => destination(harness.launcher.bin, harness.sourceName))(env.harnesses),
+    ...Arr.map((tool: (typeof TOOL_LAUNCHERS)[number]) => destination(tool.bin, tool.id))(TOOL_LAUNCHERS),
+  ]
+}
 
 const emptyState = (): WrapperState => ({ version: 1, entries: [] })
 const stateJson = Schema.fromJsonString(WrapperState)
@@ -158,7 +184,10 @@ export const writeManagedWrapper = Effect.fn("Wrappers.writeManagedWrapper")(fun
       return "conflict" as const
     }
     if (text === content) {
-      if ((info.mode & 0o777) !== WRAPPER_FILE_MODE) {
+      // Windows has no executable bit: chmod cannot distinguish read-only repair
+      // from the normal writable state, so the file is left untouched.
+      const path = yield* Path.Path
+      if (path.sep !== "\\" && (info.mode & 0o777) !== WRAPPER_FILE_MODE) {
         yield* fs.chmod(target, WRAPPER_FILE_MODE)
       }
       return "owned" as const
@@ -210,7 +239,7 @@ export const reconcileWrapperFiles = Effect.fn("Wrappers.reconcileWrapperFiles")
     ...Arr.map((entry: WrapperDestination) => path.dirname(entry.path))(desired),
   ]) {
     const canonical = yield* canonicalDirectory(dir)
-    allowed.add(canonical)
+    allowed.add(path.sep === "\\" ? Str.toLowerCase(canonical) : canonical)
   }
   const owned: string[] = []
   const conflicts: string[] = []
@@ -220,7 +249,10 @@ export const reconcileWrapperFiles = Effect.fn("Wrappers.reconcileWrapperFiles")
       continue
     }
     const canonical = yield* canonicalDirectory(path.dirname(oldPath))
-    if (!allowed.has(canonical) || !(yield* isManagedWrapper(oldPath))) {
+    if (
+      !allowed.has(path.sep === "\\" ? Str.toLowerCase(canonical) : canonical) ||
+      !(yield* isManagedWrapper(oldPath))
+    ) {
       conflicts.push(oldPath)
     } else {
       yield* fs.remove(oldPath, { force: true })

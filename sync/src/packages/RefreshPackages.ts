@@ -1,10 +1,11 @@
-import { Array as Arr, Effect, FileSystem, Option, String as Str } from "effect"
+import { Array as Arr, Effect, Option, String as Str } from "effect"
 
 import { harnessFromAdapter } from "#domain/Harness"
 import { HARNESS_ADAPTERS } from "#domain/HarnessAdapters"
 import type { StaticRelease } from "#domain/HarnessAdapters"
 import { joinPath } from "#domain/PathText"
 import { TOOL_LAUNCHERS } from "#domain/ToolLaunchers"
+import { isManagedWrapper, wrapperFileName } from "#jobs/Wrappers"
 import { refreshNpmPackage } from "#packages/NpmCache"
 import type { NpmPackageSpec } from "#packages/NpmCache"
 import { refreshStaticRelease } from "#packages/StaticRelease"
@@ -63,7 +64,6 @@ const detail = (error: unknown): string => {
 
 const hostHarnesses = Effect.fn("RefreshPackages.hostHarnesses")(function* () {
   const env = yield* SyncEnv
-  const fs = yield* FileSystem.FileSystem
   const harnesses = new Map(
     Arr.map((harness: (typeof env.harnesses)[number]) => [harness.id, harness] as const)(env.harnesses),
   )
@@ -72,16 +72,13 @@ const hostHarnesses = Effect.fn("RefreshPackages.hostHarnesses")(function* () {
     if (!adapter.platforms.includes(env.platform) || harnesses.has(adapter.id)) {
       continue
     }
-    const wrapper = joinPath(env.paths.home, ".local", "bin", adapter.launcher.bin)
-    const managed = yield* Effect.gen(function* () {
-      const info = yield* fs.lstat(wrapper)
-      if (info.type !== "File") {
-        return false
-      }
-      const content = yield* fs.readFileString(wrapper)
-      return Str.includes("agents-managed-wrapper:v1")(content)
-    }).pipe(Effect.orElseSucceed(() => false))
-    if (managed) {
+    const wrapper = joinPath(
+      env.paths.home,
+      ".local",
+      "bin",
+      wrapperFileName(adapter.launcher.bin, env.platform),
+    )
+    if (yield* isManagedWrapper(wrapper)) {
       harnesses.set(adapter.id, harnessFromAdapter(adapter, env.paths.home))
     }
   }
