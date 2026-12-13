@@ -4,7 +4,7 @@
 
 Harness-specific values, such as package names, default launch arguments, environment variables, manager setting keys, install paths, and preserved JSON paths, live in the adapter definitions and in `harnesses/<id>/`. This page describes mechanisms only; read the harness source for the values it owns.
 
-Sync supports macOS and Linux.
+Sync supports macOS, Linux, and Windows. Windows static releases use ZIP archives and `.exe` binaries. Only Unix installs man page links.
 
 ## Adapter fields
 
@@ -56,7 +56,7 @@ Harnesses use their native model discovery or configured model definitions again
 
 Sync writes wrappers under `~/.local/bin/` and expects that directory on `PATH`.
 
-Each wrapper calls the installed sync runtime at `~/.local/share/agents/sync-current/sync` with `launch`, prepares the harness launcher, and replaces itself with the harness, forwarding all arguments. The harness exit status is the wrapper's exit status.
+Each wrapper calls the installed sync runtime with `launch` and forwards the arguments. On Windows, `.cmd` wrappers invoke `sync-current\sync.exe`. On Unix, shell wrappers invoke `sync-current/sync`. The harness exit status is the wrapper's exit status.
 
 When the installed sync runtime is missing, the wrapper prints a hint to run sync from the agents repository and exits with status `127`.
 

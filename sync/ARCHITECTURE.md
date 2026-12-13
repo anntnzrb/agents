@@ -33,16 +33,14 @@ Internal cross-directory imports use the `#*` aliases declared in `package.json`
 
 ## Platform services (`src/platform/`)
 
-| Service              | Capability                                                                                                                                                                   |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Lock`               | non-blocking exclusive `flock` on a path via `bun:ffi`; scoped acquisition returning `Option`; pid write                                                                     |
-| `Links`              | read symlink target (fails when path exists but is not a link), atomic replace via temp + rename                                                                             |
-| `Exec`               | replace the process (`process.execve`) after flushing stdout/stderr and restoring default `SIGPIPE`/`SIGXFSZ` dispositions                                                   |
-| `Proc`               | run a command in its own session with timeout, combined 10 MiB output cap, process-group kill, executable resolution on PATH; run an attached child that shares the terminal |
-| `RunningExecutables` | real paths of executables the current user runs: `/proc/*/exe` on Linux, `lsof` on macOS, `None` when unknown; callers scan once per run                                     |
-| `Host`               | platform (`darwin` / `linux`), arch, pid, uid, home, environment snapshot, clock, process liveness                                                                           |
-
-The Posix Layer is the only implementation. Windows is out of scope; the service seam is where it would go.
+| Service              | Capability                                                                                                                               |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `Lock`               | scoped, non-blocking exclusive lock with a PID record. Uses `flock` on Unix and a kernel handle on Windows                               |
+| `Links`              | publish and read links. Windows uses directory junctions for runtime and package pointers                                                |
+| `Exec`               | restore signal dispositions and replace the Unix process, or wait for an attached Windows child and return its status                    |
+| `Proc`               | resolve commands on PATH, capture output with a timeout and a combined 10 MiB cap, or share the terminal with an attached child          |
+| `RunningExecutables` | real paths of executables the current user runs: `/proc/*/exe` on Linux, `lsof` on macOS, `None` when unknown; callers scan once per run |
+| `Host`               | platform (`darwin`, `linux`, `win32`), arch, pid, uid, home, environment snapshot, clock, process liveness                               |
 
 ## Persisted formats
 

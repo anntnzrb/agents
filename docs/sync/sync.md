@@ -1,6 +1,8 @@
 # Sync reference
 
-The repository at `~/src/agents` declares the desired state for files that sync manages. Sync reconciles harness homes and the installed runtime with that state on macOS and Linux. The source entrypoint is `sync/src/main.ts`, run with Bun.
+The repository at `~/src/agents` declares the desired state for files that sync manages. Sync reconciles harness homes and the installed runtime with that state on macOS, Linux, and Windows. The source entrypoint is `sync/src/main.ts`, run with Bun.
+
+On [native Windows](../quickstart.md#set-up-on-windows), `~` denotes the user profile unless `HOME` overrides it. Use `& "$HOME\.local\share\agents\sync-current\sync.exe"` in PowerShell for the installed commands below. Windows file permissions follow the directory ACLs rather than Unix mode bits.
 
 ## Command syntax
 
@@ -64,7 +66,7 @@ Endpoint publication replaces the `${CLIPROXY_CLIENT_BASE_URL}` and `${CLIPROXY_
 
 Sync stages `sync/src/`, `sync/package.json`, and `sync/bun.lock` under `~/.local/share/agents/sync-releases/`. It runs `bun install --frozen-lockfile --production`, then `bun build --compile src/main.ts --outfile sync`, and smoke-checks the executable with `--help`. The compiled executable embeds its sources and dependencies, so sync then removes the build inputs. A complete release at `~/.local/share/agents/sync-releases/<releaseId>/` contains only the `sync` executable and the `.release-complete` marker. New and cached executables must exit `0` and print sync usage to stdout for `--help`. Sync rebuilds a cached release that fails this check instead of republishing it.
 
-Sync activates a complete release by atomically replacing the `~/.local/share/agents/sync-current` symlink. Generated wrappers execute `sync-current/sync`.
+On Unix, sync atomically replaces the `~/.local/share/agents/sync-current` symlink. Windows uses directory junctions for `sync-current` and package cache links. Windows wrappers launch `sync-current\sync.exe` and return the child process's exit status.
 
 The `<releaseId>` is a SHA-256 digest computed over the runtime sources:
 
@@ -110,7 +112,9 @@ Local SSOT edits to managed configuration, skills, and instructions take effect 
 
 When no valid cache exists, launch runs best-effort sync if the SSOT is available, then resolves and installs the package synchronously under its cache lock. A failed sync, a busy sync lock, or an unavailable repository does not prevent package preparation. If preparation cannot produce a valid executable, launch fails.
 
-After preparing the harness, the wrapper process is replaced by the harness executable (`execve`). The harness keeps the wrapper's PID, session, process group, and controlling terminal, so terminal resizes, `^C`, job control, and a service manager's `SIGTERM` reach the harness directly, and its exit status is the wrapper's exit status. The Bun runtime ignores `SIGPIPE` and `SIGXFSZ`, and an ignored disposition survives `execve`, so sync restores both to their defaults first; a harness piped into `head` then exits on the closed pipe like any process started from a shell. Captured subprocesses that sync runs itself (npm installs, smoke checks, hooks) still run in their own session so timeouts can kill the whole process group.
+On Windows, sync starts the harness as a child with inherited terminal streams. It runs npm package entry points directly rather than passing launch arguments through npm's batch shims. Windows skips old package pruning because sync cannot reliably identify every running package.
+
+On Unix, the harness replaces the wrapper process (`execve`). It keeps the wrapper's PID, session, process group, and controlling terminal. Sync restores default `SIGPIPE` and `SIGXFSZ` handling and blocking stdio before launch. Captured subprocesses run in their own session so timeouts can kill the whole process group.
 
 Cold launches and package refreshes resolve npm's `latest` tag and install the resolved version into a versioned cache. The cache keeps the current and previous known-good versions, plus any older version whose executable a running process still uses: a long-lived process such as the Amp runner keeps running the version it started from until it restarts, so an update never deletes it underneath that process. Running executables come from `/proc` on Linux and `lsof` on macOS; when they cannot be determined, pruning is skipped for that preparation. Each install stages into `versions/.stage-<pid>-<token>` and removes it on exit; a stage survives only when its installer was killed, and the next prune removes it once that PID is no longer alive. Failed resolution, installation, or smoke checks leave the current known-good cache available.
 

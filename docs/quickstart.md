@@ -2,7 +2,7 @@
 
 Follow this tutorial to configure and synchronize agent environments, launch wrappers, and harness configuration files.
 
-Sync supports macOS and Linux.
+Sync supports macOS, Linux, and native Windows. On Windows, use the PowerShell steps below instead of the Bash examples.
 
 ## Install the required commands
 
@@ -24,6 +24,25 @@ jq --version
 ```
 
 Each command prints its version.
+
+## Set up on Windows
+
+Use native Windows builds of Git, Bun, Node.js with npm, and `uv`. Windows supplies `tar.exe` for ZIP releases. Run these commands in PowerShell, not WSL:
+
+```powershell
+git clone https://github.com/anntnzrb/agents.git "$HOME\src\agents"
+Set-Location "$HOME\src\agents"
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env
+bun install --cwd sync --frozen-lockfile
+bun run --cwd sync sync
+$env:Path = "$HOME\.local\bin;$env:Path"
+& "$HOME\.local\share\agents\sync-current\sync.exe" --help
+```
+
+Keep `.env` private using Windows file permissions. Add `%USERPROFILE%\.local\bin` to your user `Path` for future shells. Use a local NTFS checkout so sync can create directory junctions without administrator rights. WSL uses its own Linux home and runtime.
+
+Continue with [Start a harness](#start-a-harness).
 
 ## Clone the repository
 

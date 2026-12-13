@@ -42,7 +42,7 @@ Other jobs use fixed generated targets:
 | Path | Owner |
 | --- | --- |
 | `~/.local/share/agents/sync-releases/<releaseId>/` | Installed sync runtime releases |
-| `~/.local/share/agents/sync-current` | Symlink to the current installed sync runtime |
+| `~/.local/share/agents/sync-current` | Link to the current installed sync runtime (directory junction on Windows) |
 | `~/.local/share/agents/sync-managed/` | Managed ownership and hook state |
 | `~/.local/share/agents/agents.toml` | Installed copy of `agents.toml` |
 | `~/.local/bin/` | Harness and tool wrappers |

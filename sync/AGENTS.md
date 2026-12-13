@@ -13,7 +13,7 @@ This is the sync application. See [sync architecture](ARCHITECTURE.md) and [deve
 
 - Keep behavior changes deliberate. Use TDD.
 - The public entrypoint is `src/main.ts`; run it as documented in [development](../docs/sync/development.md#run-sync-from-source).
-- Sync supports macOS and Linux only.
+- Sync supports macOS, Linux, and native Windows.
 - A supported `../harnesses/<harness>/` directory opts into that harness; `src/domain/HarnessAdapters.ts` owns its adapter metadata.
 - Follow the module rules in [ARCHITECTURE.md](ARCHITECTURE.md).
 - Sync owns generated launch wrappers under `~/.local/bin` and assumes that directory is on `PATH`.
@@ -34,7 +34,7 @@ This is the sync application. See [sync architecture](ARCHITECTURE.md) and [deve
 ## Launch Wrapper Contract
 
 - A manual sync creates or reconciles wrappers before returning.
-- Sync installs its runtime and generates wrappers as described in the [sync reference](../docs/sync/sync.md#installed-runtime). A valid cached package launches immediately; a cold launch performs best-effort sync and blocking package preparation before replacing itself with the harness.
+- Sync installs its runtime and generates wrappers as described in the [sync reference](../docs/sync/sync.md#installed-runtime). A valid cached package launches immediately. A cold launch performs best-effort sync and blocking package preparation before starting the harness.
 - Runtime consumers read installed state under `~/.local/share/agents/`, not files under the SSOT.
 - Cold-launch sync failures are warnings; package preparation still runs. Cached launches skip sync, so managed SSOT edits require manual sync or a scheduled update reconciliation.
 - Wrapper ownership is marker- and state-based. Stale generated wrappers are removed only when still owned; unmanaged conflicts are preserved.
