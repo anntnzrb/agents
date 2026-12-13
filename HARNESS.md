@@ -62,7 +62,7 @@ I'm джаг; call me that. Answer in English unless I ask for another language;
 # Where things live
 - `~/src/`: my projects and external ones
 - `~/src/rice/`: machine configuration
-- `~/src/agents/`: agent configuration and sync (my SSOT)
+- `~/src/agents/`: agent configuration and sync (my SSOT). Harness homes, skills, and wrappers are generated from it; edit the SSOT, never the generated copy. `~/.local/share/agents/sync-current/sync agent` maps them on the current machine
 - `~/src/vendored/<host>/<namespace>/<repo>`: read-only upstream checkouts at the latest default-branch commit, refreshed on a schedule. Add a missing repo in there as needed, no edits in there; trust these sources over memory
 
 # Machines (Tailscale)

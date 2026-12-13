@@ -14,8 +14,9 @@ On [native Windows](../quickstart.md#set-up-on-windows), `~` denotes the user pr
 | `~/.local/share/agents/sync-current/sync update` | Fast-forwards the repository and reconciles a new commit; see [Background updates](#background-updates) |
 | `~/.local/share/agents/sync-current/sync job refresh-packages` | Refreshes harness and tool packages; see [Maintenance jobs](#maintenance-jobs) |
 | `~/.local/share/agents/sync-current/sync job npm-cache-clean` | Runs the scheduled npm cache cleanup; see [Maintenance jobs](#maintenance-jobs) |
+| `~/.local/share/agents/sync-current/sync agent` | Prints a Markdown briefing for AI agents: this machine's SSOT, generated harness homes with their source directories, wrappers, and the command reference |
 
-Help prints to stdout and exits `0`. Unknown commands and invalid arguments print usage to stderr and exit `2`. Neither needs a working checkout or `.env`. Manual sync reports when configuration is applied and when all packages are up to date. Startup and reconciliation errors print a diagnostic to stderr and exit `1` without starting the package refresh.
+Help and `agent` print to stdout and exit `0`. The `agent` briefing is generated from the harness adapters, tool launchers, and help text compiled into the runtime, so it matches the installed sync. Unknown commands and invalid arguments print usage to stderr and exit `2`. Neither needs a working checkout or `.env`. Manual sync reports when configuration is applied and when all packages are up to date. Startup and reconciliation errors print a diagnostic to stderr and exit `1` without starting the package refresh.
 
 ## Reconciliation stages
 

@@ -5,6 +5,7 @@ export type CliCommand =
   | { readonly _tag: "Update" }
   | { readonly _tag: "Launch"; readonly name: string; readonly args: readonly string[] }
   | { readonly _tag: "Job"; readonly name: "npm-cache-clean" | "refresh-packages" }
+  | { readonly _tag: "Agent" }
   | { readonly _tag: "Help"; readonly text: string }
   | { readonly _tag: "Usage"; readonly text: string }
 
@@ -15,6 +16,7 @@ Usage:
   sync launch <name> [-- <args...>]
   sync update
   sync job <npm-cache-clean|refresh-packages>
+  sync agent
   sync -h | --help | help
 
 Commands:
@@ -34,6 +36,10 @@ Commands:
 
   job <npm-cache-clean|refresh-packages>
     Runs scheduled maintenance jobs driven by the machine configuration.
+
+  agent
+    Prints a briefing for AI agents: which files sync generates, where
+    their sources live in the SSOT, and this command reference.
 
 Options:
   -h, --help, help    Show this help message.
@@ -142,6 +148,9 @@ export const parseCli = (args: readonly string[]): CliCommand => {
     }
     case "job": {
       return parseJob(rest)
+    }
+    case "agent": {
+      return rest.length === 0 ? { _tag: "Agent" } : usage(SYNC_USAGE)
     }
     default: {
       return usage(SYNC_USAGE)

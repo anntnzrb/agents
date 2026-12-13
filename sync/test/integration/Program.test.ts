@@ -155,6 +155,9 @@ test("help and invalid command are handled at the process boundary", async () =>
   const invalid = await run(home, ["not-a-command"])
   expect(invalid.exitCode).toBe(2)
   expect(invalid.stderr.length).toBeGreaterThan(0)
+  const agent = await run(home, ["agent"])
+  expect(agent.exitCode, agent.stderr).toBe(0)
+  expect(agent.stdout).toContain(path.join(home, "src/agents"))
 })
 
 test("startup failures produce one diagnostic on stderr, not a runtime stack on stdout", async () => {

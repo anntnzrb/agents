@@ -8,11 +8,12 @@ import { update } from "#programs/Update"
 import { Output } from "#services/Output"
 import { loadEnvironment, withSyncEnv } from "#services/SyncEnv"
 
+import { agentBriefing } from "./Agent"
 import { parseCli } from "./Parse"
 import type { CliCommand } from "./Parse"
 
 const dispatch = Effect.fn("Cli.dispatch")(function* (
-  command: Exclude<CliCommand, { readonly _tag: "Help" | "Usage" }>,
+  command: Exclude<CliCommand, { readonly _tag: "Help" | "Usage" | "Agent" }>,
 ) {
   switch (command._tag) {
     case "Sync": {
@@ -42,6 +43,16 @@ export const runCli = Effect.fn("Cli.runCli")(function* (args: readonly string[]
   if (command._tag === "Usage") {
     yield* output.writeError(command.text)
     return 2
+  }
+  if (command._tag === "Agent") {
+    const host = yield* Host
+    const platform = host.platform
+    if (platform !== "darwin" && platform !== "linux" && platform !== "win32") {
+      yield* output.err(`unsupported platform: ${platform}`)
+      return 1
+    }
+    yield* output.write(agentBriefing(host.home, platform))
+    return 0
   }
   return yield* dispatch(command).pipe(
     Effect.catchTag("DeadlineCleanupOverrun", () => Effect.succeed(124)),
