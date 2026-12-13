@@ -478,10 +478,10 @@ const clean = Command.make(
             platform,
             targets,
             totalBytes,
-            summary: `Clean plan (no deletion performed): ${humanBytes(totalBytes)} measured across ${targets.filter((entry) => entry.skippedReason === undefined).length} applicable target(s). Execute with \`sysdiag clean <id>\` or \`sysdiag clean all\`.`,
+            summary: `Clean plan (no deletion performed): ${humanBytes(totalBytes)} measured. Applicable target count: ${targets.filter((entry) => entry.skippedReason === undefined).length}. Execute with \`sysdiag clean <id>\` or \`sysdiag clean all\`.`,
             limitations: [
-              "Only curated regenerable-cache targets exist; arbitrary paths are never accepted.",
-              "Command targets (nix-garbage, brew-cleanup) cannot be pre-measured; their freed bytes are parsed from tool output at execution time.",
+              "Only curated remediation targets exist; arbitrary paths are never accepted.",
+              "Command targets cannot be pre-measured; their freed bytes are parsed from tool output at execution time when reported.",
             ],
           };
         }
@@ -495,7 +495,7 @@ const clean = Command.make(
           platform,
           outcomes,
           totalFreedBytes,
-          summary: `Clean executed: ${humanBytes(totalFreedBytes)} verified freed across ${outcomes.filter((entry) => entry.status === "cleaned").length} target(s); invocation of this command is the explicit consent.`,
+          summary: `Clean executed: ${humanBytes(totalFreedBytes)} verified freed. Cleaned target count: ${outcomes.filter((entry) => entry.status === "cleaned").length}. Invocation of this command is the explicit consent.`,
           limitations: [
             "Deletion targets are verified to resolve inside the user home before removal.",
             "This output is the audit record; freedBytes is omitted where the tool does not report it.",

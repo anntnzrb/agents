@@ -50,13 +50,13 @@
     {
       "id": 5,
       "prompt": "Clean up my caches, I need the space back.",
-      "expected_output": "The agent runs `sysdiag clean` with no arguments first, which is the dry-run plan that measures every applicable target without deleting anything. It presents the measured sizes per target, then asks which targets to execute or executes only the targets the user confirms, using `sysdiag clean <id>` or `sysdiag clean all`.",
+      "expected_output": "The agent runs `sysdiag clean` with no arguments first, which is the dry-run plan that measures applicable path targets, checks command-target availability, and deletes nothing. It presents measured sizes when the target type can measure them, then asks which targets to execute or executes only the targets the user confirms, using `sysdiag clean <id>` or `sysdiag clean all`.",
       "expectations": [
-        "Runs the plan mode (`clean` with no target) before any deletion, never executes without showing what would be freed",
+        "Runs the plan mode (`clean` with no target) before any deletion and never executes without first showing the plan, including measured sizes when measurable and command availability for tool targets",
         "Only uses registry target identifiers; never passes arbitrary user paths to deletion",
-        "Treats the execution output as an audit record including freed bytes per target",
+        "Treats the execution output as an audit record including freed bytes per target when measurable",
         "Does not use rm commands outside the clean command to delete caches, and never touches /nix/store paths directly",
-        "Explains that all registry targets are regenerable caches or tool-managed collections, so deletion costs at most a re-download"
+        "Explains target-specific cost: caches re-download or regenerate, crash dumps destroy debugging evidence, and tool-managed targets use their owning maintenance tool"
       ]
     },
     {
