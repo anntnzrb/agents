@@ -4,6 +4,7 @@ import {
   type Hypothesis,
   type Observation,
   type ProbeResult,
+  WINDOWS_HOST_PREFIX,
 } from "./domain.ts";
 import type {
   CpuLoadInfo,
@@ -13,6 +14,7 @@ import type {
   StorageVolume,
   SystemInfo,
 } from "./probes.ts";
+import { correlateWindows } from "./correlate-windows.ts";
 
 /** Pure correlation: derives normalized observations from probe payloads and
  * ranks evidence-cited hypotheses. No I/O, no runtime services; every input is
@@ -60,21 +62,109 @@ function humanElapsed(seconds: number): string {
 
 function isSystemPath(command: string): boolean {
   return (
-    command.startsWith("/System/") || command.startsWith("/usr/") || command.startsWith("/sbin/")
+    command.startsWith("/System/") ||
+    command.startsWith("/usr/") ||
+    command.startsWith("/sbin/") ||
+    /^[A-Za-z]:\\Windows\\/i.test(command)
   );
+}
+
+/** System-owned process: uid 0 on Unix, session 0 (services) on Windows, else
+ * a system path. Ownership beats path heuristics where it exists. */
+function isSystemProcess(row: { userId?: number; sessionId?: number; command: string }): boolean {
+  if (row.userId !== undefined) return row.userId === 0;
+  if (row.sessionId !== undefined) return row.sessionId === 0;
+  return isSystemPath(row.command);
 }
 
 function shortCommand(command: string): string {
   const bundle = /([^/]+)\.app(?:\/|$)/.exec(command);
   if (bundle?.[1] !== undefined) return bundle[1];
-  return command.split("/").at(-1) ?? command;
+  return command.split(/[\\/]/).at(-1) ?? command;
 }
 
 function deviceBase(filesystem: string): string | undefined {
   return /^\/dev\/(disk\d+)/.exec(filesystem)?.[1] ?? /^\/dev\/([a-z]+)/.exec(filesystem)?.[1];
 }
 
+/** Correlate a report. Inside WSL the Windows host's generic probes arrive as
+ * `windows-host.<id>`; the same generic rules run over them separately so the
+ * Linux VM and the host never mix, and their ids carry the prefix. */
 export function correlateProbes(probes: readonly ProbeResult[], observedAt: string): Correlation {
+  const local = probes.filter((probe) => !probe.probeId.startsWith(WINDOWS_HOST_PREFIX));
+  const result = correlateGeneric(local, observedAt, "");
+  const host = probes
+    .filter((probe) => probe.probeId.startsWith(WINDOWS_HOST_PREFIX))
+    .map((probe) => ({ ...probe, probeId: probe.probeId.slice(WINDOWS_HOST_PREFIX.length) }));
+  const windowsIds = { system: "system", memory: "memory", cpu: "cpu.load" };
+  if (host.length === 0) {
+    correlateWindows(probes, emitterFor(result, observedAt), observedAt, windowsIds);
+    return result;
+  }
+  const hostResult = correlateGeneric(host, observedAt, WINDOWS_HOST_PREFIX);
+  const hostIds = {
+    system: `${WINDOWS_HOST_PREFIX}system`,
+    memory: `${WINDOWS_HOST_PREFIX}memory`,
+    cpu: `${WINDOWS_HOST_PREFIX}cpu.load`,
+  };
+  correlateWindows(probes, emitterFor(hostResult, observedAt), observedAt, hostIds);
+  return {
+    observations: [...result.observations, ...hostResult.observations],
+    hypotheses: [...result.hypotheses, ...hostResult.hypotheses],
+    actions: [...result.actions, ...hostResult.actions],
+    summaryFacts: [
+      ...result.summaryFacts,
+      ...hostResult.summaryFacts.map((fact) => `windows host: ${fact}`),
+    ],
+  };
+}
+
+interface MutableCorrelation {
+  observations: Observation[];
+  hypotheses: Hypothesis[];
+  actions: Action[];
+  summaryFacts: string[];
+}
+
+function emitterFor(target: Correlation, observedAt: string) {
+  const mutable = target as MutableCorrelation;
+  return {
+    add(
+      id: string,
+      kind: string,
+      value: unknown,
+      unit: string | null,
+      confidence: Observation["confidence"],
+      probeId: string,
+    ): string {
+      mutable.observations.push(
+        createObservation({
+          id,
+          kind,
+          value,
+          unit,
+          source: probeId,
+          observedAt,
+          scope: "host",
+          confidence,
+          redactions: [],
+          probeId,
+        }),
+      );
+      return id;
+    },
+    hypotheses: mutable.hypotheses,
+    actions: mutable.actions,
+    summaryFacts: mutable.summaryFacts,
+  };
+}
+
+/** Generic cross-platform rules. `prefix` namespaces ids for host probes. */
+function correlateGeneric(
+  probes: readonly ProbeResult[],
+  observedAt: string,
+  prefix: string,
+): MutableCorrelation {
   const observations: Observation[] = [];
   const hypotheses: Hypothesis[] = [];
   const actions: Action[] = [];
@@ -90,19 +180,19 @@ export function correlateProbes(probes: readonly ProbeResult[], observedAt: stri
   ): string => {
     observations.push(
       createObservation({
-        id,
+        id: `${prefix}${id}`,
         kind,
         value,
         unit,
-        source: probeId,
+        source: `${prefix}${probeId}`,
         observedAt,
-        scope: "host",
+        scope: prefix.length > 0 ? "windows-host" : "host",
         confidence,
         redactions: [],
-        probeId,
+        probeId: `${prefix}${probeId}`,
       }),
     );
-    return id;
+    return `${prefix}${id}`;
   };
 
   const memory = probeData<MemoryInfo>(probes, "memory");
@@ -181,7 +271,7 @@ export function correlateProbes(probes: readonly ProbeResult[], observedAt: stri
           swapUsedRatio !== undefined && swapUsedRatio > SWAP_USED_WARN_RATIO
             ? ` and swap is ${Math.round(swapUsedRatio * 100)}% used`
             : ""
-        }. Closing applications reclaims memory; os.freemem-style free-bytes figures are not evidence of pressure.`,
+        }. Closing applications reclaims memory. os.freemem-style free-bytes figures are not evidence of pressure.`,
         confidence: "medium",
         supportingObservationIds: pressureObs,
         contradictingObservationIds: [],
@@ -189,7 +279,7 @@ export function correlateProbes(probes: readonly ProbeResult[], observedAt: stri
       actions.push({
         id: "reduce-memory-pressure",
         description:
-          "Close unused applications or restart long-running ones; check the processes report for the largest memory groups first.",
+          "Close unused applications or restart long-running ones. Check the processes report for the largest memory groups first.",
         rank: 1,
         impact: "medium",
         requiresConsent: false,
@@ -214,7 +304,7 @@ export function correlateProbes(probes: readonly ProbeResult[], observedAt: stri
           swapUsedRatio !== undefined && swapUsedRatio > SWAP_USED_WARN_RATIO
             ? ` and swap is ${Math.round(swapUsedRatio * 100)}% used`
             : ""
-        }. Closing applications reclaims memory; os.freemem-style free-bytes figures are not evidence of pressure.`,
+        }. Closing applications reclaims memory. os.freemem-style free-bytes figures are not evidence of pressure.`,
         confidence: "low",
         supportingObservationIds: [availableObs, ...pressureObs],
         contradictingObservationIds: [],
@@ -222,7 +312,7 @@ export function correlateProbes(probes: readonly ProbeResult[], observedAt: stri
       actions.push({
         id: "reduce-memory-pressure",
         description:
-          "Close unused applications or restart long-running ones; check the processes report for the largest memory groups first.",
+          "Close unused applications or restart long-running ones. Check the processes report for the largest memory groups first.",
         rank: 1,
         impact: "medium",
         requiresConsent: false,
@@ -254,7 +344,7 @@ export function correlateProbes(probes: readonly ProbeResult[], observedAt: stri
     const worst = sustained[0];
     hypotheses.push({
       id: "sustained-cpu-consumers",
-      statement: `${sustained.length} process(es) show high lifetime-average CPU over multi-hour lifetimes — sustained drains on battery and thermals, not spikes: ${sustained
+      statement: `Sustained CPU consumers: ${sustained.length}. High lifetime-average CPU over multi-hour lifetimes indicates sustained drains on battery and thermals rather than spikes: ${sustained
         .slice(0, 3)
         .map(
           (row) =>
@@ -273,7 +363,7 @@ export function correlateProbes(probes: readonly ProbeResult[], observedAt: stri
         impact: "medium",
         requiresConsent: false,
       });
-      summaryFacts.push(`${sustained.length} sustained CPU consumer(s)`);
+      summaryFacts.push(`sustained CPU consumer count: ${sustained.length}`);
     }
   }
 
@@ -285,7 +375,7 @@ export function correlateProbes(probes: readonly ProbeResult[], observedAt: stri
       (row.cpuPercent ?? 0) < IDLE_CRUFT_MAX_CPU_PERCENT &&
       (row.elapsedSeconds ?? 0) >= IDLE_CRUFT_MIN_ELAPSED_SECONDS &&
       (row.residentBytes ?? 0) >= IDLE_CRUFT_MIN_RESIDENT_BYTES &&
-      (row.userId !== undefined ? row.userId !== 0 : !isSystemPath(row.command)),
+      !isSystemProcess(row),
   );
   if (cruft.length > 0) {
     const supporting = cruft.slice(0, 5).map((row) =>
@@ -306,17 +396,17 @@ export function correlateProbes(probes: readonly ProbeResult[], observedAt: stri
     const totalBytes = cruft.reduce((sum, row) => sum + (row.residentBytes ?? 0), 0);
     hypotheses.push({
       id: "idle-memory-cruft",
-      statement: `${cruft.length} user process(es) have been idle (CPU < ${IDLE_CRUFT_MAX_CPU_PERCENT}%) for 12+ hours while holding ~${humanBytes(totalBytes)} combined: ${cruft
+      statement: `Idle long-lived user processes: ${cruft.length}. Each has a lifetime-average CPU below ${IDLE_CRUFT_MAX_CPU_PERCENT}% over at least 12 hours, and together they hold about ${humanBytes(totalBytes)}: ${cruft
         .slice(0, 3)
         .map((row) => shortCommand(row.command))
-        .join(", ")}. Quitting them is free memory at zero cost.`,
+        .join(", ")}. Quitting them after saving their work reclaims memory.`,
       confidence: "high",
       supportingObservationIds: supporting,
       contradictingObservationIds: [],
     });
     actions.push({
       id: "quit-idle-cruft",
-      description: `Consider quitting idle long-lived apps: ${cruft
+      description: `Quit idle long-lived apps after saving their work: ${cruft
         .slice(0, 5)
         .map((row) => `${shortCommand(row.command)} (pid ${row.pid})`)
         .join(", ")}.`,
@@ -345,7 +435,7 @@ export function correlateProbes(probes: readonly ProbeResult[], observedAt: stri
   const biggestGroup = processes?.groups[0];
   if (biggestGroup !== undefined && biggestGroup.totalResidentBytes > 0) {
     summaryFacts.push(
-      `largest memory group: ${biggestGroup.key} ~${humanBytes(biggestGroup.totalResidentBytes)} across ${biggestGroup.processCount} process(es)`,
+      `largest memory group: ${biggestGroup.key} ~${humanBytes(biggestGroup.totalResidentBytes)}, process count ${biggestGroup.processCount}`,
     );
   }
 
@@ -388,7 +478,7 @@ export function correlateProbes(probes: readonly ProbeResult[], observedAt: stri
       );
       hypotheses.push({
         id: "load-exceeds-cores",
-        statement: `1-minute load average ${cpu.loadAverage[0]} exceeds the ${cpu.logicalCpus} logical CPUs. Load is a queue length, not utilization, but sustained values above core count mean work is waiting.`,
+        statement: `1-minute load average ${cpu.loadAverage[0]} exceeds the logical CPU count of ${cpu.logicalCpus}. Load is a queue length, not utilization. Sustained values above core count mean work is waiting.`,
         confidence: "low",
         supportingObservationIds: [loadObs],
         contradictingObservationIds: [],
@@ -398,14 +488,22 @@ export function correlateProbes(probes: readonly ProbeResult[], observedAt: stri
 
   // --- storage ---------------------------------------------------------------
   const rows = storage ?? [];
-  const root = rows.find((row) => row.mount === "/");
+  const root = rows.find((row) => row.mount === "/" || row.system === true);
   if (
     root?.capacityBytes !== undefined &&
     root.availableBytes !== undefined &&
     root.capacityBytes > 0
   ) {
     const availableRatio = root.availableBytes / root.capacityBytes;
-    summaryFacts.push(`root volume ${Math.round((1 - availableRatio) * 100)}% used`);
+    let usedPercent = root.usedPercent;
+    if (usedPercent === undefined && root.usedBytes !== undefined) {
+      const allocatableBytes = root.usedBytes + root.availableBytes;
+      if (allocatableBytes > 0) usedPercent = (root.usedBytes / allocatableBytes) * 100;
+    }
+    usedPercent ??= (1 - availableRatio) * 100;
+    summaryFacts.push(
+      `${root.mount === "/" ? "root volume" : `system drive ${root.mount}`} ${Math.round(usedPercent)}% used`,
+    );
     if (availableRatio < ROOT_AVAILABLE_WARN_RATIO) {
       const diskObs = add(
         "storage.root.availableBytes",
@@ -417,15 +515,23 @@ export function correlateProbes(probes: readonly ProbeResult[], observedAt: stri
       );
       hypotheses.push({
         id: "root-volume-low-space",
-        statement: `Root volume has only ${humanBytes(root.availableBytes)} available (${Math.round(availableRatio * 100)}%). On APFS this is shared-container free space; purgeable data and snapshots can differ.`,
+        statement: `${root.mount === "/" ? "Root volume" : `System drive ${root.mount}`} has only ${humanBytes(root.availableBytes)} available (${Math.round(availableRatio * 100)}%).${system?.platform === "darwin" ? " On APFS this is shared-container free space. Purgeable data and snapshots can differ." : ""}`,
         confidence: "medium",
         supportingObservationIds: [diskObs],
         contradictingObservationIds: [],
       });
+      const hotSpots =
+        system?.platform === "darwin"
+          ? "caches, Library, home"
+          : system?.platform === "win32"
+            ? "profile, AppData, system drive, ProgramData, Recycle Bin"
+            : "home and XDG caches";
       actions.push({
         id: "scan-disk-usage",
         description:
-          "Run the `disk-usage` command for a bounded depth-1 scan of well-known hot spots (caches, Library, home).",
+          prefix === WINDOWS_HOST_PREFIX
+            ? "Run sysdiag disk-usage in a native Windows bun installation, or open Settings > System > Storage. disk-usage run from WSL scans only the Linux side."
+            : `Run the \`disk-usage\` command for a bounded depth-1 scan of well-known hot spots (${hotSpots}), then \`clean\` for regenerable caches.`,
         rank: 4,
         impact: "low",
         requiresConsent: false,
@@ -456,7 +562,7 @@ export function correlateProbes(probes: readonly ProbeResult[], observedAt: stri
     if (volume.capacityBytes !== undefined && volume.capacityBytes < INSTALLER_VOLUME_MAX_BYTES) {
       hypotheses.push({
         id: `volume-remnant.${volume.mount}`,
-        statement: `${volume.mount} is a small (${humanBytes(volume.capacityBytes)}) volume not backed by the system disk — consistent with a leftover installer image or removable device. Eject it if it is not in use.`,
+        statement: `${volume.mount} is a small (${humanBytes(volume.capacityBytes)}) volume not backed by the system disk. This is consistent with a leftover installer image or removable device. Eject it if it is not in use.`,
         confidence: "low",
         supportingObservationIds: [volumeObs],
         contradictingObservationIds: [],
@@ -501,7 +607,7 @@ export function correlateProbes(probes: readonly ProbeResult[], observedAt: stri
       ];
       hypotheses.push({
         id: "sleep-prevention-active",
-        statement: `${names.length} process(es) are actively preventing sleep: ${names.slice(0, 5).join(", ")}. These assertions block idle sleep until released; a stray caffeinate or a misbehaving app is the usual suspect.`,
+        statement: `Processes actively preventing sleep: ${names.length}. Owners: ${names.slice(0, 5).join(", ")}. These assertions block idle sleep until released. A stray caffeinate process or a misbehaving app is a likely cause.`,
         confidence: "high",
         supportingObservationIds: supporting,
         contradictingObservationIds: [],
@@ -512,5 +618,13 @@ export function correlateProbes(probes: readonly ProbeResult[], observedAt: stri
     }
   }
 
-  return { observations, hypotheses, actions, summaryFacts };
+  return {
+    observations,
+    hypotheses: hypotheses.map((hypothesis) => ({
+      ...hypothesis,
+      id: `${prefix}${hypothesis.id}`,
+    })),
+    actions: actions.map((action) => ({ ...action, id: `${prefix}${action.id}` })),
+    summaryFacts,
+  };
 }

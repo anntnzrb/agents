@@ -23,12 +23,18 @@ interface RunOverrides {
   readonly maxOutputBytes?: number;
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly cwd?: string;
+  readonly input?: string;
 }
 
 /** Detect the host without executing a command or reading host-specific files. */
 export function detectPlatform(): PlatformInfo {
   const osPlatform = os.platform();
-  const kind = osPlatform === "darwin" || osPlatform === "linux" ? osPlatform : "other";
+  const kind =
+    osPlatform === "darwin" || osPlatform === "linux"
+      ? osPlatform
+      : osPlatform === "win32"
+        ? "windows"
+        : "other";
   const runtime =
     typeof Bun !== "undefined" ? "bun" : typeof process !== "undefined" ? "node" : "unknown";
   const runtimeVersion =
@@ -180,13 +186,15 @@ export async function runCommand(
     });
   }
 
-  let processHandle: Bun.Subprocess<"ignore", "pipe", "pipe">;
+  let processHandle: Bun.Subprocess<"ignore" | Uint8Array, "pipe", "pipe">;
   try {
     processHandle = Bun.spawn(argv, {
       cwd: options.cwd,
       env: controlledEnvironment(options.env),
+      stdin: options.input === undefined ? "ignore" : new TextEncoder().encode(options.input),
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
   } catch (error) {
     return base({

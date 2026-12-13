@@ -58,7 +58,7 @@ describe("domain and baseline contracts", () => {
 
   test("baseline has a stable shape and one observation timestamp", () => {
     const baseline = collectBaseline();
-    expect(baseline.platform.kind).toMatch(/^(darwin|linux|other)$/);
+    expect(baseline.platform.kind).toMatch(/^(darwin|linux|windows|other)$/);
     expect(baseline.platform.osPlatform.length).toBeGreaterThan(0);
     expect(baseline.platform.architecture.length).toBeGreaterThan(0);
     expect(baseline.probe).toMatchObject({
@@ -570,7 +570,7 @@ describe("injected probe fixtures", () => {
     expect(result).toMatchObject({
       probeId: "battery",
       status: "skipped",
-      reason: "battery probe is only implemented for Darwin and Linux",
+      reason: "battery probe is only implemented for Darwin, Linux, and Windows",
       source: "platform capability",
       active: false,
     });

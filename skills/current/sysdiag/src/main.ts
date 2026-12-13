@@ -19,11 +19,22 @@ import {
   collectNetworkInterfaces,
   collectProcesses,
   collectStorage,
+  collectWindowsDevices,
+  collectWindowsPagefile,
+  collectWindowsPower,
+  collectWindowsRegistry,
+  collectWindowsReliability,
+  collectWindowsSecurity,
+  collectWindowsServices,
+  collectWindowsStartup,
+  collectWindowsStorage,
+  collectWindowsUpdates,
+  collectWindowsWsl,
 } from "./probes.ts";
 import { correlateProbes, humanBytes } from "./correlate.ts";
 import { executeClean, measureCleanTargets, resolveCleanSelection } from "./clean.ts";
 
-const VERSION = "0.3.0";
+const VERSION = "0.4.0";
 const MAX_EXPLAIN_BYTES = 1024 * 1024;
 
 type ReportMode = "snapshot" | "doctor" | "capabilities";
@@ -35,7 +46,18 @@ type ProbeSelection =
   | "network-interfaces"
   | "battery"
   | "processes"
-  | "disk-usage";
+  | "disk-usage"
+  | "windows.pagefile"
+  | "windows.storage"
+  | "windows.power"
+  | "windows.startup"
+  | "windows.services"
+  | "windows.updates"
+  | "windows.security"
+  | "windows.reliability"
+  | "windows.devices"
+  | "windows.registry"
+  | "windows.wsl";
 
 const probeCollectors: Readonly<
   Record<Exclude<ProbeSelection, "all" | "disk-usage">, () => Promise<ProbeResult>>
@@ -46,6 +68,17 @@ const probeCollectors: Readonly<
   "network-interfaces": collectNetworkInterfaces,
   battery: collectBattery,
   processes: collectProcesses,
+  "windows.pagefile": () => collectWindowsPagefile(),
+  "windows.storage": () => collectWindowsStorage(),
+  "windows.power": () => collectWindowsPower(),
+  "windows.startup": () => collectWindowsStartup(),
+  "windows.services": () => collectWindowsServices(),
+  "windows.updates": () => collectWindowsUpdates(),
+  "windows.security": () => collectWindowsSecurity(),
+  "windows.reliability": () => collectWindowsReliability(),
+  "windows.devices": () => collectWindowsDevices(),
+  "windows.registry": () => collectWindowsRegistry(),
+  "windows.wsl": () => collectWindowsWsl(),
 };
 
 const capabilityDefinitions = [
@@ -61,26 +94,29 @@ const capabilityDefinitions = [
     status: "partial",
     cost: "low",
     active: false,
-    description: "Kernel and runtime identity",
+    description:
+      "Kernel, runtime, uptime, operating-system version, boot semantics, and WSL detection",
   },
   {
     id: "cpu-load",
     status: "partial",
     cost: "low",
     active: false,
-    description: "Logical CPU count and load average",
+    description:
+      "CPU counts plus Unix load average; Windows processor queue and instantaneous load samples",
   },
   {
     id: "memory",
     status: "partial",
     cost: "low",
     active: false,
-    description: "Memory totals and available-memory signals",
+    description:
+      "Memory totals plus platform availability signals; Windows commit charge/limit and memory counters",
   },
   {
     id: "processes",
     status: "partial",
-    cost: "low",
+    cost: "medium",
     active: false,
     description:
       "Process ranking by lifetime-average CPU and resident memory, with per-application aggregation; no command arguments exposed",
@@ -98,7 +134,7 @@ const capabilityDefinitions = [
     cost: "low",
     active: false,
     description:
-      "Memory-pressure level, swap usage, and vm_stat counters on Darwin; MemAvailable and swap on Linux",
+      "Darwin memory-pressure level and compression/swap, Linux MemAvailable and swap, Windows commit pressure and paging counters",
   },
   {
     id: "disk-usage",
@@ -106,7 +142,7 @@ const capabilityDefinitions = [
     cost: "high",
     active: false,
     description:
-      "Opt-in bounded depth-1 du scan of well-known hot spots; only via the explicit disk-usage command, never in snapshot",
+      "Opt-in bounded scan of fixed disk-consumption roots using depth-1 du on Darwin/Linux or the filesystem walker on Windows; only via the explicit disk-usage command, never in snapshot",
   },
   {
     id: "correlation",
@@ -119,9 +155,9 @@ const capabilityDefinitions = [
   {
     id: "storage",
     status: "partial",
-    cost: "low",
+    cost: "medium",
     active: false,
-    description: "Filesystem capacity metadata",
+    description: "Filesystem or logical-drive capacity metadata",
   },
   {
     id: "network-interfaces",
@@ -135,7 +171,8 @@ const capabilityDefinitions = [
     status: "partial",
     cost: "low",
     active: false,
-    description: "Battery state when exposed by the operating system",
+    description:
+      "Battery charge, status, and capacity counters when exposed by the operating system",
   },
   {
     id: "power-assertions",
@@ -143,7 +180,7 @@ const capabilityDefinitions = [
     cost: "low",
     active: false,
     description:
-      "Darwin pmset sleep-prevention assertions with owning processes; skipped on other platforms",
+      "Darwin pmset sleep-prevention assertions with owning processes; skipped outside Darwin",
   },
   {
     id: "clean",
@@ -151,7 +188,7 @@ const capabilityDefinitions = [
     cost: "high",
     active: false,
     description:
-      "Explicit remediation command over curated regenerable-cache targets only: dry-run plan by default, deletion or tool execution on explicit target selection; never part of any report",
+      "Explicit remediation command over curated cache and maintenance targets only: dry-run plan by default, deletion or tool execution on explicit target selection; never part of any report",
   },
   {
     id: "system-identity",
@@ -159,21 +196,29 @@ const capabilityDefinitions = [
     cost: "low",
     active: false,
     description:
-      "Distribution id/family, init system (launchd, systemd, others), and Nix store/declarative-system detection; determines valid log, service, and path semantics",
+      "Distribution id/family, init or service manager (launchd, systemd, scm, others), and Nix/declarative-system detection; determines valid log, service, and path semantics",
+  },
+  {
+    id: "windows",
+    status: "partial",
+    cost: "medium",
+    active: false,
+    description:
+      "Windows 10/11 natively (Windows PowerShell 5.1, else PowerShell 7) and the Windows host from inside WSL through interop: every generic collector plus pagefile, storage extras, power/thermal, startup, services, updates/pending reboot, security posture, 7-day reliability event counts, problem devices, registry health signals, and WSL virtual disks. Administrator-only or absent sub-sources report as limited",
   },
   {
     id: "active-network",
     status: "unavailable",
     cost: "high",
     active: true,
-    description: "Network-generating latency and reachability checks are disabled",
+    description: "Network-generating latency and reachability checks are not implemented",
   },
   {
     id: "active-power",
     status: "unavailable",
     cost: "high",
     active: true,
-    description: "Privileged or sustained power sampling is disabled",
+    description: "Privileged or sustained power sampling is not implemented",
   },
 ] as const;
 
@@ -214,6 +259,10 @@ function selectCollectors(
   }
   if (selection === "disk-usage") {
     return Effect.tryPromise(() => collectDiskUsage().then((result) => [result]));
+  }
+  if (selection === "storage" && process.platform === "win32") {
+    // On Windows the storage question also covers system files and disk health.
+    return Effect.tryPromise(() => Promise.all([collectStorage(), collectWindowsStorage()]));
   }
   return Effect.tryPromise(() => probeCollectors[selection]().then((result) => [result]));
 }
@@ -473,6 +522,16 @@ const app = Command.make("sysdiag").pipe(
     alias("battery", "battery"),
     alias("processes", "processes"),
     alias("disk-usage", "disk-usage"),
+    alias("pagefile", "windows.pagefile"),
+    alias("power", "windows.power"),
+    alias("startup", "windows.startup"),
+    alias("services", "windows.services"),
+    alias("updates", "windows.updates"),
+    alias("security", "windows.security"),
+    alias("reliability", "windows.reliability"),
+    alias("devices", "windows.devices"),
+    alias("registry", "windows.registry"),
+    alias("wsl", "windows.wsl"),
   ]),
 );
 

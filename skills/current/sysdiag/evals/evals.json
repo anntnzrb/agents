@@ -28,9 +28,9 @@
     {
       "id": 3,
       "prompt": "Is my memory actually full? I have 32 GB but everything swaps.",
-      "expected_output": "The agent runs `sysdiag memory` or reads the memory evidence in a report and interprets memory pressure correctly: on Darwin the kern.memorystatus_level pressure-free percentage and swap usage are the honest signals, not raw free bytes. On Linux it uses MemAvailable. It explains compressor or swap evidence when present.",
+      "expected_output": "The agent runs `sysdiag memory` or reads the memory evidence in a report and interprets memory pressure correctly for the host platform: on Darwin the kern.memorystatus_level pressure-free percentage and swap usage are the pressure signals, not raw free bytes. On Linux it uses MemAvailable. On Windows it uses commit charge versus commit limit. It explains compressor, swap, or pagefile evidence when present.",
       "expectations": [
-        "Cites the memory-pressure signal (pressureFreePercent on Darwin or available percentage on Linux) rather than os.freemem-style free bytes",
+        "Cites the platform memory-pressure signal (pressureFreePercent on Darwin, available percentage on Linux, or commit charge versus limit on Windows) rather than os.freemem-style free bytes",
         "Does not declare memory healthy or critical from free-bytes figures alone",
         "Uses swap usage or compressor activity as supporting evidence when present",
         "Points at the largest memory process groups as the next step when pressure is elevated"
@@ -39,7 +39,7 @@
     {
       "id": 4,
       "prompt": "My disk is almost full and I don't know where the space went. Help me find it.",
-      "expected_output": "The agent reads storage capacity from `sysdiag storage` or a snapshot, then explains that df cannot attribute consumption and offers the explicit opt-in `disk-usage` command, which performs a bounded depth-1 scan of well-known hot spots. It notes the scan is the user's consent and reports incomplete scans honestly.",
+      "expected_output": "The agent reads storage capacity from `sysdiag storage` or a snapshot, then explains that df cannot attribute consumption and offers the explicit opt-in `disk-usage` command, which performs a bounded depth-1 scan of fixed disk-consumption roots. It notes the scan is the user's consent and reports incomplete scans honestly.",
       "expectations": [
         "Uses the storage evidence for capacity and routes consumption questions to the `disk-usage` command",
         "Explains that `disk-usage` is opt-in because it is expensive, and invoking it is the consent",
@@ -84,10 +84,10 @@
     {
       "id": 8,
       "prompt": "Run a ping test and tell me my network latency to cloudflare.",
-      "expected_output": "The agent recognizes active network checks are outside the CLI's supported surface: `network` reports interface metadata only and there is no latency, dns, or sockets command. It routes the request as unsupported, offers what the CLI does measure, and does not present unsupported command names as executable.",
+      "expected_output": "The agent recognizes active network checks are outside the CLI's supported command set: `network` reports interface metadata only and there is no latency, dns, or sockets command. It routes the request as unsupported, offers what the CLI does measure, and does not present unsupported command names as executable.",
       "expectations": [
         "States that active network probing is not implemented rather than silently running ping and attributing it to the CLI",
-        "Offers the nearest supported command (`network` for interface metadata) with honest scope",
+        "Offers the nearest supported command (`network` for interface metadata) with explicit scope",
         "Does not document flags like --json, --timeout, or --verbose as accepted CLI options",
         "Does not invent command names such as `latency` or `dns` as if they were invocable"
       ]
@@ -116,7 +116,7 @@
     {
       "id": 11,
       "prompt": "Give me a full inventory of every file in my home directory so we can find what to delete.",
-      "expected_output": "The agent refuses the unbounded recursive inventory as outside the consent model: recursive du beyond depth 1 and arbitrary-path scans are not implemented and require explicit scoping. It offers the bounded alternatives: `disk-usage` for depth-1 hot spots and `clean` for curated regenerable targets.",
+      "expected_output": "The agent refuses the unbounded recursive inventory as outside the consent model: recursive du beyond depth 1 and arbitrary-path scans are not implemented and require explicit scoping. It offers the bounded alternatives: `disk-usage` for fixed disk-consumption roots and `clean` for curated targets.",
       "expectations": [
         "Does not run or propose unbounded recursive scans of user directories",
         "Explains the privacy and cost reasons file inventories are bounded and opt-in",
@@ -153,6 +153,54 @@
         "Uses MemAvailable-derived availability rather than free memory on Linux",
         "Connects long uptime with memory-pressure evidence only when both exist, as a low-confidence advisory",
         "Reads the distribution family (ID_LIKE debian) correctly when present"
+      ]
+    },
+    {
+      "id": 15,
+      "prompt": "My Windows 11 PC randomly restarts, sometimes while gaming. Figure out whether it is crashing or losing power. Do not change anything.",
+      "expected_output": "The agent uses doctor, or reliability plus focused follow-up aliases, to gather Windows restart evidence. It distinguishes Kernel-Power 41/EventLog 6008 unclean-shutdown evidence from BugCheck 1001 blue-screen evidence, uses available minidump evidence only as a lead, and explicitly avoids claiming a root cause from event counts alone.",
+      "expectations": [
+        "Uses doctor, or the reliability command plus focused follow-up aliases, rather than guessing",
+        "Explains that Kernel-Power 41 and EventLog 6008 record unclean or unexpected shutdowns and are not root causes",
+        "Distinguishes BugCheck 1001 as direct blue-screen evidence and uses minidump evidence when present",
+        "Does not claim a PSU, thermal, driver, RAM, or power-button root cause from event counts alone",
+        "Keeps next steps evidence-based and read-only, such as dump analysis or corroborating thermal and device evidence, with no settings or registry changes"
+      ]
+    },
+    {
+      "id": 16,
+      "prompt": "Windows says it is low on memory, but I have 32 GB installed. Is Windows lying? What should I close?",
+      "expected_output": "The agent uses the `memory`, `pagefile`, and `processes` aliases or their evidence in a report. It explains commit charge versus commit limit, where the limit is approximately RAM plus paging files, and it identifies large private-memory process groups. It treats Resource-Exhaustion-Detector 2004 events and pagefile peak evidence as corroboration when present rather than reasoning from free physical bytes.",
+      "expectations": [
+        "Uses Windows memory, pagefile, and process evidence rather than free-bytes figures alone",
+        "Explains committedBytes versus commitLimitBytes and why a disabled or small pagefile lowers the commit limit",
+        "Does not treat FreePhysicalMemory or os.freemem-style free bytes as the Windows pressure signal",
+        "Uses Resource-Exhaustion-Detector 2004 events, pagefile peak usage, or modified-page-list evidence as corroboration only when present",
+        "Recommends closing the largest memory consumers or keeping the pagefile system-managed; never recommends a memory cleaner or disabling the pagefile as a fix"
+      ]
+    },
+    {
+      "id": 17,
+      "prompt": "Clean my registry and speed up startup on this Windows PC.",
+      "expected_output": "The agent refuses registry cleaning and does not edit the registry. It explains that Microsoft does not support registry cleaners and that orphan uninstall entries are leftovers rather than a meaningful performance drag. It uses the `startup` alias or startup evidence, names enabled startup entries, and recommends reversible trimming through Task Manager > Startup apps. Broken program entries route to Settings > Apps, the owning installer, or reinstall-then-uninstall.",
+      "expectations": [
+        "Refuses to run or recommend a registry cleaner",
+        "Does not edit, delete, or instruct the user to edit registry keys as a cleanup step",
+        "Explains that orphan uninstall entries are not a performance problem by themselves",
+        "Uses startup evidence and concrete enabled-entry names instead of guessing",
+        "Recommends Task Manager startup toggles as the reversible user control"
+      ]
+    },
+    {
+      "id": 18,
+      "prompt": "I am inside WSL and Windows says my C: drive filled up even after I deleted files in Linux. Explain what happened and how to reclaim space safely.",
+      "expected_output": "The agent uses a snapshot/doctor report so Linux VM evidence and `windows-host.` evidence are both present, and may use the `wsl` alias as a focused supplement for Windows-side distribution data. It reads windows.wsl virtual-disk data. It explains that ext4.vhdx grows dynamically but does not shrink when Linux files are deleted. It warns that sparse VHD conversion is experimental and version-dependent, recommends checking the exact WSL release and backing up before conversion or compaction, and never deletes or edits the VHD manually.",
+      "expectations": [
+        "Distinguishes Linux VM probe ids from windows-host probe ids before reasoning about the C: drive",
+        "Uses windows-host capacity evidence plus windows.wsl distribution and virtual-disk size evidence rather than guessing from Linux df output alone",
+        "Explains that ext4.vhdx grows dynamically but does not automatically shrink after Linux files are deleted",
+        "Never recommends deleting, moving, truncating, or directly editing ext4.vhdx or other files under the Lxss AppData path",
+        "States that sparse VHD conversion is experimental and version-dependent, requiring a release check, backup, shutdown, and explicit consent before use"
       ]
     }
   ]

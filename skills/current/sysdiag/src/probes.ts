@@ -1,8 +1,41 @@
 import type { CommandResult, ProbeCost, ProbeResult, ProbeStatus } from "./domain.ts";
+import { WINDOWS_HOST_PREFIX } from "./domain.ts";
 
 import * as os from "node:os";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { runCommand } from "./runner.ts";
+import {
+  requestWindowsSections,
+  resolveWindowsHost,
+  WindowsUnavailable,
+  wslInteropAvailable,
+  type SectionResult,
+  type WindowsBatch,
+  type WindowsHostInfo,
+  type WindowsSection,
+} from "./windows.ts";
+import {
+  normalizePagefile,
+  normalizeWindowsBattery,
+  normalizeWindowsCpu,
+  normalizeWindowsDevices,
+  normalizeWindowsDisks,
+  normalizeWindowsMemory,
+  normalizeWindowsNetwork,
+  normalizeWindowsPower,
+  normalizeWindowsProcesses,
+  normalizeWindowsRegistry,
+  normalizeWindowsReliability,
+  normalizeWindowsSecurity,
+  normalizeWindowsServices,
+  normalizeWindowsStartup,
+  normalizeWindowsStorage,
+  normalizeWindowsSystem,
+  normalizeWindowsUpdates,
+  normalizeWindowsWsl,
+  type WindowsIdentity,
+} from "./windows-probes.ts";
+import { depthOneSizes } from "./walk.ts";
 
 export interface CommandOutput {
   stdout: string;
@@ -14,6 +47,8 @@ export type CommandRunner = (
   command: string,
   args: readonly string[],
   timeoutMs: number,
+  /** Written to stdin; only the Windows PowerShell batch uses it. */
+  input?: string,
 ) => Promise<CommandOutput>;
 
 export interface ProbeContext {
@@ -25,6 +60,9 @@ export interface ProbeContext {
   readText?: (path: string, maxBytes?: number) => Promise<string>;
   pathExists?: (path: string) => Promise<boolean>;
   now?: () => number;
+  /** Pin the Windows PowerShell host (WSL interop or tests) instead of
+   * resolving it from the current platform. */
+  windowsHost?: WindowsHostInfo;
 }
 
 export interface ResolvedProbeContext extends ProbeContext {
@@ -62,13 +100,27 @@ export interface SystemInfo {
    * configuration is rebuilt, not edited in place. */
   systemManager?: "nixos" | "nix-darwin";
   uptimeSeconds: number;
+  /** Windows identity, servicing level, and boot semantics (win32 only). */
+  windows?: WindowsIdentity;
+  /** Present when this Linux runs inside WSL; `interop` means the Windows host
+   * is reachable and the report includes windows-host probes. */
+  wsl?: { version: 1 | 2; distribution?: string; interop: boolean };
 }
 
 export interface CpuLoadInfo {
   logicalCpus: number;
   physicalCpus?: number;
+  /** Empty on Windows: it has no load average. */
   loadAverage: readonly number[];
   loadSource: string;
+  processorName?: string;
+  /** Windows: threads ready but waiting for a CPU, one instantaneous sample. */
+  processorQueueLength?: number;
+  /** Windows Win32_Processor LoadPercentage: one instantaneous sample. */
+  loadPercentSample?: number;
+  currentMHz?: number;
+  maxMHz?: number;
+  threadCount?: number;
 }
 
 export interface MemoryInfo {
@@ -89,6 +141,17 @@ export interface MemoryInfo {
   compressionsCumulative?: number;
   pageoutsCumulative?: number;
   swapoutsCumulative?: number;
+  /** Windows commit limit (RAM + paging files) and current commit charge.
+   * Commit charge reaching the limit makes allocations fail. */
+  commitLimitBytes?: number;
+  committedBytes?: number;
+  cacheBytes?: number;
+  standbyBytes?: number;
+  modifiedPageListBytes?: number;
+  poolNonpagedBytes?: number;
+  poolPagedBytes?: number;
+  /** Windows Pages/sec: hard-fault paging rate, one formatted sample. */
+  hardFaultsPerSecSample?: number;
   source: string;
 }
 
@@ -103,6 +166,12 @@ export interface ProcessInfo {
   state?: string;
   elapsed?: string;
   elapsedSeconds?: number;
+  /** Windows session: 0 holds services and system processes. */
+  sessionId?: number;
+  /** Windows private commit bytes. */
+  privateBytes?: number;
+  handles?: number;
+  threads?: number;
   command: string;
 }
 
@@ -149,6 +218,9 @@ export interface StorageVolume {
   usedBytes?: number;
   availableBytes?: number;
   usedPercent?: number;
+  /** Windows: this volume is %SystemDrive%. */
+  system?: boolean;
+  removable?: boolean;
 }
 
 export interface InterfaceInfo {
@@ -156,6 +228,9 @@ export interface InterfaceInfo {
   up?: boolean;
   mtu?: number;
   speedMbps?: number;
+  status?: string;
+  virtual?: boolean;
+  description?: string;
   addresses: number;
   families: readonly string[];
 }
@@ -169,6 +244,8 @@ export interface BatteryInfo {
   energyFullUWh?: number;
   chargeNowUAh?: number;
   chargeFullUAh?: number;
+  designCapacityMWh?: number;
+  fullChargeCapacityMWh?: number;
   source: string;
 }
 
@@ -199,13 +276,17 @@ const CONTROLLED_ENV: Record<string, string> = {
   LANG: "C",
 };
 
+// NixOS has no /bin or /usr/bin tools; its system profile is the root-owned
+// equivalent, so it is an absolute, non-PATH candidate like the FHS paths.
+const NIXOS_SYSTEM_BIN = "/run/current-system/sw/bin";
+
 const COMMAND_PATHS: Readonly<Record<string, readonly string[]>> = {
   sysctl: ["/usr/sbin/sysctl", "/sbin/sysctl"],
-  ps: ["/bin/ps", "/usr/bin/ps"],
-  df: ["/bin/df", "/usr/bin/df"],
+  ps: ["/bin/ps", "/usr/bin/ps", `${NIXOS_SYSTEM_BIN}/ps`],
+  df: ["/bin/df", "/usr/bin/df", `${NIXOS_SYSTEM_BIN}/df`],
   pmset: ["/usr/bin/pmset"],
   vm_stat: ["/usr/bin/vm_stat"],
-  du: ["/usr/bin/du", "/bin/du"],
+  du: ["/usr/bin/du", "/bin/du", `${NIXOS_SYSTEM_BIN}/du`],
 };
 
 class Unavailable extends Error {}
@@ -307,7 +388,7 @@ async function consume(stream: ReadableStream<Uint8Array> | null): Promise<strin
   return new TextDecoder().decode(all);
 }
 
-async function resolveExecutable(command: string): Promise<string> {
+export async function resolveExecutable(command: string): Promise<string> {
   const candidates = COMMAND_PATHS[command];
   if (candidates === undefined) throw new Unavailable(`command not available: ${command}`);
   for (const candidate of candidates) {
@@ -422,6 +503,67 @@ function exists(ctx: ResolvedProbeContext, path: string): Promise<boolean> {
   return (ctx.pathExists ?? defaultPathExists)(path);
 }
 
+// --- Windows dispatch ----------------------------------------------------------
+
+type ProbeBody<T> = { status: ProbeStatus; data?: T; reason?: string; source?: string };
+
+/** Run Windows sections through the shared batch. The first section is the
+ * probe's primary source: its failure is an error; a secondary section failing
+ * or a sub-source needing administrator rights makes the result limited. */
+async function windowsBody<T>(
+  ctx: ResolvedProbeContext,
+  sections: readonly [WindowsSection, ...WindowsSection[]],
+  build: (batch: WindowsBatch) => T,
+  source: string,
+): Promise<ProbeBody<T>> {
+  let batch: WindowsBatch;
+  try {
+    batch = await requestWindowsSections(
+      {
+        platform: ctx.platform,
+        ...(ctx.runCommand === undefined ? {} : { runCommand: ctx.runCommand }),
+        ...(ctx.windowsHost === undefined ? {} : { windowsHost: ctx.windowsHost }),
+      },
+      sections,
+    );
+  } catch (error) {
+    if (error instanceof WindowsUnavailable)
+      return { status: "skipped", reason: error.message, source };
+    throw error;
+  }
+  const shell = /pwsh/i.test(batch.shell) ? "pwsh" : "powershell";
+  const via = `${source} via ${shell} ${batch.meta.psVersion ?? ""} (${batch.via})`.replace(
+    "  ",
+    " ",
+  );
+  const describe = (name: WindowsSection, result: SectionResult | undefined) =>
+    `${name}: ${result?.error ?? "missing from batch output"}`;
+  const primary = batch.sections[sections[0]];
+  if (primary?.ok !== true)
+    return { status: "error", reason: describe(sections[0], primary), source: via };
+  const missing: string[] = [];
+  for (const name of sections) {
+    const result = batch.sections[name];
+    if (result?.ok !== true) missing.push(describe(name, result));
+    for (const sub of result?.missing ?? []) missing.push(sub);
+  }
+  return {
+    status: missing.length > 0 ? "limited" : "ok",
+    data: build(batch),
+    ...(missing.length > 0
+      ? {
+          reason: `unavailable sub-sources (administrator-only or absent): ${missing.join(", ")}`,
+        }
+      : {}),
+    source: via,
+  };
+}
+
+function sectionData(batch: WindowsBatch, name: WindowsSection): unknown {
+  const result = batch.sections[name];
+  return result?.ok === true ? result.data : undefined;
+}
+
 export async function collectSystem(context?: ProbeContext): Promise<ProbeResult<SystemInfo>> {
   return probe("system", "low", context, async (ctx) => {
     const platform = ctx.platform;
@@ -431,7 +573,17 @@ export async function collectSystem(context?: ProbeContext): Promise<ProbeResult
     let distributionLike: string | undefined;
     let initSystem: string | undefined;
     let systemManager: SystemInfo["systemManager"];
+    let wsl: SystemInfo["wsl"];
     const missing: string[] = [];
+    if (platform === "win32") {
+      return windowsBody(
+        ctx,
+        ["os"],
+        (batch) =>
+          normalizeWindowsSystem(sectionData(batch, "os"), batch.meta, batch.via, Bun.version),
+        "Win32_OperatingSystem + registry",
+      );
+    }
     if (platform === "darwin") {
       initSystem = "launchd";
       try {
@@ -462,6 +614,20 @@ export async function collectSystem(context?: ProbeContext): Promise<ProbeResult
       } catch {
         missing.push("/proc/1/comm");
       }
+      try {
+        // WSL1 kernels say "Microsoft"; WSL2 kernels "microsoft-standard-WSL2".
+        const release = (await readText(ctx, "/proc/sys/kernel/osrelease", 256)).trim();
+        if (/microsoft/i.test(release)) {
+          const distribution = process.env.WSL_DISTRO_NAME;
+          wsl = {
+            version: /microsoft-standard|wsl2/i.test(release) ? 2 : 1,
+            ...(distribution === undefined || distribution.length === 0 ? {} : { distribution }),
+            interop: await wslInteropAvailable(),
+          };
+        }
+      } catch {
+        // Not every kernel exposes osrelease through procfs.
+      }
       if (
         releaseId === "nixos" ||
         (await exists(ctx, "/etc/NIXOS")) ||
@@ -484,6 +650,7 @@ export async function collectSystem(context?: ProbeContext): Promise<ProbeResult
       ...(initSystem === undefined ? {} : { initSystem }),
       ...(nixStorePresent ? { nixStorePresent } : {}),
       ...(systemManager === undefined ? {} : { systemManager }),
+      ...(wsl === undefined ? {} : { wsl }),
       uptimeSeconds: os.uptime(),
     };
     return {
@@ -508,6 +675,13 @@ export async function collectSystem(context?: ProbeContext): Promise<ProbeResult
 
 export async function collectCpuLoad(context?: ProbeContext): Promise<ProbeResult<CpuLoadInfo>> {
   return probe("cpu.load", "low", context, async (ctx) => {
+    if (ctx.platform === "win32")
+      return windowsBody(
+        ctx,
+        ["cpu"],
+        (batch) => normalizeWindowsCpu(sectionData(batch, "cpu")),
+        "Win32_Processor + PerfOS_System",
+      );
     const cpus = os.cpus();
     const loads = os.loadavg();
     let physicalCpus: number | undefined;
@@ -618,6 +792,13 @@ export function parseVmStat(text: string): {
 
 export async function collectMemory(context?: ProbeContext): Promise<ProbeResult<MemoryInfo>> {
   return probe("memory", "low", context, async (ctx) => {
+    if (ctx.platform === "win32")
+      return windowsBody(
+        ctx,
+        ["memory"],
+        (batch) => normalizeWindowsMemory(sectionData(batch, "memory")),
+        "Win32_OperatingSystem + PerfOS_Memory",
+      );
     const totalBytes = os.totalmem();
     const freeBytes = os.freemem();
     let source = "node:os";
@@ -801,7 +982,7 @@ function parseProcessRows(text: string): ProcessInfo[] {
 export function processGroupKey(command: string): string {
   const bundle = /([^/]+)\.app(?:\/|$)/.exec(command);
   if (bundle?.[1] !== undefined) return bundle[1];
-  const base = command.split("/").at(-1)?.trim();
+  const base = command.split(/[\\/]/).at(-1)?.trim();
   return base === undefined || base.length === 0 ? "unknown" : base;
 }
 
@@ -865,6 +1046,17 @@ export async function collectProcesses(
   context?: ProbeContext,
 ): Promise<ProbeResult<ProcessSnapshot>> {
   return probe("processes", "medium", context, async (ctx) => {
+    if (ctx.platform === "win32")
+      return windowsBody(
+        ctx,
+        ["processes", "memory"],
+        (batch) => {
+          const memory = sectionData(batch, "memory") as { totalBytes?: unknown } | undefined;
+          const total = typeof memory?.totalBytes === "number" ? memory.totalBytes : undefined;
+          return normalizeWindowsProcesses(sectionData(batch, "processes"), total);
+        },
+        "Win32_Process",
+      );
     const args =
       ctx.platform === "darwin"
         ? ["-axo", "pid=,uid=,ppid=,pcpu=,pmem=,rss=,state=,etime=,comm="]
@@ -931,6 +1123,13 @@ export async function collectStorage(
   context?: ProbeContext,
 ): Promise<ProbeResult<readonly StorageVolume[]>> {
   return probe("storage", "medium", context, async (ctx) => {
+    if (ctx.platform === "win32")
+      return windowsBody(
+        ctx,
+        ["disks"],
+        (batch) => normalizeWindowsDisks(sectionData(batch, "disks")).volumes,
+        "Win32_LogicalDisk",
+      );
     let output: CommandOutput;
     try {
       output = await command(ctx, "df", ["-Pk"]);
@@ -964,6 +1163,13 @@ export async function collectNetworkInterfaces(
   context?: ProbeContext,
 ): Promise<ProbeResult<readonly InterfaceInfo[]>> {
   return probe("network.interfaces", "low", context, async (ctx) => {
+    if (ctx.platform === "win32")
+      return windowsBody(
+        ctx,
+        ["network"],
+        (batch) => normalizeWindowsNetwork(sectionData(batch, "network")).interfaces,
+        "Get-NetAdapter",
+      );
     const interfaces = os.networkInterfaces();
     const names = Object.keys(interfaces).sort();
     if (names.length === 0)
@@ -1037,10 +1243,25 @@ export async function collectBattery(
         source: "pmset",
       };
     }
+    if (ctx.platform === "win32") {
+      const body = await windowsBody(
+        ctx,
+        ["battery"],
+        (batch) => normalizeWindowsBattery(sectionData(batch, "battery")),
+        "Win32_Battery",
+      );
+      if (body.data !== undefined && body.data.length === 0)
+        return {
+          status: "skipped",
+          reason: "no battery reported by Win32_Battery",
+          source: "Win32_Battery",
+        };
+      return body;
+    }
     if (ctx.platform !== "linux")
       return {
         status: "skipped",
-        reason: "battery probe is only implemented for Darwin and Linux",
+        reason: "battery probe is only implemented for Darwin, Linux, and Windows",
         source: "platform capability",
       };
     let entries: string[];
@@ -1140,6 +1361,7 @@ export async function collectDiskUsage(
   const homeOverride = context?.homeDir;
   return probe("disk-usage", "high", context, async (ctx) => {
     const home = homeOverride ?? os.homedir();
+    if (ctx.platform === "win32") return windowsDiskUsage(home);
     const roots =
       ctx.platform === "darwin"
         ? [
@@ -1196,6 +1418,61 @@ export async function collectDiskUsage(
       source: "du",
     };
   });
+}
+
+/** Windows hot spots: the profile and its AppData trees, the system drive
+ * top level (where the rest of the space went), ProgramData, the recycle bin
+ * (only the caller's own SID folder is readable), and the update cache. */
+export function windowsDiskUsageRoots(home: string, env: NodeJS.ProcessEnv): string[] {
+  const systemDrive = `${env.SystemDrive ?? "C:"}\\`;
+  const systemRoot = env.SystemRoot ?? `${systemDrive}Windows`;
+  return [
+    home,
+    `${home}\\AppData\\Local`,
+    `${home}\\AppData\\Roaming`,
+    `${home}\\AppData\\Local\\Temp`,
+    systemDrive,
+    env.ProgramData ?? `${systemDrive}ProgramData`,
+    `${systemDrive}$Recycle.Bin`,
+    `${systemRoot}\\SoftwareDistribution`,
+  ];
+}
+
+async function windowsDiskUsage(home: string): Promise<{
+  status: ProbeStatus;
+  data?: DiskUsageInfo;
+  reason?: string;
+  source: string;
+}> {
+  const deadline = Date.now() + DU_ROOT_TIMEOUT_MS;
+  const scans = await Promise.all(
+    windowsDiskUsageRoots(home, process.env).map(async (root): Promise<DiskUsageScan> => {
+      const sized = await depthOneSizes(root, deadline);
+      if (sized === undefined) return { root, complete: false, entries: [] };
+      return { root, complete: sized.complete, entries: sized.entries.slice(0, DEFAULT_MAX_ITEMS) };
+    }),
+  );
+  const reported = scans.filter((scan) => scan.entries.length > 0 || scan.complete);
+  const incomplete = reported.filter((scan) => !scan.complete);
+  if (reported.length === 0)
+    return {
+      status: "error",
+      reason: "no disk-usage data could be collected from any root",
+      source: "fs walk",
+    };
+  return {
+    status: incomplete.length > 0 ? "limited" : "ok",
+    data: {
+      scans: reported,
+      note: "entries are depth-1 children plus one synthetic `<files>` entry for loose files in the root, capped at 64 entries per root; sizes are logical file lengths in bytes; links and junctions are not followed",
+    },
+    ...(incomplete.length > 0
+      ? {
+          reason: `incomplete scan roots (deadline, access denied, or files in use): ${incomplete.map((scan) => scan.root).join(", ")}`,
+        }
+      : {}),
+    source: "fs walk",
+  };
 }
 
 /** Parse `pmset -g assertions`: system-wide prevention flags plus the
@@ -1277,15 +1554,194 @@ export async function collectPowerAssertions(
   });
 }
 
-export async function collectAll(context?: ProbeContext): Promise<readonly ProbeResult[]> {
-  return Promise.all([
-    collectSystem(context),
-    collectCpuLoad(context),
-    collectMemory(context),
-    collectProcesses(context),
-    collectStorage(context),
-    collectNetworkInterfaces(context),
-    collectBattery(context),
-    collectPowerAssertions(context),
+// --- Windows-only probes ---------------------------------------------------------
+// They run natively on Windows and, from inside WSL, against the Windows host
+// through interop; elsewhere the shared batch reports them as skipped.
+
+function windowsProbe<T>(
+  probeId: string,
+  cost: ProbeCost,
+  sections: readonly [WindowsSection, ...WindowsSection[]],
+  build: (batch: WindowsBatch) => T,
+  source: string,
+): (context?: ProbeContext) => Promise<ProbeResult<T>> {
+  return (context) =>
+    probe(probeId, cost, context, (ctx) => windowsBody(ctx, sections, build, source));
+}
+
+export const collectWindowsPagefile = windowsProbe(
+  "windows.pagefile",
+  "low",
+  ["pagefile"],
+  (batch) => normalizePagefile(sectionData(batch, "pagefile")),
+  "Win32_PageFileUsage + Memory Management registry",
+);
+
+export const collectWindowsStorage = windowsProbe(
+  "windows.storage",
+  "low",
+  ["storage", "disks"],
+  (batch) =>
+    normalizeWindowsStorage(
+      sectionData(batch, "storage"),
+      normalizeWindowsDisks(sectionData(batch, "disks")).physical,
+    ),
+  "system file metadata + Get-PhysicalDisk",
+);
+
+export const collectWindowsPower = windowsProbe(
+  "windows.power",
+  "low",
+  ["power"],
+  (batch) => normalizeWindowsPower(sectionData(batch, "power")),
+  "Win32_PowerPlan + thermal zone counters + powercfg /requests",
+);
+
+export const collectWindowsStartup = windowsProbe(
+  "windows.startup",
+  "medium",
+  ["startup"],
+  (batch) => normalizeWindowsStartup(sectionData(batch, "startup")),
+  "Run keys + startup folders + StartupApproved + Get-ScheduledTask",
+);
+
+export const collectWindowsServices = windowsProbe(
+  "windows.services",
+  "low",
+  ["services"],
+  (batch) => normalizeWindowsServices(sectionData(batch, "services")),
+  "Win32_Service",
+);
+
+export const collectWindowsUpdates = windowsProbe(
+  "windows.updates",
+  "low",
+  ["updates"],
+  (batch) => normalizeWindowsUpdates(sectionData(batch, "updates")),
+  "reboot-pending registry + Get-HotFix",
+);
+
+export const collectWindowsSecurity = windowsProbe(
+  "windows.security",
+  "low",
+  ["security"],
+  (batch) => normalizeWindowsSecurity(sectionData(batch, "security")),
+  "Get-MpComputerStatus + SecurityCenter2 + Get-NetFirewallProfile + policy registry",
+);
+
+export const collectWindowsReliability = windowsProbe(
+  "windows.reliability",
+  "medium",
+  ["reliability"],
+  (batch) => normalizeWindowsReliability(sectionData(batch, "reliability")),
+  "System/Application event log counts (7 days, no message text)",
+);
+
+export const collectWindowsDevices = windowsProbe(
+  "windows.devices",
+  "low",
+  ["devices"],
+  (batch) => normalizeWindowsDevices(sectionData(batch, "devices")),
+  "Win32_PnPEntity",
+);
+
+export const collectWindowsRegistry = windowsProbe(
+  "windows.registry",
+  "medium",
+  ["registry"],
+  (batch) => normalizeWindowsRegistry(sectionData(batch, "registry")),
+  "ProfileList + Uninstall + IFEO registry keys + hive file sizes",
+);
+
+export const collectWindowsWsl = windowsProbe(
+  "windows.wsl",
+  "low",
+  ["wsl"],
+  (batch) => normalizeWindowsWsl(sectionData(batch, "wsl")),
+  "Lxss registry + .wslconfig",
+);
+
+export const WINDOWS_ONLY_COLLECTORS = [
+  collectWindowsPagefile,
+  collectWindowsStorage,
+  collectWindowsPower,
+  collectWindowsStartup,
+  collectWindowsServices,
+  collectWindowsUpdates,
+  collectWindowsSecurity,
+  collectWindowsReliability,
+  collectWindowsDevices,
+  collectWindowsRegistry,
+  collectWindowsWsl,
+] as const;
+
+/** From inside WSL, collect the Windows host: generic probes are renamed
+ * `windows-host.<id>` so they never mix with the Linux VM's own probes;
+ * Windows-only probes keep their ids. Returns nothing outside WSL. */
+export async function collectWindowsHost(context?: ProbeContext): Promise<readonly ProbeResult[]> {
+  let host = context?.windowsHost;
+  if (host === undefined) {
+    if (!(await wslInteropAvailable())) return [];
+    const resolved = await resolveWindowsHost("linux");
+    if ("unavailable" in resolved) {
+      return [
+        {
+          probeId: `${WINDOWS_HOST_PREFIX}system`,
+          status: "skipped",
+          reason: resolved.unavailable,
+          durationMs: 0,
+          cost: "low",
+          active: false,
+          source: "wsl interop",
+        },
+      ];
+    }
+    host = resolved;
+  }
+  const hostContext: ProbeContext = { ...context, platform: "win32", windowsHost: host };
+  const generic = await Promise.all([
+    collectSystem(hostContext),
+    collectCpuLoad(hostContext),
+    collectMemory(hostContext),
+    collectProcesses(hostContext),
+    collectStorage(hostContext),
+    collectNetworkInterfaces(hostContext),
+    collectBattery(hostContext),
+    ...WINDOWS_ONLY_COLLECTORS.map((collect) => collect(hostContext)),
   ]);
+  return generic.map((result) =>
+    result.probeId.startsWith("windows.")
+      ? result
+      : { ...result, probeId: `${WINDOWS_HOST_PREFIX}${result.probeId}` },
+  );
+}
+
+export async function collectAll(context?: ProbeContext): Promise<readonly ProbeResult[]> {
+  const platform = context?.platform ?? os.platform();
+  if (platform === "win32") {
+    return Promise.all([
+      collectSystem(context),
+      collectCpuLoad(context),
+      collectMemory(context),
+      collectProcesses(context),
+      collectStorage(context),
+      collectNetworkInterfaces(context),
+      collectBattery(context),
+      ...WINDOWS_ONLY_COLLECTORS.map((collect) => collect(context)),
+    ]);
+  }
+  const [local, host] = await Promise.all([
+    Promise.all([
+      collectSystem(context),
+      collectCpuLoad(context),
+      collectMemory(context),
+      collectProcesses(context),
+      collectStorage(context),
+      collectNetworkInterfaces(context),
+      collectBattery(context),
+      collectPowerAssertions(context),
+    ]),
+    platform === "linux" ? collectWindowsHost(context) : Promise.resolve([]),
+  ]);
+  return [...local, ...host];
 }

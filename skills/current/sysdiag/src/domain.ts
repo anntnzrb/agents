@@ -7,7 +7,7 @@ import { Schema } from "effect";
  * without importing a runtime service.
  */
 
-const PlatformKindSchema = Schema.Literals(["darwin", "linux", "other"] as const);
+const PlatformKindSchema = Schema.Literals(["darwin", "linux", "windows", "other"] as const);
 const RuntimeKindSchema = Schema.Literals(["bun", "node", "unknown"] as const);
 const ProbeStatusSchema = Schema.Literals(["ok", "skipped", "limited", "error"] as const);
 const ProbeCostSchema = Schema.Literals(["low", "medium", "high"] as const);
@@ -154,6 +154,8 @@ export interface CommandOptions {
   /** Only allowlisted variables are passed to the child process. */
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly cwd?: string;
+  /** Written to the child's stdin, then closed; stdin is ignored when absent. */
+  readonly input?: string;
 }
 
 export interface BaselineSnapshot {
@@ -162,6 +164,10 @@ export interface BaselineSnapshot {
   readonly probe: ProbeResult;
   readonly limitations: readonly string[];
 }
+
+/** Inside WSL, generic probes that describe the Windows host carry this
+ * prefix (`windows-host.memory`) so they never mix with the Linux VM's. */
+export const WINDOWS_HOST_PREFIX = "windows-host.";
 
 export const DEFAULT_COMMAND_TIMEOUT_MS = 2_000;
 export const DEFAULT_MAX_OUTPUT_BYTES = 256 * 1024;
@@ -176,6 +182,25 @@ export const CONTROLLED_ENV_KEYS = [
   "LANG",
   "LANGUAGE",
   "TZ",
+  // Windows children (PowerShell, Dism, whoami) fail without their system
+  // environment; these carry locations, not secrets.
+  // Executable resolution inside child shells.
+  "PATHEXT",
+  "ComSpec",
+  "SystemRoot",
+  "SystemDrive",
+  "windir",
+  "USERPROFILE",
+  "APPDATA",
+  "LOCALAPPDATA",
+  "ProgramData",
+  "ProgramFiles",
+  "ProgramFiles(x86)",
+  "ProgramW6432",
+  "CommonProgramFiles",
+  "PUBLIC",
+  "NUMBER_OF_PROCESSORS",
+  "PROCESSOR_ARCHITECTURE",
 ] as const;
 
 export type ControlledEnvKey = (typeof CONTROLLED_ENV_KEYS)[number];
