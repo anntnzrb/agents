@@ -140,6 +140,7 @@ providers:
             - medium
             - high
             - xhigh
+            - max
           defaultLevel: xhigh
           requiresEffort: true
         input:
