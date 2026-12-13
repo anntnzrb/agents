@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 
 import { BunServices } from "@effect/platform-bun"
-import { Array as Arr, Effect, Layer, Option } from "effect"
+import { Array as Arr, Effect, Layer, Option, Schema } from "effect"
 import type { FileSystem, Path } from "effect"
 
 import {
@@ -244,4 +244,52 @@ test("cache keys distinguish packages and malformed current links are ignored", 
   )
   const current = await Effect.runPromise(currentCachedPackage(spec, options).pipe(Effect.provide(layer)))
   expect(Option.isNone(current)).toBe(true)
+})
+
+test("Windows resolves native, Node and Bun targets without invoking shell shims or escaping the package", async () => {
+  const home = mkdtempSync(path.join(tmpdir(), "npm-cache-win-"))
+  dirs.push(home)
+  const options = { home, cacheHome: path.join(home, "cache") }
+  const layout = npmCacheLayout(spec, options)
+  const root = path.join(layout.versionsDir, "1.0.0")
+  const pkg = path.join(root, "node_modules/@scope/tool")
+  mkdirSync(path.join(pkg, "bin"), { recursive: true })
+  symlinkSync(root, layout.currentLink, "junction")
+  const host = Host.of({
+    platform: "win32",
+    arch: "x64",
+    pid: 123,
+    uid: -1,
+    home,
+    cacheHome: options.cacheHome,
+    env: {},
+    now: Effect.succeed(0),
+    isPidAlive: () => Effect.succeed(true),
+  })
+  const layer = Layer.mergeAll(BunServices.layer, LinksPosix, Layer.succeed(Host, host))
+  const encode = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
+  const cached = (target: string, content: string, engines = {}) => {
+    writeFileSync(
+      path.join(pkg, "package.json"),
+      Effect.runSync(encode({ name: spec.package, version: "1.0.0", bin: { tool: target }, engines })),
+    )
+    writeFileSync(path.join(pkg, target), content)
+    return Effect.runPromise(
+      currentCachedPackage(spec, options).pipe(Effect.map(Option.getOrUndefined), Effect.provide(layer)),
+    )
+  }
+  const bin = path.join(layout.currentLink, "node_modules/@scope/tool/bin")
+  expect(await cached("bin/tool.exe", "MZ")).toMatchObject({
+    currentBin: path.join(bin, "tool.exe"),
+    leadingArgs: [],
+  })
+  expect(await cached("bin/tool", "#!/usr/bin/env node")).toMatchObject({
+    currentBin: "node",
+    leadingArgs: [path.join(bin, "tool")],
+  })
+  const shebang = await cached("bin/tool.js", "#!/usr/bin/env bun", { node: ">=20" })
+  expect(shebang?.currentBin).toBe("bun")
+  const engine = await cached("bin/tool.js", "Bun.version", { bun: ">=1" })
+  expect(engine?.currentBin).toBe("bun")
+  expect(await cached("../../evil.js", "evil")).toBeUndefined()
 })

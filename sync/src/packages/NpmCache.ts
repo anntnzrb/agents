@@ -1,5 +1,6 @@
 import { Array as Arr, Effect, FileSystem, Option, Path, Schema, String as Str } from "effect"
 
+import { joinPath as join } from "#domain/PathText"
 import { detailFromOutput } from "#domain/ProcessDetail"
 import { Host } from "#platform/Host"
 import { Links } from "#platform/Links"
@@ -35,6 +36,7 @@ export interface PreparedNpmPackage {
   readonly layout: NpmCacheLayout
   readonly resolvedVersion: string
   readonly currentBin: string
+  readonly leadingArgs: readonly string[]
 }
 export class NpmCacheError extends Schema.TaggedError<NpmCacheError, { readonly brand: unique symbol }>()(
   "NpmCacheError",
@@ -64,8 +66,6 @@ const validate = (spec: NpmPackageSpec) => {
   return undefined
 }
 
-const join = (...parts: string[]) => Str.replaceAll(/\/{2,}/gu, "/")(Arr.join(parts, "/"))
-
 export const npmCacheLayout = (spec: NpmPackageSpec, options: PreparePackageOptions): NpmCacheLayout => {
   const toolCache = join(options.cacheHome ?? `${options.home}/.cache`, "npm-tools", spec.tool)
   const key = Str.slice(0, 16)(new Bun.CryptoHasher("sha256").update(spec.package).digest("hex"))
@@ -78,28 +78,69 @@ export const npmCacheLayout = (spec: NpmPackageSpec, options: PreparePackageOpti
     lockFile: join(toolCache, "lock"),
   }
 }
-const binPath = (root: string, bin: string) => `${root}/node_modules/.bin/${bin}`
-const Manifest = Schema.Struct({ name: Schema.String, version: Schema.String })
+const StringMap = Schema.Record(Schema.String, Schema.String)
+const Manifest = Schema.Struct({
+  name: Schema.String,
+  version: Schema.String,
+  bin: Schema.optional(Schema.Union([Schema.String, StringMap])),
+  engines: Schema.optional(StringMap),
+})
 const decodeManifest = Schema.decodeUnknownEffect(Schema.fromJsonString(Manifest))
 
-const executable = Effect.fn("NpmCache.executable")(function* (file: string) {
+type LaunchView = Pick<PreparedNpmPackage, "currentBin" | "leadingArgs">
+
+const bunShebang = Effect.fn("NpmCache.bunShebang")(function* (file: string) {
   const fs = yield* FileSystem.FileSystem
-  const stat = yield* fs.stat(file).pipe(Effect.option)
-  return Option.isSome(stat) && stat.value.type === "File" && (stat.value.mode & 0o111) !== 0
+  return yield* Effect.scoped(
+    Effect.gen(function* () {
+      const handle = yield* fs.open(file)
+      const head = yield* handle.readAlloc(256)
+      return (
+        Option.isSome(head) &&
+        /^#!\s*\/usr\/bin\/env\s+(?:-\S+\s+)*bun\b/u.test(new TextDecoder().decode(head.value))
+      )
+    }),
+  )
 })
-const matches = Effect.fn("NpmCache.matches")(function* (
-  root: string,
+
+// Windows npm shims require a shell. Resolve their target once for both smoke checks and launches.
+const prepared = Effect.fn("NpmCache.prepared")(function* (
   spec: NpmPackageSpec,
+  root: string,
   version: string,
 ) {
   const fs = yield* FileSystem.FileSystem
-  const file = `${root}/node_modules/${spec.package}/package.json`
-  const text = yield* fs.readFileString(file).pipe(Effect.option)
-  if (Option.isNone(text)) {
-    return false
+  const host = yield* Host
+  const directory = join(root, "node_modules", spec.package)
+  const manifest = yield* fs
+    .readFileString(join(directory, "package.json"))
+    .pipe(Effect.flatMap(decodeManifest), Effect.option)
+  if (Option.isNone(manifest) || manifest.value.name !== spec.package || manifest.value.version !== version) {
+    return Option.none<LaunchView>()
   }
-  const manifest = yield* decodeManifest(text.value).pipe(Effect.option)
-  return Option.isSome(manifest) && manifest.value.name === spec.package && manifest.value.version === version
+  if (host.platform !== "win32") {
+    const file = join(root, "node_modules/.bin", spec.bin)
+    const stat = yield* fs.stat(file).pipe(Effect.option)
+    if (Option.isNone(stat) || stat.value.type !== "File" || (stat.value.mode & 0o111) === 0) {
+      return Option.none<LaunchView>()
+    }
+    return Option.some<LaunchView>({ currentBin: file, leadingArgs: [] })
+  }
+  const { bin, engines } = manifest.value
+  const target = typeof bin === "string" ? bin : bin?.[spec.bin]
+  if (target === undefined || target === "" || /:|^[\\/]|(?:^|[\\/])\.\.(?:[\\/]|$)/u.test(target)) {
+    return Option.none<LaunchView>()
+  }
+  const file = join(directory, target)
+  const stat = yield* fs.stat(file).pipe(Effect.option)
+  if (Option.isNone(stat) || stat.value.type !== "File") {
+    return Option.none<LaunchView>()
+  }
+  if (/\.exe$/iu.test(file)) {
+    return Option.some<LaunchView>({ currentBin: file, leadingArgs: [] })
+  }
+  const bun = (engines?.["bun"] !== undefined && engines["node"] === undefined) || (yield* bunShebang(file))
+  return Option.some<LaunchView>({ currentBin: bun ? "bun" : "node", leadingArgs: [file] })
 })
 
 export const currentCachedPackage = Effect.fn("NpmCache.currentCachedPackage")(function* (
@@ -118,15 +159,15 @@ export const currentCachedPackage = Effect.fn("NpmCache.currentCachedPackage")(f
     return Option.none<PreparedNpmPackage>()
   }
   const target = read.value.value
-  const root = path.resolve(path.dirname(layout.currentLink), target)
   const version = path.basename(target)
-  if (!(yield* executable(binPath(root, spec.bin))) || !(yield* matches(root, spec, version))) {
+  const launch = yield* prepared(spec, layout.currentLink, version)
+  if (Option.isNone(launch)) {
     return Option.none<PreparedNpmPackage>()
   }
   return Option.some<PreparedNpmPackage>({
     layout,
     resolvedVersion: version,
-    currentBin: binPath(layout.currentLink, spec.bin),
+    ...launch.value,
   })
 })
 
@@ -173,14 +214,14 @@ const installStage = Effect.fn("NpmCache.installStage")(function* (
   if (!processSucceeded(install)) {
     return yield* fail(`npm install failed: ${detailFromOutput(install.stdout, install.stderr)}`)
   }
-  const binary = binPath(stage, spec.bin)
-  if (!(yield* executable(binary))) {
-    return yield* fail(`installed package has no executable bin: ${spec.bin}`)
+  const launch = yield* prepared(spec, stage, version)
+  if (Option.isNone(launch)) {
+    return yield* fail(`invalid installed package or missing bin: ${spec.package}@${version} (${spec.bin})`)
   }
-  if (!(yield* matches(stage, spec, version))) {
-    return yield* fail(`installed package identity mismatch: ${spec.package}@${version}`)
-  }
-  const smoke = yield* proc.run([binary, "--version"], { cwd: stage, timeoutMs })
+  const smoke = yield* proc.run([launch.value.currentBin, ...launch.value.leadingArgs, "--version"], {
+    cwd: stage,
+    timeoutMs,
+  })
   if (!processSucceeded(smoke)) {
     return yield* fail(
       `installed package smoke check failed: ${detailFromOutput(smoke.stdout, smoke.stderr)}`,
@@ -198,14 +239,12 @@ const ensureInstalled = Effect.fn("NpmCache.ensureInstalled")(function* (
   const path = yield* Path.Path
   const host = yield* Host
   const versionDir = path.join(layout.versionsDir, version)
-  if (yield* executable(binPath(versionDir, spec.bin))) {
-    if (!(yield* matches(versionDir, spec, version))) {
-      return yield* fail(`cached package identity mismatch: ${version}`)
+  if (yield* fs.exists(versionDir)) {
+    const installed = yield* prepared(spec, versionDir, version)
+    if (Option.isNone(installed)) {
+      return yield* fail(`cached package is incomplete or mismatched: ${version}`)
     }
   } else {
-    if (yield* fs.exists(versionDir)) {
-      return yield* fail(`cached package is incomplete: ${version}`)
-    }
     yield* reclaimStages(layout)
     const stage = yield* fs.makeTempDirectory({
       directory: layout.versionsDir,
@@ -298,11 +337,15 @@ const prepareLocked = Effect.fn("NpmCache.prepareLocked")(function* (
   }
   yield* ensureInstalled(spec, layout, version, timeoutMs)
   yield* rotateAndPrune(layout, version, options.running)
-  const currentBin = binPath(layout.currentLink, spec.bin)
-  if (!(yield* executable(currentBin))) {
+  const launch = yield* prepared(spec, layout.currentLink, version)
+  if (Option.isNone(launch)) {
     return yield* fail(`current package has no executable bin: ${spec.bin}`)
   }
-  return { layout, resolvedVersion: version, currentBin }
+  return {
+    layout,
+    resolvedVersion: version,
+    ...launch.value,
+  }
 })
 
 export const prepareNpmPackage = Effect.fn("NpmCache.prepareNpmPackage")(function* (

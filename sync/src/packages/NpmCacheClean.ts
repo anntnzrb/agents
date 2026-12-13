@@ -3,7 +3,7 @@ import { Effect, FileSystem, Option, String as Str } from "effect"
 import { joinPath } from "#domain/PathText"
 import { Host } from "#platform/Host"
 import { Lock } from "#platform/Lock"
-import { Proc } from "#platform/Proc"
+import { Proc, processSucceeded } from "#platform/Proc"
 import { Output } from "#services/Output"
 
 const allocatedBytes = Effect.fn("NpmCacheClean.allocatedBytes")(function* (
@@ -60,6 +60,17 @@ const runClean = Effect.fn("NpmCacheClean.runClean")(function* () {
   return 0
 })
 
+const cachePath = Effect.fn("NpmCacheClean.cachePath")(function* (home?: string) {
+  const host = yield* Host
+  if (host.platform !== "win32") {
+    return joinPath(home ?? host.home, ".npm", "_cacache")
+  }
+  const proc = yield* Proc
+  const config = yield* proc.run(["npm", "config", "get", "cache"], { timeoutMs: 10_000 })
+  const directory = Str.trim(config.stdout)
+  return processSucceeded(config) && directory !== "" ? joinPath(directory, "_cacache") : undefined
+})
+
 export const cleanNpmCache = Effect.fn("NpmCacheClean.cleanNpmCache")(function* (
   options: { readonly home?: string; readonly cacheHome?: string; readonly dryRun?: boolean } = {},
 ) {
@@ -73,7 +84,11 @@ export const cleanNpmCache = Effect.fn("NpmCacheClean.cleanNpmCache")(function* 
     yield* say("skip npm: not installed")
     return 0
   }
-  const cache = joinPath(options.home ?? host.home, ".npm", "_cacache")
+  const cache = yield* cachePath(options.home)
+  if (cache === undefined) {
+    yield* output.err("cannot resolve npm cache directory")
+    return 1
+  }
   const info = yield* fs
     .stat(cache)
     .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(null)))

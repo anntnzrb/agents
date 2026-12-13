@@ -60,7 +60,7 @@ export const launchNpmPackage = Effect.fn("Launch.launchNpmPackage")(function* (
   const prepared = Option.isSome(cached) ? cached.value : yield* prepareNpmPackage(spec, options)
   return {
     executable: prepared.currentBin,
-    args: [...args],
+    args: prepared.leadingArgs.length === 0 ? args : [...prepared.leadingArgs, ...args],
     env: processEnv(host.env, syncEnv.rootEnv, spec.env),
   } satisfies ExecPlan
 })
