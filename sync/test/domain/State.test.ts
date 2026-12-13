@@ -56,3 +56,26 @@ test("wrapper state requires version, defaults entries and keeps absolute unique
   expect(() => decode({ entries: [] })).toThrow()
   expect(() => decode({ version: 2, entries: [] })).toThrow()
 })
+
+test("wrapper state keeps windows drive and UNC paths and drops relative ones", () => {
+  const decoded = Effect.runSync(
+    Schema.decodeEffect(WrapperState)({
+      version: 1,
+      entries: [
+        String.raw`C:\Users\x\b.cmd`,
+        "relative",
+        "C:file",
+        "c:/Users/x/.local/bin/codex.cmd",
+        "/posix",
+        String.raw`\\unc\share`,
+        String.raw`C:\Users\x\b.cmd`,
+      ],
+    }),
+  )
+  expect(normalizeWrapperState(decoded).entries).toEqual([
+    "/posix",
+    String.raw`C:\Users\x\b.cmd`,
+    String.raw`\\unc\share`,
+    "c:/Users/x/.local/bin/codex.cmd",
+  ])
+})

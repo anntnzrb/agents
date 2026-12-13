@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import path from "node:path"
 
 import { Effect } from "effect"
 
@@ -20,7 +21,7 @@ test("host captures the process environment and exposes the clock", async () => 
   expect(result.host.cacheHome).toBe(
     process.env["XDG_CACHE_HOME"] !== undefined && process.env["XDG_CACHE_HOME"] !== ""
       ? process.env["XDG_CACHE_HOME"]
-      : `${result.host.home}/.cache`,
+      : path.join(result.host.home, ".cache"),
   )
   expect(result.host.env).toEqual(process.env)
   expect(result.host.env).not.toBe(process.env)

@@ -1,17 +1,15 @@
 import { Array as Arr, String as Str } from "effect"
 
-/** Join and normalize POSIX path segments without consulting the filesystem. */
+/** Keep native absolute paths distinct from slash-delimited relative state keys. */
 export const joinPath = (...segments: readonly string[]): string => {
+  const first = segments[0] ?? ""
+  const volume = /^(?:[a-z]:(?=[\\/])|\\\\[^\\/]+[\\/][^\\/]+)/iu.exec(first)?.[0]
+  const separator = volume === undefined ? "/" : "\\"
+  const absolute = volume !== undefined || Str.startsWith("/")(first)
   const parts: string[] = []
-  let absolute = false
-  for (const segment of segments) {
-    if (segment === "") {
-      continue
-    }
-    if (parts.length === 0 && Str.startsWith("/")(segment)) {
-      absolute = true
-    }
-    for (const part of Str.split("/")(segment)) {
+  for (const [index, segment] of segments.entries()) {
+    const tail = index === 0 && volume !== undefined ? Str.slice(volume.length)(segment) : segment
+    for (const part of Str.split(tail, volume === undefined ? "/" : /[\\/]/u)) {
       if (part === "" || part === ".") {
         continue
       }
@@ -22,6 +20,6 @@ export const joinPath = (...segments: readonly string[]): string => {
       }
     }
   }
-  const joined = Arr.join("/")(parts)
-  return absolute ? `/${joined}` : joined === "" ? "." : joined
+  const joined = Arr.join(separator)(parts)
+  return absolute ? `${volume ?? ""}${separator}${joined}` : joined === "" ? "." : joined
 }

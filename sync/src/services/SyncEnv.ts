@@ -8,8 +8,7 @@ import {
   syncEnvPaths,
 } from "#domain/Harness"
 import type { Harness, SyncEnvPaths } from "#domain/Harness"
-import type { HostPlatform } from "#domain/HarnessAdapters"
-import { HARNESS_ADAPTERS } from "#domain/HarnessAdapters"
+import { HARNESS_ADAPTERS, HostPlatform } from "#domain/HarnessAdapters"
 import { joinPath } from "#domain/PathText"
 import { Host } from "#platform/Host"
 
@@ -85,11 +84,11 @@ export const loadEnvironment = Effect.fn("SyncEnv.loadEnvironment")(function* (
   platform?: HostPlatform,
 ) {
   const host = yield* Host
-  if (platform === undefined && host.platform !== "darwin" && host.platform !== "linux") {
-    return yield* UnsupportedPlatformError.make({ message: `unsupported platform: ${host.platform}` })
+  const resolvedPlatform = platform ?? host.platform
+  if (!Schema.is(HostPlatform)(resolvedPlatform)) {
+    return yield* UnsupportedPlatformError.make({ message: `unsupported platform: ${resolvedPlatform}` })
   }
   const paths = syncEnvPaths(home)
-  const resolvedPlatform = platform ?? (host.platform === "darwin" ? "darwin" : "linux")
   const rootEnv = yield* loadRootEnv(joinPath(paths.ssotHome, ".env"))
   return {
     paths,

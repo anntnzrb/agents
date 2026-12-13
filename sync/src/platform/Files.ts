@@ -240,7 +240,9 @@ const textMatches = (path: string, content: string, mode: number): boolean => {
   try {
     const metadata = lstatSync(path)
     return (
-      metadata.isFile() && (metadata.mode & 0o777) === mode && readFileSync(path).equals(Buffer.from(content))
+      metadata.isFile() &&
+      (process.platform === "win32" || (metadata.mode & 0o777) === mode) &&
+      readFileSync(path).equals(Buffer.from(content))
     )
   } catch {
     return false

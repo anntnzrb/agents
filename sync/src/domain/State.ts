@@ -3,6 +3,9 @@ import { Array as Arr, Effect, Record as Rec, Schema, String as Str } from "effe
 import { isSafeManagedEntryName } from "#domain/EntryNames"
 import { compareCodePoints } from "#domain/Fingerprint"
 
+const isAbsoluteStatePath = (entry: string): boolean =>
+  Str.startsWith("/")(entry) || /^[a-z]:[\\/]/iu.test(entry) || Str.startsWith(String.raw`\\`)(entry)
+
 const { sort: sortArray } = Arr
 
 export const ManagedEntries = Schema.Array(Schema.String)
@@ -54,7 +57,7 @@ export const normalizeHookState = (
 
 export const normalizeWrapperState = (state: WrapperState): WrapperState => ({
   version: 1,
-  entries: uniqueSorted(Arr.filter<string>((entry) => Str.startsWith("/")(entry))(state.entries)),
+  entries: uniqueSorted(Arr.filter<string>((entry) => isAbsoluteStatePath(entry))(state.entries)),
 })
 
 export interface PreparedHookState {
@@ -82,6 +85,9 @@ export const prepareHookState = (
   }
   const generatedEntries = Arr.filter<string>((entry) => exists(entry))(previous.generatedEntries)
   const shouldSkip = generatedEntries.length === previous.generatedEntries.length
+  // Entries are joined with a forward slash without normalization: both Windows
+  // and POSIX accept it as a separator, and the key stays identical to the one
+  // the fingerprint hash recorded.
   return {
     fingerprint,
     generatedEntries,

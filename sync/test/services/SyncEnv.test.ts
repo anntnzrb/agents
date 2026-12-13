@@ -56,7 +56,7 @@ test("discovers directories including directory links, not ordinary files", asyn
   const root = path.join(dir, "src/agents/harnesses")
   mkdirSync(path.join(root, "codex"), { recursive: true })
   writeFileSync(path.join(root, "claude"), "not a directory")
-  symlinkSync(path.join(root, "codex"), path.join(root, "amp"))
+  symlinkSync(path.join(root, "codex"), path.join(root, "amp"), "junction")
   const env = await Effect.runPromise(fromHome(dir, "linux").pipe(Effect.provide(layer)))
   const ids = Arr.map((harness: (typeof env.harnesses)[number]) => harness.id)(env.harnesses)
   expect(ids).toEqual(["codex", "amp"])

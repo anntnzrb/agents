@@ -31,6 +31,24 @@ test("derives sync paths from the user home", () => {
   })
 })
 
+test("Windows discovery keeps native paths for both npm and static launchers", () => {
+  const home = String.raw`C:\Users\Sync Test`
+  expect(syncEnvPaths(home).managedStateHome).toBe(
+    String.raw`C:\Users\Sync Test\.local\share\agents\sync-managed`,
+  )
+  expect(syncEnvPaths(String.raw`C:\Users\\Old\..\Sync Test/`).ssotHome).toBe(
+    String.raw`C:\Users\Sync Test\src\agents`,
+  )
+  expect(syncEnvPaths(String.raw`\\server\share\user`).runtimeHome).toBe(
+    String.raw`\\server\share\user\.local\share\agents`,
+  )
+  const harnesses = discoverHarnesses(home, ["codex", "devin"], "win32")
+  expect(Arr.map((harness: Harness) => harness.home)(harnesses)).toEqual([
+    String.raw`C:\Users\Sync Test\.codex`,
+    String.raw`C:\Users\Sync Test\.config\devin`,
+  ])
+})
+
 test("discovery follows registry order and ignores unknown directories", () => {
   expect(Arr.map(discoverHarnesses("/home/user", ["pi", "unknown", "codex"], "linux"), (h) => h.id)).toEqual([
     "codex",

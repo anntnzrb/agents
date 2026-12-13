@@ -1,6 +1,6 @@
 import { Schema } from "effect"
 
-export const HostPlatform = Schema.Literals(["darwin", "linux"])
+export const HostPlatform = Schema.Literals(["darwin", "linux", "win32"])
 export type HostPlatform = typeof HostPlatform.Type
 export const HarnessId = Schema.Literals(["amp", "claude", "codex", "devin", "opencode", "pi", "omp"])
 export type HarnessId = typeof HarnessId.Type
@@ -53,7 +53,7 @@ export interface HarnessAdapter {
   readonly hooks?: readonly ExtensionDepsHook[]
 }
 
-const platforms = ["darwin", "linux"] as const
+const platforms = HostPlatform.literals
 export const HARNESS_ADAPTERS: readonly HarnessAdapter[] = [
   {
     id: "codex",

@@ -19,9 +19,6 @@ export class Host extends Context.Service<Host, HostService>()("agents-sync/plat
 
 export const PosixLayer = Layer.sync(Host, () => {
   const env = { ...process.env }
-  if (process.platform !== "darwin" && process.platform !== "linux") {
-    throw new Error(`unsupported platform: ${process.platform}`)
-  }
   const configuredHome = Str.trim(env["HOME"] ?? "")
   const home = configuredHome === "" ? homedir() : configuredHome
   return Host.of({
