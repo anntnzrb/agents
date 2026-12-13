@@ -93,8 +93,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Linux x86-64 and Darwin ARM64 (Apple Silicon), without Intel Macs.
-        os: [ubuntu-24.04, macos-26]
+        os: [ubuntu-24.04, macos-26, windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults:
@@ -108,7 +107,14 @@ jobs:
         with:
           bun-version-file: sync/.bun-version
       - run: bun install --frozen-lockfile
-      - run: bun run gates
+      - if: runner.os != 'Windows'
+        run: bun run gates
+      - if: runner.os == 'Windows'
+        run: >-
+          bun test --timeout 60000 test/integration/Windows.test.ts test/platform/Lock.test.ts
+          test/platform/Links.test.ts test/platform/Host.test.ts test/services/SyncEnv.test.ts
+          test/jobs/PythonEnv.test.ts test/jobs/Update.test.ts test/platform/Exec.test.ts
+          test/domain/Harness.test.ts test/domain/State.test.ts test/jobs/RuntimeRelease.test.ts
 
   skills:
     name: skills (${{ matrix.os }}, shard ${{ matrix.shard.id }})
