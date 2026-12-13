@@ -1,0 +1,28 @@
+[tool.ruff]
+target-version = "py314"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    # COM812 conflicts with ruff-format's multi-line collection layout.
+    "COM812",
+    # Spawning Devin, fake Devin, and runner subprocesses is this tool's core function.
+    "S603",
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.basedpyright]
+typeCheckingMode = "all"
+include = ["scripts", "lib", "tests"]
+extraPaths = ["scripts", "lib"]
+pythonVersion = "3.14"
+pythonPlatform = "All"
