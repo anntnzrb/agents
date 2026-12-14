@@ -8,14 +8,20 @@
 
 Follows the packaging specification from packaging.md:
 - .skill files are zip archives containing the skill folder
-- Excludes common development artifacts (.git, __pycache__, etc.)
-- Excludes the evals/ directory at skill root (packaged separately)
+- Excludes version-control, dependency, cache, environment, and eval artifacts
+- Rejects symlinks and non-regular files without dereferencing them
+- Collects the full file list before opening the archive and removes partial
+  archives when writing fails
 - Validates the skill folder before packaging
 """
 
+import contextlib
 import fnmatch
 import io
+import os
+import stat
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 from typing import Final
@@ -27,11 +33,31 @@ if isinstance(sys.stdout, io.TextIOWrapper):
 if isinstance(sys.stderr, io.TextIOWrapper):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 # Patterns to exclude when packaging skills.
-EXCLUDE_DIRS: Final[set[str]] = {"__pycache__", "node_modules"}
+EXCLUDE_DIRS: Final[set[str]] = {
+    ".git",
+    ".hg",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".svn",
+    ".venv",
+    "__pycache__",
+    "node_modules",
+}
 EXCLUDE_GLOBS: Final[set[str]] = {"*.pyc"}
 EXCLUDE_FILES: Final[set[str]] = {".DS_Store"}
 # Directories excluded only at the skill root (not when nested deeper).
 ROOT_EXCLUDE_DIRS: Final[set[str]] = {"evals"}
+# A root child's archive path is <skill-name>/<child>.
+_ROOT_CHILD_PARTS: Final[int] = 2
+
+
+class _PackageTreeError(Exception):
+    """Raised when the skill tree contains a file that cannot be packaged."""
+
+
+def _is_env_file(name: str) -> bool:
+    """Return True for dotenv files other than the distributable example."""
+    return name == ".env" or (name.startswith(".env.") and name != ".env.example")
 
 
 def should_exclude(rel_path: Path) -> bool:
@@ -44,9 +70,97 @@ def should_exclude(rel_path: Path) -> bool:
     if len(parts) > 1 and parts[1] in ROOT_EXCLUDE_DIRS:
         return True
     name = rel_path.name
-    if name in EXCLUDE_FILES:
+    if name in EXCLUDE_FILES or _is_env_file(name):
         return True
     return any(fnmatch.fnmatch(name, pat) for pat in EXCLUDE_GLOBS)
+
+
+def _excluded_dir(rel_path: Path) -> bool:
+    """Return True for a directory pruned from the archive, by name only."""
+    parts = rel_path.parts
+    return parts[-1] in EXCLUDE_DIRS or (
+        len(parts) == _ROOT_CHILD_PARTS and parts[1] in ROOT_EXCLUDE_DIRS
+    )
+
+
+def _check_tree_entry(path: Path) -> None:
+    """Reject a tree entry that cannot be safely represented in a zip.
+
+    Uses lstat only, so a link is classified without following it.
+    """
+    mode = path.lstat().st_mode
+    if stat.S_ISLNK(mode):
+        msg = f"symlink is not allowed in the skill tree: {path}"
+        raise _PackageTreeError(msg)
+    if stat.S_ISDIR(mode) or stat.S_ISREG(mode):
+        return
+    msg = f"non-regular file is not allowed in the skill tree: {path}"
+    raise _PackageTreeError(msg)
+
+
+def _raise_walk_error(error: OSError) -> None:
+    """Surface os.walk errors instead of silently omitting files."""
+    raise error
+
+
+def _collect_files(skill_dir: Path, skill_filename: Path) -> list[tuple[Path, Path]]:
+    """Collect every includable regular file before opening the archive."""
+    files: list[tuple[Path, Path]] = []
+    for root, dirnames, filenames in os.walk(
+        skill_dir,
+        onerror=_raise_walk_error,
+        followlinks=False,
+    ):
+        root_path = Path(root)
+        # Prune excluded trees before inspecting them: dependency and virtualenv
+        # directories legitimately hold links that never ship.
+        dirnames[:] = [
+            dirname
+            for dirname in dirnames
+            if not _excluded_dir((root_path / dirname).relative_to(skill_dir.parent))
+        ]
+        for dirname in dirnames:
+            _check_tree_entry(root_path / dirname)
+        for filename in filenames:
+            file_path = root_path / filename
+            _check_tree_entry(file_path)
+            arcname = file_path.relative_to(skill_dir.parent)
+            if file_path == skill_filename or should_exclude(arcname):
+                print(f"  Skipped: {arcname}")
+                continue
+            files.append((file_path, arcname))
+    return files
+
+
+def _write_archive(
+    files: list[tuple[Path, Path]], output_path: Path, skill_filename: Path
+) -> bool:
+    """Write the archive atomically; return False after reporting a failure.
+
+    Writes a sibling temp archive and renames it over the target only on
+    success: a failure keeps any previous archive, and the rename swaps an
+    existing link or hard link instead of writing through it.
+    """
+    temp_path: Path | None = None
+    try:
+        output_path.mkdir(parents=True, exist_ok=True)
+        fd, temp_name = tempfile.mkstemp(
+            dir=output_path, prefix=f".{skill_filename.stem}.", suffix=".skill.tmp"
+        )
+        os.close(fd)
+        temp_path = Path(temp_name)
+        with zipfile.ZipFile(temp_path, "w", zipfile.ZIP_DEFLATED) as zipf:
+            for file_path, arcname in files:
+                zipf.write(file_path, arcname)
+                print(f"  Added: {arcname}")
+        _ = temp_path.replace(skill_filename)
+    except (OSError, zipfile.LargeZipFile) as e:
+        if temp_path is not None:
+            with contextlib.suppress(OSError):
+                temp_path.unlink(missing_ok=True)
+        print(f"❌ Error creating .skill file: {e}")
+        return False
+    return True
 
 
 def package_skill(
@@ -63,7 +177,11 @@ def package_skill(
         Path to the created .skill file, or None if error.
 
     """
-    skill_dir = Path(skill_path).resolve()
+    raw_skill_dir = Path(skill_path)
+    if raw_skill_dir.is_symlink():
+        print(f"❌ Error: symlink is not allowed in the skill tree: {raw_skill_dir}")
+        return None
+    skill_dir = raw_skill_dir.resolve()
 
     # Validate skill folder exists
     if not skill_dir.exists():
@@ -74,9 +192,23 @@ def package_skill(
         print(f"❌ Error: Path is not a directory: {skill_dir}")
         return None
 
-    # Validate SKILL.md exists
-    skill_md = skill_dir / "SKILL.md"
-    if not skill_md.exists():
+    # Determine output location
+    skill_name = skill_dir.name
+    output_path = Path(output_dir).resolve() if output_dir else Path.cwd()
+
+    skill_filename = output_path / f"{skill_name}.skill"
+
+    try:
+        files = _collect_files(skill_dir, skill_filename)
+    except _PackageTreeError as e:
+        print(f"❌ Error: {e}")
+        return None
+    except OSError as e:
+        print(f"❌ Error scanning skill files: {e}")
+        return None
+
+    # Checked after the lstat walk, so a linked SKILL.md is rejected unread.
+    if not (skill_dir / "SKILL.md").is_file():
         print(f"❌ Error: SKILL.md not found in {skill_dir}")
         return None
 
@@ -89,31 +221,7 @@ def package_skill(
         return None
     print(f"✅ {message}\n")
 
-    # Determine output location
-    skill_name = skill_dir.name
-    if output_dir:
-        output_path = Path(output_dir).resolve()
-        output_path.mkdir(parents=True, exist_ok=True)
-    else:
-        output_path = Path.cwd()
-
-    skill_filename = output_path / f"{skill_name}.skill"
-
-    # Create the .skill file (zip format)
-    try:
-        with zipfile.ZipFile(skill_filename, "w", zipfile.ZIP_DEFLATED) as zipf:
-            # Walk through the skill directory, excluding build artifacts
-            for file_path in skill_dir.rglob("*"):
-                if not file_path.is_file():
-                    continue
-                arcname = file_path.relative_to(skill_dir.parent)
-                if should_exclude(arcname):
-                    print(f"  Skipped: {arcname}")
-                    continue
-                zipf.write(file_path, arcname)
-                print(f"  Added: {arcname}")
-    except (OSError, zipfile.BadZipFile, zipfile.LargeZipFile) as e:
-        print(f"❌ Error creating .skill file: {e}")
+    if not _write_archive(files, output_path, skill_filename):
         return None
 
     print(f"\n✅ Successfully packaged skill to: {skill_filename}")
