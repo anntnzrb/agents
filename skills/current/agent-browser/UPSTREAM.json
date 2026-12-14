@@ -1,15 +1,15 @@
 {
   "repo": "vercel-labs/agent-browser",
-  "release": "v0.43.0",
-  "commit": "1cc19526f3641c8543d55aa6700e7c55b37ac356",
+  "release": "v0.45.0",
+  "commit": "f0a98351ec920bd826b22c98dacf8414f04b9832",
   "trees": {
-    "skills/agent-browser": "cd4185523189fb04c1d24bea0100b6aa2ce7421e",
-    "skill-data/core": "72b1d77f46dd8350d6d0d27cb365ee612016eb9a",
-    "bin": "7382f2ef2382d5ff43da258deadfcc60cff944e8",
-    "scripts": "429565973293a2bf9fdca0c83588784b0948b073"
+    "skills/agent-browser": "d75a393c9a371295c6d6be46c34938e76ef21184",
+    "skill-data/core": "1365a1b5eca8f058bb6f6c51e403786920adcb2f",
+    "bin": "d2728ad7996b28bc3d8d9e7039eb820d7dea7de2",
+    "scripts": "1f4f98010b2a0446f5e47b7e4e99897688541f7e"
   },
   "watch": {
     "skills": ["agent-browser"],
-    "skill-data": ["agentcore", "core", "derive-client", "dogfood", "electron", "modern-web-guidance", "protected-vercel-deployments", "slack", "vercel-sandbox", "webmcp-gen"]
+    "skill-data": ["agentcore", "core", "derive-client", "dogfood", "electron", "modern-web-guidance", "slack", "vercel-sandbox", "vercel", "webmcp-gen"]
   }
 }
