@@ -1,8 +1,8 @@
 {
   "repo": "supercorp-ai/supergateway",
-  "release": "v4.2.2",
-  "commit": "8bf6a94cbfefb2c1736feca507bf898092232722",
+  "release": "v4.3.1",
+  "commit": "6b6eea939fd35b96d186e0144f919bc74342a72e",
   "trees": {
-    "src": "3da51d4536663ae381cdb36a616a8a1a1cc7884f"
+    "src": "abcedd32d0607ca5dd8f1469a46153aba89935c9"
   }
 }
