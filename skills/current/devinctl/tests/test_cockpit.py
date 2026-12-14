@@ -5,6 +5,7 @@ import os
 import signal
 import subprocess
 import sys
+import time
 
 from tests.conftest import (
     CLI_PATH,
@@ -12,6 +13,7 @@ from tests.conftest import (
     EXPECTED_INPUT_TOKENS,
     EXPECTED_OUTPUT_TOKENS,
     EXPECTED_WORKER_COUNT,
+    POLL_INTERVAL,
     Harness,
     decode_json_object,
     int_field,
@@ -48,11 +50,28 @@ def test_tail_projection_skips_thought_chunks(harness: Harness) -> None:
     assert any("ECHO: tail me" in text for text in message_texts)
 
 
+def wait_for_inspected_tool(harness: Harness, worker_id: str, timeout: float) -> None:
+    """Wait until the worker's event log holds a tool call of its running turn."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        inspected = harness.invoke("inspect", worker_id, "--events", "5")
+        rows = inspected.json_lines() if inspected.returncode == EXIT_SUCCESS else []
+        turn = rows[0].get("turn") if rows else None
+        if is_json_object(turn) and turn.get("tools"):
+            return
+        time.sleep(POLL_INTERVAL)
+    message = f"{worker_id} recorded no tool call within {timeout}s"
+    raise AssertionError(message)
+
+
 def test_inspect_running_turn_shows_tools_and_queue(harness: Harness) -> None:
     """Verify inspect exposes tools and queued prompts."""
     worker_id = harness.start("SLEEP 5 inspect me")
     running = wait_for_file_state(harness, worker_id, {"running"}, timeout=5.0)
     runner_pid = int_field(running, "runner_pid")
+    # The runner records the fake's tool call after it reports `running`; stop it
+    # only once that event is logged, or a loaded machine inspects an empty turn.
+    wait_for_inspected_tool(harness, worker_id, timeout=5.0)
     os.kill(runner_pid, signal.SIGSTOP)
     try:
         sent = harness.invoke("send", worker_id, "--prompt", "queued steer")
