@@ -21,8 +21,8 @@
     "#clean": "./src/clean.ts"
   },
   "dependencies": {
-    "effect": "^4.0.0",
-    "@effect/platform-bun": "^4.0.0"
+    "effect": "^4.2.1",
+    "@effect/platform-bun": "^4.2.1"
   },
   "devDependencies": {
     "@effect/tsgo": "latest",
