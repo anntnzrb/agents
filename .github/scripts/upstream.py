@@ -197,9 +197,11 @@ def issue_title(pin: Pin) -> str:
 def issue_body(
     pin: Pin, target: str, found: Drift, *, failure: str | None = None
 ) -> str:
+    baseline_encoded = quote(pin.baseline, safe="")
+    target_encoded = quote(target, safe="")
     sections = [
         f"Upstream `{pin.repo}` moved from `{pin.baseline}` to `{target}`.",
-        f"Compare: https://github.com/{pin.repo}/compare/{pin.baseline}...{target}",
+        f"Compare: https://github.com/{pin.repo}/compare/{baseline_encoded}...{target_encoded}",
     ]
     if found.changed:
         listed = "\n".join(f"- `{path}`" for path in found.changed)
@@ -686,7 +688,10 @@ def check_consistency(root: Path) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--issues-repo", help="report drift as issues in owner/repo")
+    parser.add_argument(
+        "--issues-repo",
+        help="push mechanical bumps and report reviewable drift in owner/repo",
+    )
     parser.add_argument(
         "--check-consistency",
         action="store_true",

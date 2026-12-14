@@ -113,6 +113,12 @@ def test_issue_body_diffs_upstream_against_itself() -> None:
     assert "trigger" in body
 
 
+def test_issue_body_escapes_release_refs_in_the_compare_url() -> None:
+    pin = upstream.Pin.parse("ported", {**RELEASE_PIN, "release": "cli/v1.0.0"})
+    body = upstream.issue_body(pin, "cli/v1.2.4", upstream.Drift(["skills/x"], []))
+    assert "compare/cli%2Fv1.0.0...cli%2Fv1.2.4" in body
+
+
 CUTOFF = datetime(2026, 10, 1, tzinfo=UTC)
 
 
