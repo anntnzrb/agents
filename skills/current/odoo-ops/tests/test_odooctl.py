@@ -1801,6 +1801,8 @@ class TestCommandsWaitForTestRuns:
             patch.object(odooctl, "_resolve_workspace", return_value=ctx),
             patch.object(odooctl, "_ensure_podman"),
             patch.object(odooctl, "_get_pod_status", return_value="Running"),
+            patch.object(odooctl, "_pod_infra_down", return_value=False),
+            patch.object(odooctl, "_pod_ports_unreachable", return_value=False),
             patch.object(odooctl, "_run", return_value=MagicMock(stdout="Up")),
             patch.object(odooctl, "_exec_sql_json", side_effect=stop),
             patch.object(odooctl, "_exec_sql", side_effect=stop),
