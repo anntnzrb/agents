@@ -5,9 +5,9 @@ import { isObjDict, isObjList, stripJsonc } from "#domain/Jsonc"
 describe("stripJsonc", () => {
   test("preserves strings and newlines while removing comments and trailing commas", () => {
     const input =
-      '{\n  "url": "https://example.com/a/*b*/", // line\n  "text": "quote: \\\" ok",\n  "items": [1, 2, /* first\nsecond */ ],\n  /* before end */\n}'
+      '{\n  "url": "https://example.com/a/*b*/", // line\n  "text": "quote: \\" ok",\n  "items": [1, 2, /* first\nsecond */ ],\n  /* before end */\n}'
     expect(stripJsonc(input)).toBe(
-      '{\n  "url": "https://example.com/a/*b*/", \n  "text": "quote: \\\" ok",\n  "items": [1, 2 \n ]\n  \n}',
+      '{\n  "url": "https://example.com/a/*b*/", \n  "text": "quote: \\" ok",\n  "items": [1, 2 \n ]\n  \n}',
     )
   })
 

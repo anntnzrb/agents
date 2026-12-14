@@ -1,4 +1,4 @@
-import { Array as Arr, Option, Result, Schema, SchemaGetter, String as Str } from "effect"
+import { Array as Arr, Number as Num, Option, Result, Schema, SchemaGetter, String as Str } from "effect"
 
 export const AGENTS_SETTINGS_FILE = "agents.toml"
 export const CLI_PROXY_CLIENT_BASE_URL_PLACEHOLDER = `\${CLIPROXY_CLIENT_BASE_URL}`
@@ -125,7 +125,11 @@ const parseBasicKey = (value: string): string | null => {
     const code = escape[1] ?? ""
     if (code === "u" || code === "U") {
       const point = Number.parseInt(Str.slice(2)(escape), 16)
-      if (point > 1_114_111 || (point >= 55_296 && point <= 57_343)) {
+      if (
+        Number.isNaN(point) ||
+        point > 1_114_111 ||
+        Num.between(point, { minimum: 55_296, maximum: 57_343 })
+      ) {
         invalid = true
         continue
       }
@@ -196,7 +200,7 @@ const splitLines = (text: string): string[] => {
       code === 13 ||
       code === 11 ||
       code === 12 ||
-      (code >= 28 && code <= 30) ||
+      Num.between(code, { minimum: 28, maximum: 30 }) ||
       code === 133 ||
       code === 8232 ||
       code === 8233
