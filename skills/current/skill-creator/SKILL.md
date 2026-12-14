@@ -114,6 +114,7 @@ Detailed workflow: `references/eval-workflow.md`.
 |Eval, timing, grading, viewer, iteration|`references/eval-workflow.md`|Running evaluations|
 |Trigger writing and eval sets|`references/description-optimization.md`|Optimizing metadata descriptions|
 |Package validation and handoff|`references/packaging.md`|Packaging a skill|
+|Read-only live data adapter contract|`references/live-adapters.md`|Creating or changing a `*-live` skill|
 |Assertion grading|`agents/grader.md`|Grading an eval run|
 |Benchmark analysis|`agents/analyzer.md`|Comparing benchmark results|
 |Blind A/B comparison|`agents/comparator.md`|Comparing skill versions|

@@ -106,6 +106,8 @@ uv run --script skills/current/skill-creator/scripts/cli.py lint skills/current/
 
 Do not add a shell wrapper. Put runtime dependencies in the PyPA inline script metadata (PEP 723) inside `scripts/cli.py`.
 
+A read-only live data adapter, named `<source>-live`, follows the [live adapter contract](../skills/current/skill-creator/references/live-adapters.md): an offline `schema`, exit codes `0`, `1`, and `2`, results only on stdout, and a top-level `ok` on every machine-mode success and failure. Add `--snapshot`, `--cache-dir`, or `--allow-stale` only when the adapter has that behavior.
+
 ## Validate skill metadata
 
 After changing `SKILL.md` frontmatter or package structure, run the repository validator and the skill lint:
