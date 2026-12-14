@@ -143,3 +143,147 @@ def test_unexpected_key_fails(tmp_path: Path) -> None:
     result = run_validate(write_skill(tmp_path / "key", frontmatter))
     assert result.returncode == 1
     assert "Unexpected key" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "closing",
+    ["--- junk", "----", "---oops"],
+)
+def test_closing_delimiter_must_stand_alone(tmp_path: Path, closing: str) -> None:
+    """A closing line with trailing text is not a frontmatter delimiter."""
+    frontmatter = _VALID_FRONTMATTER.removesuffix("---\n") + closing
+    result = run_validate(write_skill(tmp_path / "fixture-skill", frontmatter))
+    assert result.returncode == 1
+    assert "frontmatter" in result.stdout.lower()
+
+
+def test_opening_delimiter_must_stand_alone(tmp_path: Path) -> None:
+    """An opening line with trailing text is not a frontmatter delimiter."""
+    frontmatter = "---yaml" + _VALID_FRONTMATTER.removeprefix("---")
+    result = run_validate(write_skill(tmp_path / "fixture-skill", frontmatter))
+    assert result.returncode == 1
+
+
+def test_duplicate_key_fails_with_its_line(tmp_path: Path) -> None:
+    """A repeated key would silently replace the trigger; reject it."""
+    frontmatter = _VALID_FRONTMATTER.replace(
+        "---\n", "---\nname: fixture-skill\ndescription: Use when overridden.\n", 1
+    ).replace("name: fixture-skill\n", "", 1)
+    result = run_validate(write_skill(tmp_path / "fixture-skill", frontmatter))
+    assert result.returncode == 1
+    assert "duplicate key 'description'" in result.stdout.lower()
+    assert "line 4" in result.stdout
+
+
+def test_duplicate_nested_key_fails(tmp_path: Path) -> None:
+    """Duplicate keys inside metadata are rejected too."""
+    frontmatter = _VALID_FRONTMATTER.replace(
+        "---\n", "---\nmetadata:\n  author: a\n  author: b\n", 1
+    )
+    result = run_validate(write_skill(tmp_path / "fixture-skill", frontmatter))
+    assert result.returncode == 1
+    assert "duplicate key 'author'" in result.stdout.lower()
+
+
+def test_non_string_key_fails(tmp_path: Path) -> None:
+    """Numeric keys produce a finding, not a traceback."""
+    frontmatter = _VALID_FRONTMATTER.replace("---\n", "---\n1: x\n", 1)
+    result = run_validate(write_skill(tmp_path / "fixture-skill", frontmatter))
+    assert result.returncode == 1
+    assert "Traceback" not in result.stderr
+    assert "key" in result.stdout.lower()
+
+
+@pytest.mark.parametrize(
+    ("line", "message"),
+    [
+        ('disable-model-invocation: "true"', "disable-model-invocation"),
+        ("disable-model-invocation: yes", "disable-model-invocation"),
+        ("license: false", "license"),
+        ("compatibility: false", "compatibility"),
+        ("metadata: anntnzrb", "metadata"),
+        ("metadata:\n  author: 3", "metadata"),
+    ],
+)
+def test_field_types_are_checked(tmp_path: Path, line: str, message: str) -> None:
+    """Harness YAML parsers coerce loosely typed values differently; reject them."""
+    frontmatter = _VALID_FRONTMATTER.replace("---\n", f"---\n{line}\n", 1)
+    result = run_validate(write_skill(tmp_path / "fixture-skill", frontmatter))
+    assert result.returncode == 1
+    assert message in result.stdout.lower()
+
+
+_TYPED_FIELDS: Final[str] = """---
+disable-model-invocation: true
+license: AGPL-3.0-or-later
+metadata:
+  author: someone
+compatibility: Requires uv.
+"""
+
+
+def test_typed_optional_fields_pass(tmp_path: Path) -> None:
+    """Correctly typed optional fields stay valid."""
+    frontmatter = _VALID_FRONTMATTER.replace(
+        "---\n",
+        _TYPED_FIELDS,
+        1,
+    )
+    result = run_validate(write_skill(tmp_path / "fixture-skill", frontmatter))
+    assert result.returncode == 0, result.stdout
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "metadata: &a {author: *a}",
+        "metadata: &m {author: a}",
+        "disable-model-invocation: !!bool yes",
+        "disable-model-invocation: !!bool maybe",
+        "<<: {compatibility: x}",
+        "metadata: {<<: [{author: a, author: b}]}",
+    ],
+)
+def test_anchors_tags_and_merge_keys_fail(tmp_path: Path, line: str) -> None:
+    """Features harness parsers resolve differently fail cleanly, never crash."""
+    frontmatter = _VALID_FRONTMATTER.replace("---\n", f"---\n{line}\n", 1)
+    result = run_validate(write_skill(tmp_path / "fixture-skill", frontmatter))
+    assert result.returncode == 1
+    assert "Traceback" not in result.stderr
+    assert "Invalid YAML in frontmatter" in result.stdout
+
+
+def test_impossible_date_fails_without_traceback(tmp_path: Path) -> None:
+    """Constructor errors outside YAMLError become validation failures."""
+    frontmatter = _VALID_FRONTMATTER.replace(
+        "---\n", "---\ncompatibility: 2025-02-30\n", 1
+    )
+    result = run_validate(write_skill(tmp_path / "fixture-skill", frontmatter))
+    assert result.returncode == 1
+    assert "Traceback" not in result.stderr
+
+
+def test_nested_non_string_key_names_its_line(tmp_path: Path) -> None:
+    """A numeric key inside metadata is reported at its own line."""
+    frontmatter = _VALID_FRONTMATTER.replace("---\n", "---\nmetadata:\n  2: foo\n", 1)
+    result = run_validate(write_skill(tmp_path / "fixture-skill", frontmatter))
+    assert result.returncode == 1
+    assert "non-string key '2' at line 3" in result.stdout
+
+
+def test_null_compatibility_fails(tmp_path: Path) -> None:
+    """A present compatibility key must hold a string."""
+    frontmatter = _VALID_FRONTMATTER.replace("---\n", "---\ncompatibility: null\n", 1)
+    result = run_validate(write_skill(tmp_path / "fixture-skill", frontmatter))
+    assert result.returncode == 1
+    assert "compatibility" in result.stdout.lower()
+
+
+def test_non_utf8_skill_md_fails_without_traceback(tmp_path: Path) -> None:
+    """Undecodable bytes are a validation failure."""
+    skill = tmp_path / "fixture-skill"
+    skill.mkdir()
+    _ = (skill / "SKILL.md").write_bytes(b"---\nname: \xff\n---\n")
+    result = run_validate(skill)
+    assert result.returncode == 1
+    assert "not UTF-8" in result.stdout

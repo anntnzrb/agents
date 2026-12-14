@@ -9,7 +9,7 @@
 import re
 import sys
 from pathlib import Path
-from typing import Final
+from typing import Final, cast
 
 from scripts.frontmatter import read_frontmatter
 
@@ -32,7 +32,11 @@ def _load_frontmatter(skill_md: Path) -> tuple[bool, str | dict[str, object]]:
     """Load frontmatter and render validation errors."""
     if not skill_md.exists():
         return False, "SKILL.md not found"
-    result = read_frontmatter(skill_md.read_text(encoding="utf-8"))
+    try:
+        text = skill_md.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return False, "SKILL.md is not UTF-8 text"
+    result = read_frontmatter(text)
     if result.metadata is None:
         return False, result.error or "Invalid frontmatter format"
     return True, result.metadata
@@ -100,9 +104,27 @@ def _validate_description(description: object) -> tuple[bool, str]:
     return True, ""
 
 
+def _validate_types(frontmatter: dict[str, object]) -> tuple[bool, str]:
+    """Reject optional fields whose type harness parsers would coerce."""
+    if "disable-model-invocation" in frontmatter and not isinstance(
+        frontmatter["disable-model-invocation"], bool
+    ):
+        return False, "disable-model-invocation must be an unquoted true or false"
+    if "license" in frontmatter and not isinstance(frontmatter["license"], str):
+        return False, "license must be a string"
+    if "metadata" in frontmatter:
+        metadata = frontmatter["metadata"]
+        if not isinstance(metadata, dict) or not all(
+            isinstance(value, str)
+            for value in cast("dict[str, object]", metadata).values()
+        ):
+            return False, "metadata must map keys to string values"
+    return True, ""
+
+
 def _validate_compatibility(compatibility: object) -> tuple[bool, str]:
     """Validate the optional compatibility field."""
-    if not compatibility:
+    if compatibility == "":
         return True, ""
     if not isinstance(compatibility, str):
         return (
@@ -145,6 +167,7 @@ def validate_skill(skill_path: str | Path) -> tuple[bool, str]:
         _validate_name(frontmatter.get("name", "")),
         _validate_description(frontmatter.get("description", "")),
         _validate_compatibility(frontmatter.get("compatibility", "")),
+        _validate_types(frontmatter),
     )
     for ok, message in checks:
         if not ok:
