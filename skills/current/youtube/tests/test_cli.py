@@ -177,7 +177,9 @@ class _AmbiguousFixture(_Fixture):
 def server() -> Iterator[str]:
     """Serve the fixture on a loopback port for one test."""
     httpd = HTTPServer(("127.0.0.1", 0), _Fixture)
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread = threading.Thread(
+        target=httpd.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
+    )
     thread.start()
     yield f"http://127.0.0.1:{httpd.server_port}"
     httpd.shutdown()
@@ -188,7 +190,9 @@ def server() -> Iterator[str]:
 def ambiguous_server() -> Iterator[str]:
     """Serve two playlists sharing the same title prefix."""
     httpd = HTTPServer(("127.0.0.1", 0), _AmbiguousFixture)
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread = threading.Thread(
+        target=httpd.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
+    )
     thread.start()
     yield f"http://127.0.0.1:{httpd.server_port}"
     httpd.shutdown()
