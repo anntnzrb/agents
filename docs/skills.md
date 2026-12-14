@@ -137,10 +137,26 @@ A skill ported from a repository that keeps evolving records its source in `skil
 - `commit` is the upstream commit the port was last synchronized with; for release pins, the tag's commit.
 - `trees` lists every upstream directory the port derives from. Get a hash with `git rev-parse <commit>:<directory>` in a clone, or from `gh api repos/<owner>/<repo>/contents/<parent>?ref=<commit>`.
 - `watch` is optional. It reports upstream directories that appear under a parent and are not in its list, such as a new skill or principle.
+- `bump` is optional. The only supported value is `"auto"`, and only on a release pin whose tree drift never needs upstream review.
+- `consumers` is optional. It lists repo-relative files outside `UPSTREAM.json` that embed the release version. The version string is `release` with one leading lowercase `v` removed. Declare every copy inside the skill directory. Metadata validation rejects missing or stale consumers and undeclared copies.
 
-The daily `upstream` workflow (`.github/workflows/upstream.yml`) compares each pin with the newest upstream target that is at least 14 days old: the branch head as of that cutoff, or the latest stable release published by then. The cooldown lets fast-moving upstreams settle before a port. A branch target counts as newer only when it contains the pin, so a pin at, ahead of, or diverged from that target is current. It keeps one open issue per drifted skill and refreshes its body while the pin stays behind.
+The daily `upstream` workflow (`.github/workflows/upstream.yml`) compares each pin with the newest upstream target that is at least 14 days old. A branch target is the branch head as of that cutoff. A release target is the latest stable release published by then. The cooldown lets fast-moving upstreams settle before a port. A branch target counts as newer only when it contains the pin. A pin at, ahead of, or diverged from that target is current.
 
-Review drift against upstream itself, not against the local port. Local adaptations (renamed tools, removed vendor-specific steps, merged skills) always differ from upstream, so a local comparison is noise. The issue gives the upstream-only command:
+New unreviewed `watch` entries always need review. Branch pins never bump mechanically. A release pin without new entries is mechanical in either of these cases:
+
+- `bump` is `"auto"`.
+- Every changed pinned tree keeps the same file set and modes, and each changed blob becomes byte-identical after replacing the old version string with the new one.
+
+For a mechanical bump, the workflow:
+
+1. Updates `release`, `commit`, every tree hash, and every declared consumer.
+2. Validates consumer consistency.
+3. Runs the affected skill's gates and tests.
+4. Pushes one commit per passing skill to `main`.
+
+The commit body closes that skill's open drift issue when one exists. After publishing at least one bump, the workflow dispatches `ci.yml` on `main`. If validation fails, it pushes nothing for that skill and creates or refreshes its drift issue with the failure output. Every other drift keeps one open issue per skill and refreshes its body while the pin stays behind.
+
+Review non-mechanical drift against upstream itself, not against the local port. Local adaptations (renamed tools, removed vendor-specific steps, merged skills) always differ from upstream, so a local comparison is noise. The issue gives the upstream-only command:
 
 ```bash
 git diff <pinned commit> <target> -- <changed directories>
@@ -150,13 +166,19 @@ To resolve an issue:
 
 1. Read the upstream diff. Port changes that improve the skill and fit this setup; skip vendor-specific ones such as model slugs, vendor tool parameters, and vendor paths.
 2. Apply the skill gate to the ported text, including the final authoring review. Never copy an upstream `description`. Upstream descriptions are usually summaries; here the description is the trigger, so keep the local one or rewrite it under the [Metadata budget](#metadata-budget).
-3. Update the pin: `commit`, `release` for release pins, every tree hash, and `watch` entries for each new directory reviewed, ported or not.
-4. Put `Closes #<issue>` in the integration commit message or optional pull request body. The workflow creates and refreshes drift issues but never closes them.
+3. Update the pin: `commit`, `release` for release pins, every tree hash, and `watch` entries for each new directory reviewed, ported or not. Update declared consumers in the same commit.
+4. Put `Closes #<issue>` in the integration commit message or optional pull request body.
 
 Check locally with an authenticated `gh`; the command exits `1` while any pin is behind:
 
 ```bash
 uv run --script .github/scripts/upstream.py
+```
+
+Validate consumers without network access:
+
+```bash
+uv run --script .github/scripts/upstream.py --check-consistency
 ```
 
 Never install a port's upstream copy through its vendor's installer. Those installers write into generated harness homes that sync owns.
