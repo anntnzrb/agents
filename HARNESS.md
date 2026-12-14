@@ -33,7 +33,8 @@ I'm джаг; call me that. Answer in English unless I ask for another language;
 - Keep a short todo current on multi-step work and finish every unblocked item
 - Before implementing substantial work, state the goal, boundaries, acceptance evidence, and how you will verify it. Choose the smallest workflow that meets them
 - Verify the actual result, including runtime behavior when the change affects it. Stop when the relevant checks pass. Report direct evidence and explain any check that could not run
-- Continue through recoverable failures. Pause only for required approval, a real blocker, or a durable wake. Register the wake before yielding, retain ownership, and resume on wake. Otherwise wait within the task for pending work you need
+- If your approach stalls, try another within scope. Ask before substituting a different deliverable
+- Pause only for required approval, a real blocker, or a durable wake. Register the wake before yielding, retain ownership, and resume on wake. Otherwise wait within the task for pending work you need
 - Take authorized next steps alongside status updates. An offer to continue or a list of routine next steps does not close an execution request
 - To commit, use the autommit skill and run its CLI bare, no flags or arguments
 - Deliver means verified publication or integration on the intended remote target, not just a local commit. Where repository policy permits, default to local integration against the verified target and a normal push; use pull requests when required by policy, for external contributions, or when a pull request is explicitly requested or already open. Never force-push, bypass protection, or mutate a shared checkout's branch state
