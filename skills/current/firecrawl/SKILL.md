@@ -16,7 +16,15 @@ Run the pinned CLI through bun:
 uv run --script <skill-dir>/scripts/cli.py <command> ...
 ```
 
-Authentication is command-scoped. Against the default Firecrawl cloud, `scrape`, `search`, and local-file `parse` fall back to the keyless free tier when no key is configured; it is rate-limited per IP. The pinned CLI requires a key for authenticated operations including `crawl`, `batch-scrape`, `map`, `agent`, `monitor`, `credit-usage`, feedback commands, and `x download`. Set `FIRECRAWL_API_KEY` for those commands or to avoid keyless limits. Custom/self-hosted API URLs follow their own authentication behavior.
+Against the default Firecrawl cloud, authentication is command-scoped:
+
+- `scrape`, `search`, and local-file `parse` fall back to the keyless free tier when no key is configured. The free tier is rate-limited per IP.
+- The pinned CLI requires configured credentials for authenticated operations, including `crawl`, `batch-scrape`, `map`, `agent`, `monitor`, `credit-usage`, feedback commands, and `x download`.
+- Set `FIRECRAWL_API_KEY` for those commands or to avoid keyless limits.
+- When credentials are missing in a non-interactive shell, those commands exit with `Not authenticated` instead of prompting.
+- To authenticate through the browser, start `uv run --script <skill-dir>/scripts/cli.py login --browser` and relay the printed sign-in URL to the user. Keep the process running while it waits up to 5 minutes for approval. Browser login needs no terminal input and stores user-level CLI credentials after approval.
+
+Custom/self-hosted API URLs follow their own authentication behavior.
 
 ## Discover
 
@@ -63,7 +71,7 @@ Match the intent to a command listed by live `--help`:
 - When live page state matters, disable cached snapshots with the CLI's max-age option.
 - Cap PDF parsing with the scrape page-limit option; each parsed page costs a credit.
 - When an `agent` run stops on a pending approval, ask the user before approving the paid provider call. An organization admin must accept provider terms in the [Firecrawl dashboard](https://www.firecrawl.dev/app/settings?tab=data-sources); use `alexandria terms show <provider>` to review them first. Approval does not accept terms.
-- The developer command takes a free-form query. For strict filters (repositories, artifact types, doc sources, language, stars), call the REST developer search endpoint; read its current fields in the Firecrawl API reference before building the request.
+- The developer command takes a free-form query. Readable output labels each hit as `[doc]`, `[issue]`, `[pull_request]`, `[readme]`, or `[web]`, then prints the URL once. `--json` keeps the full artifact `id`. A `web` result is a web page included beside index hits and cannot be requested through `types`. For strict filters (repositories, artifact types, doc sources, language, stars), call the REST developer search endpoint; read its current fields in the Firecrawl API reference before building the request.
 - Confirm a merged fix is included in the user's release before describing it as installed behavior. Cite the release evidence.
 - For research papers, `research search-papers --sort date_desc` returns the newest of the most relevant matches, not every paper in a date range. Use `--from` and optionally `--to` to bound dates. Verify authorship from the listed authors and affiliations with `research read-paper`; search results do not include affiliations.
 - For US law or regulations, use `gov` with the question, jurisdiction, and date. Use `--limit` for result count; `-k` sets the API key. Read a supplied source URL with `scrape`.

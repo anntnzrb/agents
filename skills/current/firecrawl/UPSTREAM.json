@@ -1,13 +1,13 @@
 {
   "repo": "firecrawl/cli",
-  "release": "v1.29.0",
-  "commit": "5533ea907bf8074404360763ddf9102f42724ec1",
+  "release": "v1.30.0",
+  "commit": "a9ce64e4d114fd203d8402ca000339d66e902cde",
   "trees": {
-    "skills/firecrawl": "9bc947edc44567f0a17a4e8143ad6e0e2b606af8",
+    "skills/firecrawl": "ac34de54447f1caca723f0a6376380b7d2db424c",
     "skills/firecrawl-agent": "1f5e172a1c0d8c6fc61f356176b916b86d07eb24",
     "skills/firecrawl-alexandria": "07d4bcb9585a16db748b66861e0dba5af47c8346",
     "skills/firecrawl-crawl": "3e998d93b61eaf19e1e1c6da0e2b6ae2e57a7a82",
-    "skills/firecrawl-developer-index": "a6757721a703e1be0b94f1544207bce22401fb71",
+    "skills/firecrawl-developer-index": "3b58e81b5ee0dad7ee093941e6a3d6c0377cce2f",
     "skills/firecrawl-download": "5e723040984224228d24a405cabbfc13676c314b",
     "skills/firecrawl-interact": "81ce80930763d47dd312f344c5ad3112f012b128",
     "skills/firecrawl-map": "89f934004d9416d22c82176c6411a78a2c26c645",
