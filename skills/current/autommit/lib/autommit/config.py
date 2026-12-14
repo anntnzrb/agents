@@ -10,14 +10,11 @@ from typing import Final, TypeIs
 from autommit.errors import AutommitError
 
 # owner defaults; flags and environment variables override each one
-DEFAULT_MODEL: Final[str] = "gemini-4-hydrogen-high"
-# tried in order when the current model's quota or credits run out
-DEFAULT_FALLBACK_MODELS: Final[tuple[str, ...]] = (
-    "claude-sonnet-5-5",
-    "gpt-6.1-terra",
-)
+DEFAULT_MODEL: Final[str] = "gpt-6.1-terra"
+# tried in order on quota errors, rate limits, or HTTP 503
+DEFAULT_FALLBACK_MODELS: Final[tuple[str, ...]] = ()
 DEFAULT_API_KEY: Final[str] = "keyless"
-DEFAULT_REASONING_EFFORT: Final[str] = "high"
+DEFAULT_REASONING_EFFORT: Final[str] = "low"
 DEFAULT_TIMEOUT: Final[float] = 300.0
 
 # Sync installs the shared agents settings here; its gateway is the default

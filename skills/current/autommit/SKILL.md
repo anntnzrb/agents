@@ -39,7 +39,7 @@ Environment variables: `AUTOMMIT_MODEL`, `AUTOMMIT_FALLBACK_MODELS`, `AUTOMMIT_B
 
 Precedence: CLI flags, then environment variables, then the owner defaults in `lib/autommit/config.py` (`DEFAULT_MODEL`, `DEFAULT_FALLBACK_MODELS`, `DEFAULT_API_KEY`, `DEFAULT_REASONING_EFFORT`, `DEFAULT_TIMEOUT`).
 
-When the model runs out of quota or credits, the run moves to the next model in the fallback chain instead of failing; see `references/protocol.md` for which errors count. `AUTOMMIT_FALLBACK_MODELS` replaces the chain with a comma-separated list, and an empty value disables fallback. Use `cli.py models` to see which ids the gateway offers.
+Fallback is opt-in. On quota errors, rate limits, model cooldowns, or HTTP 503, autommit reports the provider error and tries the next configured model, if any. See `references/protocol.md` for retry rules. `AUTOMMIT_FALLBACK_MODELS` replaces the chain with a comma-separated list, and an empty value disables fallback. Use `cli.py models` to see which ids the gateway offers.
 
 The default endpoint is `gateway.base_url` from the `agents.toml` that sync installs under `~/.local/share/agents/`; without it, pass `--base-url` or set `AUTOMMIT_BASE_URL`. With sync installed, a bare `cli.py` run needs no flag or variable. Change a default in the SSOT. Autommit creates no configuration file.
 

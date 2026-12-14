@@ -7,6 +7,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 from typing import TypeIs
+from unittest.mock import patch
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 _ = sys.path.insert(0, str(SKILL_ROOT / "lib"))
@@ -488,13 +489,15 @@ class ConfigResolutionTests(unittest.TestCase):
         self.assertEqual(config.fallback_models, ("a", "b"))
         disabled = load_config(overrides=base, environ={"AUTOMMIT_FALLBACK_MODELS": ""})
         self.assertEqual(disabled.fallback_models, ())
-        chosen = load_config(
-            overrides=ConfigOverrides(
-                model=DEFAULT_FALLBACK_MODELS[0], base_url="https://e.test/v1"
-            ),
-            environ={},
+        with patch("autommit.config.DEFAULT_FALLBACK_MODELS", ("spare", "backup")):
+            chosen = load_config(overrides=base, environ={})
+        self.assertEqual(chosen.fallback_models, ("backup",))
+
+    def test_default_does_not_switch_models_on_provider_failure(self) -> None:
+        config = load_config(
+            overrides=ConfigOverrides(base_url="https://e.test/v1"), environ={}
         )
-        self.assertNotIn(DEFAULT_FALLBACK_MODELS[0], chosen.fallback_models)
+        self.assertEqual(config.fallback_models, ())
 
     def test_openai_environment_aliases_are_honored(self) -> None:
         config = load_config(
