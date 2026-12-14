@@ -4,9 +4,7 @@
   "commit": "f0a98351ec920bd826b22c98dacf8414f04b9832",
   "trees": {
     "skills/agent-browser": "d75a393c9a371295c6d6be46c34938e76ef21184",
-    "skill-data/core": "1365a1b5eca8f058bb6f6c51e403786920adcb2f",
-    "bin": "d2728ad7996b28bc3d8d9e7039eb820d7dea7de2",
-    "scripts": "1f4f98010b2a0446f5e47b7e4e99897688541f7e"
+    "skill-data/core": "1365a1b5eca8f058bb6f6c51e403786920adcb2f"
   },
   "watch": {
     "skills": ["agent-browser"],
