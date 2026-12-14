@@ -39,7 +39,9 @@ def service(handler: Handler) -> Generator[tuple[list[Request], dict[str, str]]]
             """Silence HTTP server logs."""
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Server)
-    thread = threading.Thread(target=server.serve_forever)
+    thread = threading.Thread(
+        target=server.serve_forever, kwargs={"poll_interval": 0.01}
+    )
     thread.start()
     try:
         base = f"http://127.0.0.1:{server.server_port}"
