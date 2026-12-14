@@ -24,6 +24,38 @@ HARNESS_ROOTS = {
     "pi": Path("harnesses/pi/agent/extensions"),
 }
 SKILL_SHARDS = 4
+# Approximate ten-second units from macOS gate timings. Unlisted owners cost one.
+SKILL_COST = {
+    "rust": 15,
+    "devinctl": 13,
+    "ebay-live": 8,
+    "amz-live": 8,
+    "autommit": 8,
+    "odoo-ops": 7,
+    "monid": 6,
+    "weather-live": 6,
+    "skill-creator": 6,
+    "youtube": 5,
+    "x-research": 4,
+    "elaborate": 3,
+    "git-worktrees": 2,
+    "ship": 2,
+}
+
+
+def skill_cost(name: str) -> int:
+    return SKILL_COST.get(name, 1)
+
+
+def skill_shards(names: list[str]) -> list[list[str]]:
+    """Start long suites first and assign each to the least loaded runner."""
+    loads = [0] * min(SKILL_SHARDS, len(names))
+    groups: list[list[str]] = [[] for _ in loads]
+    for name in sorted(names, key=skill_cost, reverse=True):
+        index = min(range(len(loads)), key=loads.__getitem__)
+        groups[index].append(name)
+        loads[index] += skill_cost(name)
+    return groups
 
 
 def run(command: list[str], *, cwd: Path, env: dict[str, str] | None = None) -> None:
@@ -310,8 +342,7 @@ def main() -> int:
                     for key, names in selected.items():
                         stream.write(f"{key}={json.dumps(names)}\n")
                     shards: list[dict[str, object]] = []
-                    for index in range(min(SKILL_SHARDS, len(selected["skills"]))):
-                        names = selected["skills"][index::SKILL_SHARDS]
+                    for index, names in enumerate(skill_shards(selected["skills"])):
                         inputs = [
                             f"skills/current/{name}/{file}"
                             for name in names

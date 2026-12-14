@@ -63,6 +63,8 @@ Live smoke tests, native harness integration tests, and model-based skill evalua
 
 ## Compare performance without skipping validation
 
+The planner assigns the longest suites first to the shard with the least estimated work. Use the elapsed times in macOS job logs to refresh the estimates in [`ci.py`](../.github/scripts/ci.py). Estimates affect scheduling only.
+
 Skill shards share uv's dependency and tool environments within a runner. Cache keys separate shard membership and platforms, and include inline dependency declarations as well as tool configuration. This prevents one parallel job's incomplete cache from becoming every job's immutable cache hit. Managed Python installations are cached too.
 
 Caches store dependencies and interpreters, never successful check results. Every selected owner runs its gates on both supported platforms. Keep the platform matrix and shard count in the workflow and planner, respectively; do not tune them by omitting owners or weakening the required check.

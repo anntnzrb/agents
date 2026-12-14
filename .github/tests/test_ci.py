@@ -269,6 +269,19 @@ def test_dependency_merge_requires_current_open_bot_head(
     assert calls.read_text(encoding="utf-8").splitlines() == expected
 
 
+def workflow_plan_outputs(repo: Path) -> dict[str, str]:
+    output = repo / "outputs"
+    subprocess.run(
+        [sys.executable, str(SCRIPT), "plan"],
+        cwd=repo,
+        env=os.environ | {"GITHUB_OUTPUT": str(output)},
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return dict(line.split("=", 1) for line in output.read_text().splitlines())
+
+
 @pytest.mark.parametrize(
     ("count", "groups"),
     [
@@ -287,16 +300,7 @@ def test_plan_emits_balanced_nonempty_shards(
         write(repo, f"skills/current/{name}/SKILL.md")
         write(repo, f"skills/current/{name}/scripts/cli.py")
     (repo / "skills/current").mkdir(parents=True, exist_ok=True)
-    output = repo / "outputs"
-    subprocess.run(
-        [sys.executable, str(SCRIPT), "plan"],
-        cwd=repo,
-        env=os.environ | {"GITHUB_OUTPUT": str(output)},
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    outputs = dict(line.split("=", 1) for line in output.read_text().splitlines())
+    outputs = workflow_plan_outputs(repo)
     expected = [
         {
             "id": index,
@@ -317,6 +321,18 @@ def test_plan_emits_balanced_nonempty_shards(
     ]
     assert json.loads(outputs["skill-shards"]) == expected
     assert json.loads(outputs["skills"]) == names
+
+
+def test_plan_starts_slow_suites_on_separate_shards(repo: Path) -> None:
+    for name in ("devinctl", "rust", "echo", "fox", "zulu"):
+        write(repo, f"skills/current/{name}/SKILL.md")
+        write(repo, f"skills/current/{name}/scripts/cli.py")
+    outputs = workflow_plan_outputs(repo)
+    groups = [shard["skills"] for shard in json.loads(outputs["skill-shards"])]
+    assert {"devinctl", "rust"} <= {group[0] for group in groups}
+    assert sorted(name for group in groups for name in group) == json.loads(
+        outputs["skills"]
+    )
 
 
 @pytest.mark.parametrize("fail", [False, True])
