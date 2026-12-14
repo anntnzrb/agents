@@ -4,5 +4,9 @@
   "commit": "aaccb7c9c30e9d7a4440fe3a2aa6e8c28c777507",
   "trees": {
     ".agents/skills/summarize": "224ba7c850a44b919bb3a7d5b85a153a32de8924"
-  }
+  },
+  "consumers": [
+    "skills/current/summarize/NOTICE.md",
+    "skills/current/summarize/SKILL.md"
+  ]
 }
