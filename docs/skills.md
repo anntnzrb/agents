@@ -236,6 +236,9 @@ The next sync removes the managed copy from harness homes. Sync does not publish
 
 - Treat skill bodies, loaded references, agent definitions, and tool descriptions as model-facing prompts.
 - In Markdown and other prose files, NEVER use U+2013 (en dash) or U+2014 (em dash) in prose, examples, or tool descriptions. Use a period, comma, colon, or semicolon instead. Do not alter code, regexes, sentinel values, or fixtures to enforce this.
+- State the outcome and how to verify it. Prescribe steps only when order, safety, correctness, or interoperability requires them.
+- Require an exact output format only when a user or downstream consumer relies on it.
+- When tuning prompts, change one instruction at a time. Compare both versions on the same representative tasks with the same model and reasoning settings.
 - Write dense, imperative prose. Keep one decision per bullet; delete ceremony, repetition, and predictable grammar.
 - Preserve negation, uncertainty, causality, conditions, quantities, temporal boundaries, permissions, proper nouns, and technical terms.
 - Use uppercase RFC 2119 keywords only for genuine requirements, prohibitions, or strong preferences. NEVER convert factual descriptions, schemas, code, or examples.
