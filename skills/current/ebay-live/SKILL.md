@@ -84,8 +84,8 @@ Missing shipping fails a free-shipping filter.
 
 ## Interpret the evidence
 
-`--json` emits a result array.
-`--llm-json` emits the versioned `ebay-live.search_results` envelope.
+`--json` emits a result array; its failures go to stderr.
+`--llm-json` emits the versioned `ebay-live.search_results` envelope. A failure there prints the same envelope with `ok:false` and `error.code` (`SEARCH_FAILED`) on stdout and exits `1`.
 `--schema` publishes the result schema and RPC request fields.
 
 A listing includes identity, price, shipping, condition, buying formats,

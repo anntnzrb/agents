@@ -103,6 +103,15 @@ def server(
         thread.join()
 
 
+def _envelope_error(result: subprocess.CompletedProcess[str]) -> str:
+    """Return the message of a --llm-json failure envelope on stdout."""
+    assert result.stderr == ""
+    failure = cast("dict[str, object]", json.loads(result.stdout))
+    assert failure["ok"] is False
+    error = cast("dict[str, str]", failure["error"])
+    return error["message"]
+
+
 def run_cli(
     home: Path,
     args: Sequence[str],
@@ -208,9 +217,7 @@ def test_block_without_key_and_direct_mode(tmp_path: Path) -> None:
             },
         )
     assert result.returncode == direct.returncode == 1
-    assert result.stdout == ""
-    assert result.stderr.startswith("error:")
-    assert "FIRECRAWL_API_KEY" in result.stderr
+    assert "FIRECRAWL_API_KEY" in _envelope_error(result)
     assert calls == []
 
 
@@ -227,7 +234,7 @@ def test_bad_fallback_stays_failed(tmp_path: Path) -> None:
             },
         )
     assert result.returncode == 1
-    assert "blocked access" in result.stderr
+    assert "blocked access" in _envelope_error(result)
     assert len(calls) == 1
 
 
@@ -345,9 +352,7 @@ def test_proxy_empty_and_error_responses(tmp_path: Path, *, proxy_error: bool) -
             },
         )
     assert result.returncode == 1
-    assert result.stdout == ""
-    assert result.stderr.startswith("error:")
-    assert "Firecrawl" in result.stderr
+    assert "Firecrawl" in _envelope_error(result)
     assert len(calls) == 1
 
 
@@ -466,7 +471,7 @@ def test_firecrawl_rate_limit_retries_once(tmp_path: Path, rate_limits: int) -> 
         validate_json(payload(result.stdout), get_schema_document()["llm_json"])
     else:
         assert result.returncode == 1
-        assert "Rate Limit Exceeded" in result.stderr
+        assert "Rate Limit Exceeded" in _envelope_error(result)
 
 
 @pytest.mark.parametrize(
@@ -493,3 +498,21 @@ def test_rate_limit_wait(
         assert fetched.transport == "firecrawl"
         assert len(calls) == 2
     assert waits == [expected_wait]
+
+
+def test_llm_json_failure_is_envelope_and_human_failure_is_stderr(
+    tmp_path: Path,
+) -> None:
+    """--llm-json reports runtime failures on stdout; human mode keeps stderr."""
+    missing = str(tmp_path / "missing.html")
+    envelope = run_cli(tmp_path, ["sony", "--llm-json", "--html", missing])
+    assert envelope.returncode == 1
+    assert envelope.stderr == ""
+    failure = cast("dict[str, object]", json.loads(envelope.stdout))
+    assert failure["ok"] is False
+    assert cast("dict[str, str]", failure["error"])["code"] == "SEARCH_FAILED"
+
+    human = run_cli(tmp_path, ["sony", "--html", missing])
+    assert human.returncode == 1
+    assert human.stdout == ""
+    assert human.stderr.startswith("error: ")

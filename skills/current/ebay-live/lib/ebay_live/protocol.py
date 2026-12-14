@@ -438,6 +438,7 @@ def get_schema_document() -> dict[str, object]:
         "type": "ebay-live.schema",
         "version": "1",
         "name": "ebay-live",
+        "error_codes": ["SEARCH_FAILED"],
         "llm_json": envelope,
         "rpc": {
             "commands": ["ping", "get_schema", "search"],

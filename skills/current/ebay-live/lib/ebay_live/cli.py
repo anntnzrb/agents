@@ -87,7 +87,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         payload = request.execute()
     except (EbayLiveError, OSError) as exc:
-        print(f"error: {exc}", file=sys.stderr)  # noqa: T201 - public CLI error.
+        if args["llmJson"]:
+            print(  # noqa: T201 - public CLI output.
+                json.dumps(
+                    {
+                        "type": "ebay-live.search_results",
+                        "version": "1",
+                        "ok": False,
+                        "error": {"code": "SEARCH_FAILED", "message": str(exc)},
+                    },
+                    ensure_ascii=False,
+                )
+            )
+        else:
+            print(f"error: {exc}", file=sys.stderr)  # noqa: T201 - public CLI error.
         return 1
     if args["json"] or args["llmJson"]:
         print(  # noqa: T201 - public CLI output.
