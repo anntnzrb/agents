@@ -58,7 +58,7 @@ uv run --script <skill-dir>/scripts/cli.py gates <path-to-skill-folder> [--tests
 uv run --script <skill-dir>/scripts/cli.py generate-review <workspace>/iteration-N --skill-name <name>
 uv run --script <skill-dir>/scripts/cli.py lint [<path-to-skill-folder> ...]
 uv run --script <skill-dir>/scripts/cli.py package <path-to-skill-folder>
-uv run --script <skill-dir>/scripts/cli.py quick-validate <path-to-skill-folder>
+uv run --script <skill-dir>/scripts/cli.py quick-validate <path-to-skill-folder> [<path-to-skill-folder> ...]
 uv run --script <skill-dir>/scripts/cli.py trigger-eval --cases <cases.json> --base-url <api-base-url> --model <model-id> --api-key <api-key>
 ```
 

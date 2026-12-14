@@ -116,13 +116,9 @@ def metadata(root: Path) -> None:
     if not skills:
         raise ValueError("No active skills found")
     validator = "skills/current/skill-creator/scripts/cli.py"
-    for skill in skills:
-        run(
-            ["uv", "run", "--script", validator, "quick-validate", str(skill)],
-            cwd=root,
-        )
     relative = [str(skill.relative_to(root)) for skill in skills]
-    run(["uv", "run", "--script", validator, "lint", *relative], cwd=root)
+    for command in ("quick-validate", "lint"):
+        run(["uv", "run", "--script", validator, command, *relative], cwd=root)
     print(f"Validated {len(skills)} active skills", flush=True)
     upstream_consistency(root)
     prose(root)

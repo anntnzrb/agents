@@ -31,6 +31,7 @@ _HELP_EXAMPLES: Final[tuple[str, ...]] = (
     "generate-review <workspace> --skill-name <name>",
     "lint [<skill-dir> ...]",
     "package <path-to-skill-folder>",
+    "quick-validate <skill-dir> [<skill-dir> ...]",
     "trigger-eval --cases <cases.json> --model <model>",
 )
 

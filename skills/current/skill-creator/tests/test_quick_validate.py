@@ -27,10 +27,10 @@ def write_skill(root: Path, frontmatter: str | None) -> Path:
     return root
 
 
-def run_validate(target: Path) -> subprocess.CompletedProcess[str]:
-    """Invoke the quick-validate dispatcher entry point on one directory."""
+def run_validate(*targets: Path) -> subprocess.CompletedProcess[str]:
+    """Invoke the quick-validate dispatcher entry point."""
     return subprocess.run(
-        ["uv", "run", "--quiet", "--script", str(CLI), "quick-validate", str(target)],
+        ["uv", "run", "--quiet", "--script", CLI, "quick-validate", *targets],
         cwd=SKILL,
         capture_output=True,
         text=True,
@@ -44,6 +44,20 @@ def test_valid_skill_passes(tmp_path: Path) -> None:
     result = run_validate(write_skill(tmp_path / "fixture-skill", _VALID_FRONTMATTER))
     assert result.returncode == 0
     assert "Skill is valid!" in result.stdout
+
+
+def test_batch_validates_each_directory_and_identifies_failures(tmp_path: Path) -> None:
+    """An invalid skill anywhere in a batch must fail the command."""
+    first = write_skill(tmp_path / "fixture-skill", _VALID_FRONTMATTER)
+    second = write_skill(
+        tmp_path / "other", _VALID_FRONTMATTER.replace("fixture-skill", "other")
+    )
+    assert run_validate(first, second).returncode == 0
+    broken = write_skill(tmp_path / "broken", None)
+    result = run_validate(first, broken, second)
+    assert result.returncode == 1
+    assert str(broken) in result.stdout
+    assert "SKILL.md not found" in result.stdout
 
 
 @pytest.mark.parametrize("name", ["", "   "])

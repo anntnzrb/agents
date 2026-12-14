@@ -16,7 +16,6 @@ from scripts.frontmatter import read_frontmatter
 MAX_DESCRIPTION_CHARS: Final[int] = 160
 MAX_NAME_CHARS: Final[int] = 64
 MAX_COMPATIBILITY_CHARS: Final[int] = 500
-EXPECTED_ARG_COUNT: Final[int] = 2
 
 ALLOWED_PROPERTIES: Final[set[str]] = {
     "name",
@@ -181,10 +180,16 @@ def validate_skill(skill_path: str | Path) -> tuple[bool, str]:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != EXPECTED_ARG_COUNT:
-        print("Usage: uv run --script scripts/cli.py quick-validate <skill_directory>")
+    directories = sys.argv[1:]
+    if not directories:
+        print("Usage: uv run --script scripts/cli.py quick-validate <skill-dir> ...")
         sys.exit(1)
 
-    valid, message = validate_skill(sys.argv[1])
-    print(message)
-    sys.exit(0 if valid else 1)
+    for directory in directories:
+        valid, message = validate_skill(directory)
+        if len(directories) == 1:
+            print(message)
+        elif not valid:
+            print(f"{directory}: {message}")
+        if not valid:
+            sys.exit(1)
