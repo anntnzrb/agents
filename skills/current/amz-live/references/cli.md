@@ -2,9 +2,17 @@
 
 Tiny read-only Amazon search CLI.
 
-Read this only when maintaining the CLI, parser, tests, or machine-readable contracts.
+Read this when `SKILL.md` omits a flag or output field you need.
 
 Fetch live search result cards or parse saved Amazon search HTML, then filter locally.
+
+## Contents
+
+- [Entry point](#entry-point)
+- [Quickstart](#quickstart)
+- [CLI](#cli)
+- [Machine-readable outputs](#machine-readable-outputs)
+- [Useful filters](#useful-filters)
 
 ## Entry point
 

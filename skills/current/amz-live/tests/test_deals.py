@@ -5,7 +5,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, TypeIs
+from typing import TYPE_CHECKING, TypeIs, cast
 
 import pytest
 
@@ -176,8 +176,11 @@ def test_unrecognized_empty_page_fails_instead_of_claiming_no_deals(tmp_path: Pa
         cwd=tmp_path,
     )
     assert result.returncode == 1
-    assert "unrecognized" in result.stderr.lower()
-    assert not result.stdout
+    assert result.stderr == ""
+    failure = cast("dict[str, object]", json.loads(result.stdout))
+    assert failure["ok"] is False
+    error = cast("dict[str, str]", failure["error"])
+    assert "unrecognized" in error["message"].lower()
 
 
 def test_explicit_empty_search_is_success_without_claiming_no_event_deals(tmp_path: Path) -> None:

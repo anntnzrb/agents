@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
-from typing import TYPE_CHECKING, TypeIs, override
+from typing import TYPE_CHECKING, TypeIs, cast, override
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -293,8 +293,10 @@ def test_cli_reports_session_and_upstream_failures(failure: str, tmp_path: Path)
             base, tmp_path, ["earbuds", "--zip", "33101", "--deals", "--llm-json"]
         )
     assert result.returncode == 1
-    assert not result.stdout
-    assert "error:" in result.stderr
+    assert result.stderr == ""
+    envelope = cast("dict[str, object]", json.loads(result.stdout))
+    assert envelope["ok"] is False
+    assert cast("dict[str, str]", envelope["error"])["code"] == "SEARCH_FAILED"
 
 
 def test_detail_block_does_not_discard_valid_search_results(tmp_path: Path) -> None:

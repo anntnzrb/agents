@@ -27,6 +27,7 @@ Read-only Amazon catalog search through the bundled skill-local CLI. Use it for 
 - Add `--details --detail-limit 2` only for finalists
 - Add `--scoring` when the user wants “best”, “good enough”, “not trash”, “value”, or ranking help
 - Answer from envelope fields, not vibes
+- With `--llm-json`, a failure prints `{"ok":false,"error":{"code","message"}}` on stdout and exits `1`. Check `ok` before reading results; human-mode failures go to stderr
 - For Prime deals, read `references/operational-contract.md` before reporting discounts or membership requirements
 - For US Prime deals, search product keywords with `--zip` and `--deals`. `--badge "Prime"` keeps event or membership labels; use `prime_exclusive` for membership claims. The CLI discovers the current deal filter. Inspect `query.deal_refinement`; an event name alone is not a deal catalog
 - Do not dump raw JSON unless asked
@@ -35,7 +36,7 @@ Read-only Amazon catalog search through the bundled skill-local CLI. Use it for 
 
 |Need|Read|When|
 |---|---|---|
-|Maintainer contract|`README.md`|Before changing CLI, parser, tests, or machine-readable behavior|
+|CLI flags and machine-readable contract|`references/cli.md`|Before relying on a flag or output field `SKILL.md` does not show|
 |Shortest correct command|`references/cheatsheet.md`|For discovery, shortlist, details, scoring, zip-aware search, fixture parsing, or trusted fields|
 |Multi-step routing|`references/workflows.md`|For recommendations, accessory filtering, finalist validation, locality reruns, enrichment, or answer shape|
 |Operational contract|`references/operational-contract.md`|For deals, membership prices, output modes, locality, enrichment, scoring, failures, or evidence fields|

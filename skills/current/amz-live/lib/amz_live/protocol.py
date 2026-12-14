@@ -471,6 +471,7 @@ def get_schema_document() -> dict[str, object]:
         "version": PROTOCOL_VERSION,
         "name": SCHEMA_NAME,
         "description": "Read-only Amazon search CLI with pi-inspired JSONL RPC.",
+        "error_codes": ["SEARCH_FAILED"],
         "capabilities": {
             "read_only": True,
             "modes": ["cli", "rpc"],

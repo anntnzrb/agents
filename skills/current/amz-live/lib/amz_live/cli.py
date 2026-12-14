@@ -10,6 +10,8 @@ if TYPE_CHECKING:
 
 from .models import AmazonLiveSearchError, SearchResult
 from .protocol import (
+    LLM_JSON_TYPE,
+    PROTOCOL_VERSION,
     SearchRequest,
     get_schema_document,
 )
@@ -243,7 +245,18 @@ def main(
             scoring=scoring,
         ).execute()
     except (AmazonLiveSearchError, OSError, ValueError) as exc:
-        print(f"error: {exc}", file=error_stream)
+        if llm_json:
+            _print_json(
+                {
+                    "type": LLM_JSON_TYPE,
+                    "version": PROTOCOL_VERSION,
+                    "ok": False,
+                    "error": {"code": "SEARCH_FAILED", "message": str(exc)},
+                },
+                stdout=output_stream,
+            )
+        else:
+            print(f"error: {exc}", file=error_stream)
         return 1
 
     if json_output:
