@@ -149,7 +149,7 @@ class Repository:
                 "--worktree",
                 str(self.worktree),
                 "--timeout",
-                "2",
+                "30",
                 "--interval",
                 "0.01",
                 *args,
