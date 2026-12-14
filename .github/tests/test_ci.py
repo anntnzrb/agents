@@ -123,6 +123,13 @@ def test_no_base_runs_every_owned_suite(repo: Path) -> None:
     }
 
 
+def test_bun_skill_is_planned_by_its_root_package(repo: Path) -> None:
+    write(repo, "skills/current/gamma/SKILL.md")
+    write(repo, "skills/current/gamma/package.json", "{}")
+    commit_change(repo)
+    assert plan(repo)["skills"] == ["alpha", "beta", "gamma"]
+
+
 def workflow_run(step: str, filename: str = "ci.yml") -> str:
     """Execute the workflow's shell, rather than duplicate its baseline logic."""
     workflow = SCRIPT.parents[1] / "workflows" / filename

@@ -1,5 +1,5 @@
 # Copyright (c) 2026 agents-sync. SPDX-License-Identifier: AGPL-3.0-or-later
-"""Python skill code gates: ruff, basedpyright, optionally pytest.
+"""Skill code gates: Python (ruff, basedpyright, pytest) and Bun (package scripts).
 
 Dispatched via ``scripts/cli.py gates <skill-dir> [--tests]``; never imported
 by other skills. Tool versions are pinned here so local checks and CI use the
@@ -7,14 +7,19 @@ same toolchain.
 Dependency truth is the PEP 723 block in the skill's ``scripts/cli.py``; the
 basedpyright and pytest steps derive their ``--with`` environments and their
 ``--python`` interpreter from it.
+A root ``package.json`` opts a skill into the Bun lane: ``bun.lock`` must be
+committed, the package must define ``typecheck``, ``lint``, ``format:check``,
+and ``test``, and the lane runs them through ``bun run``.
 """
 
+import json
+import shlex
 import subprocess
 import sys
 import tomllib
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Final, TypeIs
+from typing import Final, TypeIs, cast
 
 EXIT_OK: Final[int] = 0
 EXIT_USAGE: Final[int] = 2
@@ -23,6 +28,14 @@ RUFF: Final[str] = "ruff==0.16.10"
 BASEDPYRIGHT: Final[str] = "basedpyright==1.40.1"
 PYTEST: Final[str] = "pytest==9.1.1"
 PYTEST_SOCKET: Final[str] = "pytest-socket==0.7.0"
+
+BUN_INSTALL: Final[tuple[str, ...]] = ("bun", "install", "--frozen-lockfile")
+BUN_STATIC_SCRIPTS: Final[tuple[str, ...]] = ("typecheck", "lint", "format:check")
+BUN_TEST_SCRIPT: Final[str] = "test"
+BUN_REQUIRED_SCRIPTS: Final[tuple[str, ...]] = (
+    *BUN_STATIC_SCRIPTS,
+    BUN_TEST_SCRIPT,
+)
 
 type GateRunner = Callable[[Sequence[str], Path], int]
 
@@ -35,7 +48,7 @@ class _GatesError(Exception):
 
 def _run_step(step: Sequence[str], cwd: Path) -> int:
     """Run one gate step with inherited stdio in cwd; return its exit code."""
-    print(f"+ {' '.join(step)}")
+    print(f"+ {shlex.join(step)}")
     # Fixed argv, no shell: every step is a hardcoded command list below.
     completed = subprocess.run(list(step), check=False, shell=False, cwd=cwd)
     return completed.returncode
@@ -151,6 +164,81 @@ def _pytest_step(deps: Sequence[str], python: str | None) -> tuple[str, ...]:
     )
 
 
+def _is_object_dict(val: object) -> TypeIs[dict[str, object]]:
+    return isinstance(val, dict)
+
+
+def _load_json(text: str) -> object:
+    return cast("object", json.loads(text))
+
+
+def _package_scripts(skill_dir: Path) -> dict[str, object]:
+    """Read the scripts table from the skill's root package.json."""
+    package = skill_dir / "package.json"
+    try:
+        data = _load_json(package.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        msg = f"malformed package.json in {skill_dir}: {exc}"
+        raise _GatesError(msg) from exc
+    if not _is_object_dict(data):
+        msg = f"{package} must contain a JSON object"
+        raise _GatesError(msg)
+    scripts = data.get("scripts", {})
+    if not _is_object_dict(scripts):
+        msg = f"'scripts' in {package} must be a JSON object"
+        raise _GatesError(msg)
+    return scripts
+
+
+def _bun_static_steps(skill_dir: Path) -> list[tuple[str, ...]]:
+    """Validate the Bun lane contract; return the frozen install and static scripts."""
+    lock = skill_dir / "bun.lock"
+    if not lock.is_file():
+        msg = f"{lock} is required; commit the Bun lockfile"
+        raise _GatesError(msg)
+    scripts = _package_scripts(skill_dir)
+    missing = [
+        name for name in BUN_REQUIRED_SCRIPTS if not isinstance(scripts.get(name), str)
+    ]
+    if missing:
+        msg = (
+            f"{skill_dir / 'package.json'} must define script(s): {', '.join(missing)}"
+        )
+        raise _GatesError(msg)
+    steps: list[tuple[str, ...]] = [BUN_INSTALL]
+    steps.extend(("bun", "run", name) for name in BUN_STATIC_SCRIPTS)
+    return steps
+
+
+def _bun_test_step() -> tuple[str, ...]:
+    """Return the package test script step for the Bun lane."""
+    return ("bun", "run", BUN_TEST_SCRIPT)
+
+
+def _plan_steps(skill_dir: Path, *, with_tests: bool) -> list[tuple[str, ...]]:
+    """Return every gate step for the skill; validate both contracts before any runs."""
+    has_tests = (skill_dir / "tests").is_dir()
+    python_skill = _has_python(skill_dir)
+    bun_skill = (skill_dir / "package.json").is_file()
+    deps = pep723_deps(skill_dir)
+    python = pep723_python(skill_dir)
+    bun_static = _bun_static_steps(skill_dir) if bun_skill else []
+    steps: list[tuple[str, ...]] = []
+    if python_skill:
+        steps.extend(_static_steps(deps, python, has_tests=has_tests))
+    elif not bun_skill:
+        print("(no Python files, skipping static gates)")
+    steps.extend(bun_static)
+    if with_tests:
+        if python_skill and has_tests:
+            steps.append(_pytest_step(deps, python))
+        elif python_skill:
+            print("(no tests/ directory, skipping pytest)")
+        if bun_skill:
+            steps.append(_bun_test_step())
+    return steps
+
+
 def main(argv: Sequence[str] | None = None, runner: GateRunner = _run_step) -> int:
     """Run the skill gates; return the process exit code (never raises)."""
     raw_args: list[str] = list(sys.argv[1:] if argv is None else argv)
@@ -171,22 +259,10 @@ def main(argv: Sequence[str] | None = None, runner: GateRunner = _run_step) -> i
         print(_USAGE, file=sys.stderr)
         return EXIT_USAGE
     try:
-        deps = pep723_deps(skill_dir)
-        python = pep723_python(skill_dir)
+        steps = _plan_steps(skill_dir, with_tests=with_tests)
     except _GatesError as exc:
         print(f"gates: {exc}", file=sys.stderr)
         return EXIT_USAGE
-    steps: list[tuple[str, ...]] = []
-    has_tests = (skill_dir / "tests").is_dir()
-    if _has_python(skill_dir):
-        steps.extend(_static_steps(deps, python, has_tests=has_tests))
-    else:
-        print("(no Python files, skipping static gates)")
-    if with_tests:
-        if has_tests:
-            steps.append(_pytest_step(deps, python))
-        else:
-            print("(no tests/ directory, skipping pytest)")
     return run_gates(steps, skill_dir, runner)
 
 

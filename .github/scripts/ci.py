@@ -65,7 +65,8 @@ def plan(root: Path, base: str | None) -> dict[str, list[str]]:
     skills = {
         path.name
         for path in (root / "skills/current").iterdir()
-        if (path / "SKILL.md").is_file() and any(path.rglob("*.py"))
+        if (path / "SKILL.md").is_file()
+        and ((path / "package.json").is_file() or any(path.rglob("*.py")))
     }
     harnesses = {name for name, path in HARNESS_ROOTS.items() if (root / path).is_dir()}
     if base is None:

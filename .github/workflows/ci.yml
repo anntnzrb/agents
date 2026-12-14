@@ -140,6 +140,9 @@ jobs:
           # Retain source-built wheels without transferring disposable build trees.
           prune-cache: true
           cache-dependency-glob: ${{ matrix.shard.cache-inputs }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
       - name: Run owning skill gates and tests for this shard
         env:
           SKILLS: ${{ toJSON(matrix.shard.skills) }}

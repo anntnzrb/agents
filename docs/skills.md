@@ -6,7 +6,7 @@ Use `skills/current/` for skills that sync publishes to enabled harnesses. Use `
 
 1. Read the policy sections below.
 2. Edit `skills/current/<name>/`.
-3. For a skill with Python code, run its gates and tests as described in [Validate Python skills](#validate-python-skills-standard).
+3. For a skill with code, run its gates and tests as described in [Validate Python skills](#validate-python-skills-standard) or [Validate Bun skills](#validate-bun-skills).
 4. Run the checks that match the changed files: [Validate an executable skill](#validate-an-executable-skill) and [Validate skill metadata](#validate-skill-metadata).
 5. Complete the [Final authoring review](#final-authoring-review).
 6. Commit with the `autommit` skill; the subject starts with `skills(<name>):`. Follow the [repository integration policy](ci.md#integrate-and-publish-a-change) to integrate and publish the checked change. Use a pull request when requested or required.
@@ -83,6 +83,17 @@ include = ["scripts", "lib", "tests"]
 pythonVersion = "3.14"
 pythonPlatform = "All"
 ```
+
+## Validate Bun skills
+
+Python is the default for new executable skills. A skill with a root `package.json` is a Bun skill, and the same `gates` command validates it:
+
+- Commit `bun.lock`. The gate installs with `bun install --frozen-lockfile` and exits `2` without the lock file.
+- Define the `typecheck`, `lint`, `format:check`, and `test` scripts in `package.json`. The gate exits `2` when one is missing, runs the first three on every call, and runs `test` with `--tests`.
+- The public entrypoint is `bun run <skill-dir>/src/main.ts`; cite that exact form in `SKILL.md`.
+- A skill that also contains Python files runs the Python gates too.
+
+CI selects a changed skill for the gate job when it has a root `package.json` or Python files.
 
 ## Validate an executable skill
 
@@ -271,10 +282,10 @@ The next sync removes the managed copy from harness homes. Sync does not publish
 
 ## Portability constraints
 
-- Bundled skill entrypoints use `scripts/cli.py` (Python), not Bash/sh/PowerShell wrappers.
+- Bundled skill entrypoints use `scripts/cli.py` (Python) or, for a [Bun skill](#validate-bun-skills), `src/main.ts`; never Bash/sh/PowerShell wrappers.
 - Skills do not include `*.sh` files.
 - Public docs avoid `source`, `./script`, shebang, or executable-bit assumptions.
-- Public run paths use `uv run --script`; do not invoke raw `python`, `python3`, `pip`, `node`, or `npm`.
+- Public run paths use `uv run --script` or, for a Bun skill, `bun run`; do not invoke raw `python`, `python3`, `pip`, `node`, or `npm`.
 - Docs use `<temp-dir>` and code uses `tempfile` or platform temp directories; avoid POSIX-only paths like `/tmp`.
 - Skill scripts, default headers (e.g. `User-Agent`), and prompt templates MUST NOT contain personal usernames, machine hostnames, or private URLs.
 - Docs, examples, and code defaults MUST NOT hardcode values tied to one environment, deployment, or instance (names, paths, identifiers). Use clearly marked placeholders in examples and make runtime defaults overridable via configuration or environment variables. Exempt: files whose purpose is per-instance configuration, and fixtures that need concrete values by design.

@@ -1,7 +1,9 @@
 # Copyright (c) 2026 agents-sync. SPDX-License-Identifier: AGPL-3.0-or-later
 """Tests for the skill code-gate runner."""
 
+import json
 import subprocess
+import sys
 from textwrap import dedent
 from typing import TYPE_CHECKING, Final
 
@@ -10,6 +12,8 @@ from scripts.gates import EXIT_USAGE, GateRunner, main, pep723_deps, run_gates
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from pathlib import Path
+
+    import pytest
 
 _FAIL_CODE: Final[int] = 3
 
@@ -41,6 +45,141 @@ def _skill_dir(tmp_path: Path, *, with_python: bool = True) -> Path:
         )
         _ = (skill / "scripts" / "cli.py").write_text(content, encoding="utf-8")
     return skill
+
+
+def _bun_skill(
+    tmp_path: Path,
+    *,
+    scripts: dict[str, str] | None = None,
+    with_lock: bool = True,
+) -> Path:
+    """Create a Bun skill with a root package.json and, by default, bun.lock."""
+    skill = _skill_dir(tmp_path, with_python=False)
+    table = (
+        {
+            "typecheck": "tsc",
+            "lint": "oxlint src test",
+            "format:check": "oxfmt --check src test",
+            "test": "bun test",
+        }
+        if scripts is None
+        else scripts
+    )
+    package = {"name": "demo-skill", "scripts": table}
+    _ = (skill / "package.json").write_text(json.dumps(package), encoding="utf-8")
+    if with_lock:
+        _ = (skill / "bun.lock").write_text("{}\n", encoding="utf-8")
+    return skill
+
+
+def test_bun_skill_runs_frozen_install_then_static_scripts(tmp_path: Path) -> None:
+    """Without --tests the Bun lane installs frozen and runs only static scripts."""
+    skill = _bun_skill(tmp_path)
+    seen: list[tuple[Sequence[str], Path]] = []
+    assert main([str(skill)], _fake_runner(seen)) == 0
+    assert [list(step) for step, _ in seen] == [
+        ["bun", "install", "--frozen-lockfile"],
+        ["bun", "run", "typecheck"],
+        ["bun", "run", "lint"],
+        ["bun", "run", "format:check"],
+    ]
+    assert all(cwd == skill for _, cwd in seen)
+
+
+def test_bun_tests_flag_runs_test_script_last(tmp_path: Path) -> None:
+    """The tests flag appends the package test script after the static scripts."""
+    skill = _bun_skill(tmp_path)
+    seen: list[tuple[Sequence[str], Path]] = []
+    assert main([str(skill), "--tests"], _fake_runner(seen)) == 0
+    assert [list(step) for step, _ in seen][-2:] == [
+        ["bun", "run", "format:check"],
+        ["bun", "run", "test"],
+    ]
+
+
+def test_bun_skill_requires_every_lane_script(tmp_path: Path) -> None:
+    """A missing lane script fails before any step runs, even without --tests."""
+    for missing in ("typecheck", "lint", "format:check", "test"):
+        scripts = {
+            "typecheck": "tsc",
+            "lint": "oxlint",
+            "format:check": "oxfmt --check",
+            "test": "bun test",
+        }
+        del scripts[missing]
+        skill = _bun_skill(tmp_path / missing, scripts=scripts)
+        seen: list[tuple[Sequence[str], Path]] = []
+        assert main([str(skill)], _fake_runner(seen)) == EXIT_USAGE
+        assert seen == []
+
+
+def test_bun_skill_requires_committed_lockfile(tmp_path: Path) -> None:
+    """Without bun.lock the lane refuses to install unpinned dependencies."""
+    skill = _bun_skill(tmp_path, with_lock=False)
+    seen: list[tuple[Sequence[str], Path]] = []
+    assert main([str(skill)], _fake_runner(seen)) == EXIT_USAGE
+    assert seen == []
+
+
+def test_bun_skill_rejects_malformed_package_json(tmp_path: Path) -> None:
+    """Invalid JSON and a non-object scripts table are usage errors."""
+    skill = _bun_skill(tmp_path)
+    _ = (skill / "package.json").write_text("{not json", encoding="utf-8")
+    seen: list[tuple[Sequence[str], Path]] = []
+    assert main([str(skill)], _fake_runner(seen)) == EXIT_USAGE
+    _ = (skill / "package.json").write_text('{"scripts": []}', encoding="utf-8")
+    assert main([str(skill)], _fake_runner(seen)) == EXIT_USAGE
+    assert seen == []
+
+
+def test_bun_failure_propagates_its_exit_code(tmp_path: Path) -> None:
+    """A failing Bun step stops the lane and surfaces its code."""
+    skill = _bun_skill(tmp_path)
+    seen: list[tuple[Sequence[str], Path]] = []
+    assert main([str(skill)], _fake_runner(seen, fail_on="bun")) == _FAIL_CODE
+    assert len(seen) == 1
+
+
+def test_mixed_skill_runs_python_then_bun_then_tests(tmp_path: Path) -> None:
+    """A skill with both runtimes keeps the Python path and adds the Bun lane."""
+    skill = _bun_skill(tmp_path)
+    _ = (skill / "scripts" / "cli.py").write_text(
+        '# /// script\n# requires-python = ">=3.14"\n# dependencies = []\n# ///\n',
+        encoding="utf-8",
+    )
+    (skill / "tests").mkdir()
+    seen: list[tuple[Sequence[str], Path]] = []
+    assert main([str(skill), "--tests"], _fake_runner(seen)) == 0
+    commands = [list(step) for step, _ in seen]
+    assert [cmd[0] for cmd in commands] == [
+        "uvx",
+        "uvx",
+        "uvx",
+        "bun",
+        "bun",
+        "bun",
+        "bun",
+        "uvx",
+        "bun",
+    ]
+
+
+def test_bun_skill_with_tests_dir_skips_pytest(tmp_path: Path) -> None:
+    """A tests/ directory without Python does not invoke pytest on a Bun skill."""
+    skill = _bun_skill(tmp_path)
+    (skill / "tests").mkdir()
+    seen: list[tuple[Sequence[str], Path]] = []
+    assert main([str(skill), "--tests"], _fake_runner(seen)) == 0
+    assert not any("pytest==" in arg for step, _ in seen for arg in step)
+
+
+def test_step_echo_quotes_arguments_for_copy_paste(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The echoed command is shell-safe: a dependency spec is not a redirect."""
+    assert run_gates([(sys.executable, "-c", "pass", "PyYAML>=6.0")], tmp_path) == 0
+    echoed = capsys.readouterr().out.splitlines()[0]
+    assert echoed == f"+ {sys.executable} -c pass 'PyYAML>=6.0'"
 
 
 def test_run_gates_passes_all_steps_in_order(tmp_path: Path) -> None:
