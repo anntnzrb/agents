@@ -59,6 +59,7 @@ Rewrite freezes the current worktree, including uncommitted work, into a target 
 | Need | Read | When |
 | --- | --- | --- |
 | CLI contract, plan shape, exit codes, recovery | `references/protocol.md` | Before every run or recovery |
+| Candidate model quality | `references/protocol.md` under “Model quality gate” | Before changing the primary model, fallback models or reasoning effort |
 | Planner and critic contracts | `references/prompts.md` | Before changing plan rules or critique behavior |
 | Rules, valves, message and inference policy | `references/philosophy.md` | Before changing limits, prompts, or critic behavior |
 

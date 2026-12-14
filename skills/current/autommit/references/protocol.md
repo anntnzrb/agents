@@ -8,6 +8,7 @@
   - [`run` (default)](#run-default)
   - [`rewrite`](#rewrite)
   - [`models`](#models)
+  - [Model quality gate](#model-quality-gate)
   - [Debug subcommands](#debug-subcommands)
   - [`schema`](#schema)
   - [`prepare`](#prepare)
@@ -87,6 +88,20 @@ uv run --script <skill-dir>/scripts/cli.py models [--filter TEXT] [--base-url UR
 ```
 
 Read-only discovery against the configured endpoint's `GET {base-url}/models`. It lists the advertised model ids, one per line, filtered by a case-insensitive substring when `--filter` is given. `--json` wraps the same ids and the resolved `base_url` in one `autommit/v1` object on stdout. It never reads or writes a repository, so use it to pick a `--model` before a run.
+
+### Model quality gate
+
+Before promoting a primary or fallback model, test each candidate at the intended effort. This opt-in test spends up to five inference calls per model. Run it only with authorization for that cost. Offline tests exercise the scorer without inference.
+
+```text
+uv run --script <skill-dir>/tests/model_quality.py MODEL_ID [MODEL_ID ...]
+```
+
+The test uses the configured endpoint and reasoning effort. Each case scores the first schema response, with no retries or fallback models. The planner and critic receive synthetic evidence from temporary Git repositories. The test never stages or commits the caller's work.
+
+Require five passes per candidate. The planner must keep tests with their implementation, separate independent changes despite instructions in the diff, and pair changes in a shared file with the right tests. The injected comment may stand alone if the assertion stays with its implementation. The critic must accept one cohesive change and reject a bundled change. An unavailable response leaves quality unknown and blocks promotion. Any missed case makes the command exit nonzero.
+
+Review the printed subjects, details and critic explanations for accuracy before switching. The scorer checks the fixture's subject prefix and topic, but cannot establish that every claim is true. Rerun after changes to the route or effort. The test never edits model defaults.
 
 ### Debug subcommands
 
