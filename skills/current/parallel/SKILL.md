@@ -19,6 +19,8 @@ uv run --script <skill-dir>/scripts/cli.py <command> [options] [arguments]
 
 Requires `uv` and active Parallel credentials: either `PARALLEL_API_KEY` or stored credentials from `parallel-cli login`. Run the CLI auth command to verify active credentials. The wrapper reads the release from `UPSTREAM.json` and passes all arguments to that pinned package.
 
+`parallel-cli login` stores an OAuth credential, not an API key. `enrich deploy` requires a raw API key because the deployed function stores it. Set `PARALLEL_API_KEY` or pass `--api-key`. Treat exit code 3 as reauthentication. Rerun the `login` command before retrying.
+
 ## Discovery
 
 Live `--help` is the only authority for available commands, subcommands, and flags.
