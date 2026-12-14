@@ -1610,7 +1610,9 @@ class TestEndToEnd:
         ctx.load_cert_chain(str(srv_crt), str(srv_key))
         server = http.server.HTTPServer(("127.0.0.1", 0), handler_cls)
         server.socket = ctx.wrap_socket(server.socket, server_side=True)
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread = threading.Thread(
+            target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
+        )
         thread.start()
         try:
             env = {
