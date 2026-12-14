@@ -201,6 +201,7 @@ def get_schema_document() -> dict[str, object]:
             "Read-only agent-first flight search via Kiwi web scraping + "
             + "public location resolver."
         ),
+        "error_codes": ["MISSING_EXECUTABLE", "SEARCH_FAILED", "INVALID_REQUEST"],
         "capabilities": {
             "read_only": True,
             "modes": ["cli", "rpc"],

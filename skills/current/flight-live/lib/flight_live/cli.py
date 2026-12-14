@@ -16,7 +16,13 @@ from .models import (
     SearchRequest,
     TripType,
 )
-from .protocol import get_schema_document, search_flights, serialize_results
+from .protocol import (
+    LLM_JSON_TYPE,
+    PROTOCOL_VERSION,
+    get_schema_document,
+    search_flights,
+    serialize_results,
+)
 from .rpc import run_rpc
 
 
@@ -147,11 +153,32 @@ def _run_search(
         )
         payload = search_flights(request)
     except MissingExecutableError as exc:
-        print(f"error: {exc}", file=error_stream)
-        return 127
-    except (FlightLiveError, ValueError, TypeError) as exc:
-        print(f"error: {exc}", file=error_stream)
-        return 1
+        return _search_failure(
+            exc,
+            code="MISSING_EXECUTABLE",
+            exit_code=127,
+            args=args,
+            output_stream=output_stream,
+            error_stream=error_stream,
+        )
+    except FlightLiveError as exc:
+        return _search_failure(
+            exc,
+            code="SEARCH_FAILED",
+            exit_code=1,
+            args=args,
+            output_stream=output_stream,
+            error_stream=error_stream,
+        )
+    except (ValueError, TypeError) as exc:
+        return _search_failure(
+            exc,
+            code="INVALID_REQUEST",
+            exit_code=1,
+            args=args,
+            output_stream=output_stream,
+            error_stream=error_stream,
+        )
 
     if _flag(args, "json"):
         _print_json(serialize_results(payload), stdout=output_stream)
@@ -160,6 +187,31 @@ def _run_search(
     else:
         _print_human(payload["results"], stdout=output_stream)
     return 0
+
+
+def _search_failure(  # noqa: PLR0913 - explicit output routing.
+    exc: Exception,
+    *,
+    code: str,
+    exit_code: int,
+    args: argparse.Namespace,
+    output_stream: TextIO,
+    error_stream: TextIO,
+) -> int:
+    """Report a search failure as the --llm-json envelope or a stderr line."""
+    if _flag(args, "llm_json"):
+        _print_json(
+            {
+                "type": LLM_JSON_TYPE,
+                "version": PROTOCOL_VERSION,
+                "ok": False,
+                "error": {"code": code, "message": str(exc)},
+            },
+            stdout=output_stream,
+        )
+    else:
+        print(f"error: {exc}", file=error_stream)
+    return exit_code
 
 
 def _parse_args(

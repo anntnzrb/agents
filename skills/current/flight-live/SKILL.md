@@ -22,6 +22,7 @@ No credentials. No API keys. No commercial APIs.
 - From anywhere: `uv run --script <skill-dir>/scripts/cli.py ...`
 - If `SKILLS_DIR` is not set: `uv run --script <skill-dir>/scripts/cli.py ...`
 - For process integration: `uv run --script <skill-dir>/scripts/cli.py --mode rpc`
+- Offline schema, no network: `uv run --script <skill-dir>/scripts/cli.py --schema`
 
 ## Core rule
 
@@ -42,6 +43,8 @@ uv run --script <skill-dir>/scripts/cli.py \
 ```
 
 ## Failure handling
+
+With `--llm-json`, a failure prints `{"ok":false,"error":{"code","message"}}` on stdout. Codes: `MISSING_EXECUTABLE` (exit `127`), `SEARCH_FAILED` and `INVALID_REQUEST` (exit `1`). Check `ok` before reading results. Human-mode failures and usage errors go to stderr.
 
 Common failures:
 
@@ -86,6 +89,7 @@ Use RPC for strict JSONL envelopes (`ping`, `get_schema`, `search`).
 
 | Need | Read | When |
 | --- | --- | --- |
+| CLI flags, output modes, and wrapper details | `references/cli.md` | Before relying on a flag or output field `SKILL.md` does not show |
 | Search commands and trusted fields | `references/cheatsheet.md` | Constructing or interpreting a search |
 | Decision workflow | `references/workflows.md` | Comparing options or presenting recommendations |
 | JSONL request and response contract | `references/rpc.md` | Using `--mode rpc` |
