@@ -120,9 +120,11 @@ uv run --script skills/current/skill-creator/scripts/cli.py lint skills/current/
 - No U+2013 or U+2014 in Markdown prose; fenced blocks and inline code are skipped.
 - No trailing whitespace, no space before a tab in an indent, and exactly one newline at the end of each text file, as `git diff --check` reports them.
 - `license: AGPL-3.0-or-later` in the `SKILL.md` frontmatter.
-- When bundled docs exist: a follow-up reads table with `Need`, `Read`, and `When` columns, and at most 250 `SKILL.md` lines.
+- When bundled docs exist: a follow-up reads table with `Need`, `Read`, and `When` columns under `## Required follow-up reads`, and at most 250 `SKILL.md` lines.
 - A `NOTICE.md` beside every `UPSTREAM.json`.
-- A `NOTICE.md` at the skill root or in `references/` when frontmatter `metadata` contains `upstream` or an `author` other than `anntnzrb`.
+- Frontmatter `metadata` holds only `author`; a `NOTICE.md` at the skill root or in `references/` when `author` is not `anntnzrb`.
+- No `Maintenance` heading in `SKILL.md`, and no root `README.md`, `.python-version`, or `.gitignore`. See [Maintainer documentation](#maintainer-documentation).
+- Every `ruff==<version>` pin in skill files equals the gate pin in `skills/current/skill-creator/scripts/gates.py`.
 
 Without arguments, `lint` checks every skill under `skills/current/` that differs from `origin/main`, including untracked files. It exits `0` when clean and `1` with `path:line: message` findings. Fix findings in prose and metadata. For verbatim fixtures, data, code, or upstream bytes, add a `-whitespace` entry to the root `.gitattributes` instead of editing them; `lint` and `git diff --check` both honor it. CI runs `quick-validate` and `lint` over every current skill through `.github/scripts/ci.py metadata`.
 
@@ -194,6 +196,34 @@ uv run --script .github/scripts/upstream.py --check-consistency
 
 Never install a port's upstream copy through its vendor's installer. Those installers write into generated harness homes that sync owns.
 
+## Maintainer documentation
+
+`SKILL.md` and its routed references serve the agent using the skill. Procedures that keep the skill current serve its maintainer and live in `MAINTENANCE.md` at the skill root:
+
+- Open with `Maintainer procedure, not loaded by SKILL.md. Run it when <trigger>.` Name the concrete trigger, such as a drift issue, a tool release, or a probe failure.
+- Keep only skill-specific steps: smoke tests, extra review targets, files that move together. Link to [Track upstream ports](#track-upstream-ports) instead of restating the drift workflow. A skill without specific steps has no `MAINTENANCE.md`.
+- Repository-checkout commands such as `skills/current/<name>/scripts/cli.py` are allowed here.
+- `SKILL.md` MAY route `MAINTENANCE.md` from its reads table when an agent using the skill can detect staleness, such as a failed version gate.
+- Never add a root `README.md`. Agent-facing material goes in `references/` and is routed from `SKILL.md`; maintainer material goes in `MAINTENANCE.md`.
+- A settled design decision that agents keep reverting MAY get an entry in `DECISIONS.md` with Decision, Why, and Evidence, linked from `MAINTENANCE.md`.
+
+### Verify facts about untracked dependencies
+
+When a skill relies on behavior that `UPSTREAM.json` cannot track, such as a closed-source or self-updating tool, a hosted API, or a model catalog, its `MAINTENANCE.md`:
+
+- States the version and environment where the facts were observed.
+- Maps each fact to the `SKILL.md` section or code constant that depends on it and to how to verify it, in a table.
+- Prefers a `cli.py` probe command that checks the facts and reports drift. Use a manual command or primary source only for facts a probe cannot observe.
+- Keeps dated evidence in `references/<topic>-snapshot-<YYYY-MM-DD>.md` and deletes the previous snapshot once the new one is complete.
+
+Reverify every fact on a new version before changing the skill; never carry one forward.
+
+### Track pins
+
+- Track a pin from one upstream repository in `UPSTREAM.json`, and declare each in-skill copy of its version under `consumers`.
+- When `UPSTREAM.json` cannot track a pin, for example pins that span several repositories, `MAINTENANCE.md` names where the pin lives and how to update it.
+- A deliberately unpinned dependency records the reason and the condition for pinning it in `MAINTENANCE.md`.
+
 ## Archive a skill
 
 Move the complete directory into `skills/legacy/`:
@@ -219,7 +249,7 @@ The next sync removes the managed copy from harness homes. Sync does not publish
   - `SKILL.md` is the entrypoint/router only: triggers, activation criteria, minimal workflow, tool/script routing, and follow-up reads.
   - Target `SKILL.md` at ≤150 lines; hard cap 250 lines unless the skill has no bundled references.
   - Move stable explanation/API notes to `references/`; move worked examples to `cookbook/`; move deterministic fetching/parsing/scoring/generation into `scripts/`.
-  - When bundled docs exist, `SKILL.md` MUST include a required follow-up reads table with columns: `Need`, `Read`, `When`.
+  - When bundled docs exist, `SKILL.md` MUST include a follow-up reads table under the heading `## Required follow-up reads`, with columns: `Need`, `Read`, `When`. `NOTICE.md` and `MAINTENANCE.md` need no row.
   - Paths in `SKILL.md` are skill-root-relative. Relative Markdown links inside bundled references resolve from the containing file unless explicitly marked otherwise; every such link MUST resolve to an existing target.
   - Route every bundled doc a task needs from that table. A reference MAY link to another as optional reading, but MUST NOT make reading it a requirement. Models often only preview files reached through another reference.
   - Reference files over 100 lines MUST start with a table of contents or equivalent section index, so a partial read still shows the file's scope. Verbatim upstream bytes are exempt.
@@ -241,6 +271,7 @@ The next sync removes the managed copy from harness homes. Sync does not publish
 - Every `SKILL.md` declares `license: AGPL-3.0-or-later`, including `legacy/`; root `COPYING` holds the official text.
 - No license headers in non-Markdown files.
 - Before porting from another repo, read its license: MIT/Apache/BSD/GPL/AGPL port as AGPL with a `NOTICE.md` preserving upstream notices; CC BY-SA keeps attribution; no-license, BUSL, or CC BY-NC: do not port.
+- Frontmatter `metadata` holds only `author`: the skill author, or the upstream author for a port. Put provenance, such as the source URL, commit, branch, and retrieval date, in `NOTICE.md`; a tracked port also records its pin in `UPSTREAM.json`.
 - Put a port's `NOTICE.md` at the skill root or in `references/`. An existing `references/NOTICE.md` satisfies this rule; do not duplicate it. A tracked port with `UPSTREAM.json` still requires a notice beside that file.
 
 ## Model-facing text

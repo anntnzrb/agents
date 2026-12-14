@@ -57,7 +57,3 @@ code-metrics dryer <path>                             # duplicate candidates, cl
 ## Report
 
 Name the tool, the scope, and the commit. Quote the worst rows from the table, not the whole report. For each survivor or score you act on, name the file and line and the change it drove. A metric is evidence for a decision. NEVER raise a score with tests that assert nothing about behavior.
-
-## Maintenance
-
-The pins live in `PINS` in `scripts/cli.py`. No workflow tracks them. To update, read the upstream log since each pin, smoke-test `crapper --no-coverage`, `mutator --scan`, and one `mutator` run on a scratch copy of a project, then replace the full commit hashes.

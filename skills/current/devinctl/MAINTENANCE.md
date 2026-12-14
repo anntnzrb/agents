@@ -31,4 +31,16 @@ Every model fact in this skill was verified for SWE-2.1 on Devin CLI 3000.17.16.
 5. Write `references/model-snapshot-<new date>.md` with the evidence. Mark every claim as verified, from a source, or inferred. Keep the old snapshot until the new one is complete, then delete it.
 6. Change `scripts/cli.py`: the effort constants, the family id, the allowed-model pattern, and the rate-limit patterns. Change `tests/fake_devin.py` to report the new values.
 7. Run a timed comparison: the same brief at each effort on a real task. Update the effort table and the default in `SKILL.md` from the results, not from the previous model's guidance.
-8. Run the checks in `SKILL.md` under "Maintenance", then a live run with `run`, `send`, `cancel`, and `wait` against the real CLI.
+8. Run the checks in [Verify the package](#verify-the-package), then a live run with `run`, `send`, `cancel`, and `wait` against the real CLI.
+
+## Verify the package
+
+Run these checks from the agents repository checkout after you change the skill:
+
+```text
+uv run --script skills/current/skill-creator/scripts/cli.py gates skills/current/devinctl --tests
+uv run --script skills/current/skill-creator/scripts/cli.py quick-validate skills/current/devinctl
+uv run --script skills/current/skill-creator/scripts/cli.py lint skills/current/devinctl
+```
+
+The end-to-end tests replace Devin with `tests/fakes/fake_devin.py` through `DEVINCTL_DEVIN`. They need no Devin account and no network.

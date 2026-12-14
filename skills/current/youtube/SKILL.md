@@ -82,7 +82,7 @@ Commands:
 - `search <query> [--limit N]`: video search, default 5 results, cap 25.
   Expensive: 100 quota units per call; prefer `videos info` for known ids.
 
-## Follow-up reads
+## Required follow-up reads
 
 | Need | Read | When |
 | --- | --- | --- |

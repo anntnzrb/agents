@@ -4,8 +4,6 @@ description: "Use when creating, editing, validating, benchmarking, or packaging
 license: AGPL-3.0-or-later
 metadata:
   author: Anthropic
-  local-maintainer: anntnzrb
-  upstream: https://github.com/anthropics/skills/tree/main/skills/skill-creator
 
 ---
 

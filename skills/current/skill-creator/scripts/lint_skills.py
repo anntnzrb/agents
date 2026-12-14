@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Final, TypeIs
 
 from scripts.frontmatter import read_frontmatter
+from scripts.gates import RUFF
 
 # Git hooks export GIT_DIR without GIT_WORK_TREE, which makes Git treat the
 # subprocess cwd as the work tree root and skip the root .gitattributes.
@@ -39,12 +40,32 @@ READS_COLUMNS: Final[frozenset[str]] = frozenset({"Need", "Read", "When"})
 READS_TABLE_MISSING: Final[str] = (
     "bundled docs exist but no follow-up reads table with Need, Read, When columns"
 )
+READS_HEADING: Final[str] = "## Required follow-up reads"
+READS_HEADING_MISSING: Final[str] = (
+    f"bundled docs exist but no {READS_HEADING!r} heading"
+)
+# Root files whose concern has a repository-wide owner.
+_FORBIDDEN_ROOT_FILES: Final[dict[str, str]] = {
+    "README.md": "route agent docs from references/, maintainer docs to MAINTENANCE.md",
+    ".python-version": "requires-python in the scripts/cli.py PEP 723 block owns it",
+    ".gitignore": "ignore rules live in the repository root .gitignore",
+}
+_METADATA_KEYS: Final[frozenset[str]] = frozenset({"author"})
+_METADATA_ONLY_AUTHOR: Final[str] = (
+    "only 'author' is allowed, provenance belongs in NOTICE.md or UPSTREAM.json"
+)
+_RUFF_PIN: Final[re.Pattern[str]] = re.compile(r"ruff==[0-9][0-9A-Za-z.]*")
+_MAINTENANCE_HEADING: Final[re.Pattern[str]] = re.compile(
+    r"^#{1,6}\s+maintenance\s*$", flags=re.IGNORECASE
+)
 DASHES: Final[dict[str, str]] = {
     "\N{EN DASH}": "U+2013 en dash",
     "\N{EM DASH}": "U+2014 em dash",
 }
 # Root files that are not routed documentation.
-_NOT_BUNDLED_DOCS: Final[frozenset[str]] = frozenset({"SKILL.md", "NOTICE.md"})
+_NOT_BUNDLED_DOCS: Final[frozenset[str]] = frozenset(
+    {"SKILL.md", "NOTICE.md", "MAINTENANCE.md", "README.md"}
+)
 # Git's default core.whitespace checks; git diff --check reports these.
 DEFAULT_WHITESPACE_RULES: Final[frozenset[str]] = frozenset(
     {"blank-at-eol", "blank-at-eof", "space-before-tab"}
@@ -329,25 +350,42 @@ def _port_notice(skill_md: Path, text: str) -> list[Finding]:
     metadata = frontmatter.get("metadata")
     if not _is_str_dict(metadata):
         return []
-    port = "upstream" in metadata or (
-        "author" in metadata and metadata["author"] != "anntnzrb"
-    )
+    findings = [
+        Finding(
+            skill_md,
+            1,
+            f"frontmatter metadata key {key!r}; {_METADATA_ONLY_AUTHOR}",
+        )
+        for key in metadata
+        if key not in _METADATA_KEYS
+    ]
+    port = "author" in metadata and metadata["author"] != "anntnzrb"
     if not port or any(
         (skill_md.parent / notice).is_file()
         for notice in ("NOTICE.md", "references/NOTICE.md")
     ):
-        return []
+        return findings
     return [
+        *findings,
         Finding(
             skill_md,
             1,
             "port metadata requires NOTICE.md at skill root or references/",
-        )
+        ),
     ]
 
 
 def _skill_md(skill_md: Path, text: str, *, bundled_docs: bool) -> list[Finding]:
     findings = _port_notice(skill_md, text)
+    findings.extend(
+        Finding(
+            skill_md,
+            number,
+            "maintenance section in SKILL.md; move it to MAINTENANCE.md",
+        )
+        for number, line in _prose_lines(text)
+        if _MAINTENANCE_HEADING.match(line)
+    )
     if not any(_LICENSE_LINE.match(line) for line in _frontmatter(text)):
         findings.append(Finding(skill_md, 1, f"frontmatter lacks license: {LICENSE}"))
     if not bundled_docs:
@@ -360,6 +398,8 @@ def _skill_md(skill_md: Path, text: str, *, bundled_docs: bool) -> list[Finding]
                 READS_TABLE_MISSING,
             )
         )
+    elif not any(line.rstrip() == READS_HEADING for _, line in _prose_lines(text)):
+        findings.append(Finding(skill_md, 1, READS_HEADING_MISSING))
     count = len(text.splitlines())
     if count > SKILL_MD_HARD_CAP:
         findings.append(
@@ -386,12 +426,25 @@ def lint_skill(skill_dir: Path) -> list[Finding]:
         text = _read_text(path)
         if text is None:
             continue
+        findings.extend(
+            Finding(
+                path, number, f"{match.group(0)!s} differs from the gate pin {RUFF}"
+            )
+            for number, line in enumerate(text.splitlines(), start=1)
+            for match in _RUFF_PIN.finditer(line)
+            if str(match.group(0)) != RUFF
+        )
         findings.extend(_whitespace(path, text, rules))
         if path.suffix == ".md":
             findings.extend(_dashes(path, text))
             findings.extend(_markdown_links(path, text))
             findings.extend(_checkout_entrypoint(path, rel, text))
             findings.extend(_section_index(path, rel, text, rules))
+    findings.extend(
+        Finding(skill_dir / name, 1, f"forbidden skill root file: {reason}")
+        for name, reason in _FORBIDDEN_ROOT_FILES.items()
+        if (skill_dir / name).is_file()
+    )
     text = skill_md.read_text(encoding="utf-8")
     findings.extend(_skill_md(skill_md, text, bundled_docs=bundled_docs))
     upstream = skill_dir / "UPSTREAM.json"

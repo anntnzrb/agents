@@ -2,6 +2,17 @@
 
 `deepswe-live` retrieves the published DeepSWE aggregate and produces deterministic JSON metrics. It is for benchmark results and model-efficiency decisions only; it is not a task, exercise, release, or trial-artifact browser.
 
+## Contents
+
+- [Invocation](#invocation)
+- [Version and source policy](#version-and-source-policy)
+- [Commands](#commands)
+- [Freshness and failure behavior](#freshness-and-failure-behavior)
+- [Analysis contract](#analysis-contract)
+- [User-facing report recipe](#user-facing-report-recipe)
+- [Evidence, statuses, and migration](#evidence-statuses-and-migration)
+- [Cache, release, and error policy](#cache-release-and-error-policy)
+
 ## Invocation
 
 Run the public entrypoint with `uv`:

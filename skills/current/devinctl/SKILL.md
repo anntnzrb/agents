@@ -218,15 +218,3 @@ The runner pins the model to SWE-2.1 at standard speed. The faster speed tier an
 | --- | --- | --- |
 | Evidence behind the efforts, the model gate, and the rate limits | `references/model-snapshot-2026-12-12.md` | Before you change effort guidance, the gate, or rate-limit handling, or when Devin behaves differently from this file |
 | Moving to a new SWE model or Devin CLI release | `MAINTENANCE.md` | Devin releases a new SWE model, or `doctor` reports a gate failure on a fresh install |
-
-## Maintenance
-
-Run these checks from the agents repository checkout after you change the skill:
-
-```text
-uv run --script skills/current/skill-creator/scripts/cli.py gates skills/current/devinctl --tests
-uv run --script skills/current/skill-creator/scripts/cli.py quick-validate skills/current/devinctl
-uv run --script skills/current/skill-creator/scripts/cli.py lint skills/current/devinctl
-```
-
-The end-to-end tests replace Devin with `tests/fakes/fake_devin.py` through `DEVINCTL_DEVIN`. They need no Devin account and no network.

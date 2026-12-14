@@ -8,7 +8,13 @@ from typing import Final
 
 import pytest
 
-from scripts.lint_skills import READS_TABLE_MISSING, Finding, lint_skill
+from scripts.gates import RUFF
+from scripts.lint_skills import (
+    READS_HEADING_MISSING,
+    READS_TABLE_MISSING,
+    Finding,
+    lint_skill,
+)
 
 SKILL: Final[Path] = Path(__file__).resolve().parents[1]
 CLI: Final[Path] = SKILL / "scripts" / "cli.py"
@@ -176,7 +182,9 @@ def test_bundled_docs_require_follow_up_reads_table(tmp_path: Path) -> None:
 def test_follow_up_reads_table_satisfies_bundled_docs(tmp_path: Path) -> None:
     """Compact table syntax without padding is accepted."""
     table = "|Need|Read|When|\n|---|---|---|\n|a|`references/a.md`|b|\n"
-    skill = make_skill(tmp_path / "s", "# Fixture\n\n" + table)
+    skill = make_skill(
+        tmp_path / "s", "# Fixture\n\n## Required follow-up reads\n\n" + table
+    )
     _ = write(skill, "references/a.md", "# A\n")
     assert lint_skill(skill) == []
 
@@ -228,8 +236,6 @@ def test_upstream_requires_notice(tmp_path: Path) -> None:
     "metadata",
     [
         "  author: openclaw\n",
-        "  upstream: https://github.com/example/skills\n",
-        "  author: anntnzrb\n  upstream: https://github.com/example/skills\n",
         '  author: "openclaw"\n',
         "  {author: openclaw}\n",
     ],
@@ -238,7 +244,7 @@ def test_upstream_requires_notice(tmp_path: Path) -> None:
 def test_port_metadata_requires_notice(
     tmp_path: Path, metadata: str, notice: str
 ) -> None:
-    """Upstream metadata requires attribution at either supported location."""
+    """Third-party authorship requires attribution at either supported location."""
     skill = make_skill(tmp_path / "s", _READS_TABLE)
     _ = write(
         skill,
@@ -432,3 +438,77 @@ def test_checkout_relative_validation_command_is_exempt(tmp_path: Path) -> None:
         "gates skills/current/fixture --tests\n"
     )
     assert lint_skill(make_skill(tmp_path / "s", body)) == []
+
+
+def test_reads_table_needs_its_heading(tmp_path: Path) -> None:
+    """The routing table sits under one canonical heading."""
+    table = "| Need | Read | When |\n|---|---|---|\n| a | `references/a.md` | b |\n"
+    skill = make_skill(tmp_path / "s", "# Fixture\n\n## Follow-up reads\n\n" + table)
+    _ = write(skill, "references/a.md", "# A\n")
+    assert messages(lint_skill(skill)) == [f"SKILL.md:1: {READS_HEADING_MISSING}"]
+
+
+@pytest.mark.parametrize("key", ["upstream", "commit", "branch", "provenance"])
+def test_metadata_holds_only_author(tmp_path: Path, key: str) -> None:
+    """Provenance lives in NOTICE.md or UPSTREAM.json, not frontmatter."""
+    skill = make_skill(tmp_path / "s")
+    _ = write(
+        skill,
+        "SKILL.md",
+        _FRONTMATTER.replace(
+            "license:", f"metadata:\n  author: anntnzrb\n  {key}: x\nlicense:"
+        )
+        + "# Fixture\n",
+    )
+    assert messages(lint_skill(skill)) == [
+        (
+            f"SKILL.md:1: frontmatter metadata key {key!r}; only 'author' is allowed,"
+            " provenance belongs in NOTICE.md or UPSTREAM.json"
+        )
+    ]
+
+
+def test_maintenance_section_in_skill_md_is_reported(tmp_path: Path) -> None:
+    """Maintainer procedure stays out of the always-loaded entrypoint."""
+    skill = make_skill(tmp_path / "s", "# Fixture\n\n## Maintenance\n\nBump it.\n")
+    assert messages(lint_skill(skill)) == [
+        "SKILL.md:8: maintenance section in SKILL.md; move it to MAINTENANCE.md"
+    ]
+
+
+def test_maintenance_file_is_not_a_bundled_doc(tmp_path: Path) -> None:
+    """MAINTENANCE.md serves maintainers and needs no routing row."""
+    skill = make_skill(tmp_path / "s")
+    _ = write(skill, "MAINTENANCE.md", "# Maintenance\n")
+    assert lint_skill(skill) == []
+
+
+@pytest.mark.parametrize("name", ["README.md", ".python-version", ".gitignore"])
+def test_forbidden_root_files_are_reported(tmp_path: Path, name: str) -> None:
+    """Root files with a repository-wide owner are findings."""
+    skill = make_skill(tmp_path / "s")
+    _ = write(skill, name, "x\n")
+    findings = messages(lint_skill(skill))
+    assert len(findings) == 1
+    assert findings[0].startswith(f"{name}:1: forbidden skill root file")
+
+
+def test_nested_readme_is_allowed(tmp_path: Path) -> None:
+    """Only the skill root reserves README.md; fixtures and references may use it."""
+    skill = make_skill(tmp_path / "s", _READS_TABLE)
+    _ = write(skill, "references/usage.md", "# Usage\n")
+    _ = write(skill, "tests/fixtures/README.md", "# Fixture\n")
+    assert lint_skill(skill) == []
+
+
+def test_ruff_pin_must_match_gate_pin(tmp_path: Path) -> None:
+    """Skill code that pins Ruff follows the gate toolchain pin."""
+    version = "0.0.1"
+    stale = f"ruff=={version}"  # built at runtime so lint skips this file
+    skill = make_skill(tmp_path / "s")
+    _ = write(skill, "scripts/cli.py", f'RUFF = "{stale}"\n')
+    assert messages(lint_skill(skill)) == [
+        f"cli.py:1: {stale} differs from the gate pin {RUFF}"
+    ]
+    _ = write(skill, "scripts/cli.py", f'RUFF = "{RUFF}"\n')
+    assert lint_skill(skill) == []

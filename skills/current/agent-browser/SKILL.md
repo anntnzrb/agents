@@ -178,10 +178,6 @@ Symptom-first diagnostics; verify each cause before applying its fix.
 - **The CDP session detached because the tab closed:** run `agent-browser tab`,
   switch to a remaining tab, and take a fresh snapshot.
 
-## Maintenance
-
-The daily `upstream` workflow opens a drift issue after a 14-day cooldown. Review `git diff <pin> <target> -- <tracked dirs>` in an upstream clone. Port relevant safety rule changes into the critical block. Update the release, commit, tree hashes, and watch entries in `UPSTREAM.json` together. Run the skill gates and smoke-test `--version`, then open, snapshot, and close a named session.
-
 <critical>
 At task end, close only your named session with `agent-browser --session <name> close`. If any browser command output changes the page, invalidates refs, or raises state uncertainty, re-enter the workflow from snapshot or open rather than guessing.
 </critical>

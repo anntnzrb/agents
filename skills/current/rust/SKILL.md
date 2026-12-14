@@ -10,7 +10,7 @@ metadata:
 
 Strict Rust for libraries, CLIs, services, and native applications. The user owns gate configuration. Agents install or change it only on the user's explicit request and otherwise satisfy the gates.
 
-## Required reads
+## Required follow-up reads
 
 MUST read every `Always` row in full before writing or reviewing code. MUST read each conditional row in full when its trigger appears in the task or diff; when unsure, read it. Each file is short. [self-check]
 

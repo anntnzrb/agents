@@ -5,7 +5,6 @@ license: AGPL-3.0-or-later
 compatibility: Requires uv, bun, and an interactive macOS, Windows, or Linux desktop session.
 metadata:
   author: anntnzrb
-  upstream: https://github.com/vercel-labs/agent-desktop
 ---
 
 # agent-desktop
@@ -85,11 +84,3 @@ agent-desktop snapshot --root @s8f3k2p9:e3 -i --compact        # verify by obser
 - An app alert can make `close-app` or another action return `TIMEOUT` with `retry: unsafe`. Read `snapshot --app <app> --surface alert -i` and `--surface sheet -i` before acting again.
 - In PowerShell, quote every ref (`'@s8f3k2p9:e1'`); a bare `@token` is splatting.
 </critical>
-
-## Maintenance
-
-`UPSTREAM.json` pins one release for both drift tracking and the npm version. The daily `upstream` workflow opens an issue when a newer release is at least 14 days old. To resolve it:
-
-1. Run the issue's `git diff` and port rule changes from `skills/agent-desktop*` into the critical block above; skip anything the bundled guides already cover.
-2. Update `release`, `commit`, every tree hash, and the `watch` list in `UPSTREAM.json`.
-3. Smoke-test `status` and one `snapshot -i` on a desktop host.

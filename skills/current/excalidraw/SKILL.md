@@ -5,7 +5,6 @@ license: AGPL-3.0-or-later
 compatibility: Requires uv and bun. Mermaid needs the canvas open in a browser tab.
 metadata:
   author: anntnzrb
-  upstream: https://github.com/yctimlin/mcp_excalidraw
 ---
 
 # Excalidraw
@@ -49,7 +48,3 @@ Any canvas command starts the server. A watchdog stops it after 30 minutes with 
 - Clearing, replacing on import, and restoring a snapshot overwrite the user's canvas. Save a snapshot first unless the user asked for a fresh canvas.
 - When a command reports that a browser tab is required, ask the user to open the canvas URL, then retry. Do not open it yourself.
 - `share` uploads the scene to excalidraw.com or a configured self-hosted target. Run it only when the user asks for a share link.
-
-## Maintenance
-
-To bump the CLI, review the upstream changes and update the release, commit, and tree hashes in `UPSTREAM.json`. Confirm the npm package version matches the release tag, then run the skill gates and smoke-test the wrapper's `help` command.

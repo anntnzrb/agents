@@ -52,11 +52,7 @@ Route tasks to the appropriate command based on objective:
 - **Use built-in polling**: Long-running jobs (deep research, findall runs, batch enrichments) offer built-in polling commands. Let the CLI wait and poll rather than constructing manual sleep loops.
 - **Check processor costs before deep research**: Available research processors range from fast, economical tiers to intensive multi-hour tiers. Always inspect the processor list and characteristics via the research CLI help first. Select the lowest tier that adequately covers the query depth.
 
-## Maintenance
-
-When updating `UPSTREAM.json`, select a stable upstream release at least 14 days old with a matching PyPI package version. Update the release, commit, and CLI tree hash together, then review the upstream CLI changes against the recipes.
-
-## Follow-up reads
+## Required follow-up reads
 
 | Need | Read | When |
 | --- | --- | --- |

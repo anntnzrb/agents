@@ -79,7 +79,7 @@ Set `REDDIT_USER_AGENT` or `REDDIT_BASE_URL` in the process environment to overr
 - `user-analysis` numeric args must be non-negative integers; `time_range` must be `day|week|month|year|all`. Invalid values return rc=2; never silently fall back to `all`.
 - `explain` lower-cases and trims input; hyphens become spaces for glossary lookup; empty/whitespace-only input returns rc=2.
 
-## Required reads
+## Required follow-up reads
 
 |Need|Read|When|
 |---|---|---|

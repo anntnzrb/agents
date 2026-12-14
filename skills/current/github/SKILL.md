@@ -29,7 +29,7 @@ This skill supplies command recipes and operating rules. `ship` owns task scope,
 - Route `gh api` through `references/api.md`. Parameters can change its default GET to POST; make method and mutation intent explicit.
 - Treat documented exit codes and command-specific failures as evidence. After failure, do not retry destructively, force, prune, merge, or fall back silently.
 
-## Route by intent; required follow-up
+## Required follow-up reads
 
 Read the listed reference whenever its trigger applies. Use `references/core.md` before any command family when router rules are insufficient.
 

@@ -28,7 +28,6 @@ React/Next.js performance-optimization guidance from Vercel Engineering. Apply t
 | Newer upstream guidance and corrections | `references/upstream-updates.md` | Before applying a rule or reviewing a category |
 | Expanded Vercel guidance | `references/vercel-guide.md` | A broad review, or rule detail is insufficient |
 | Secure Next.js Server Actions | `rules/server-auth-actions.md` | Creating or reviewing Server Actions |
-| Human-facing package context | `README.md` | When needed |
 
 ## Category prefixes
 
@@ -47,7 +46,3 @@ React/Next.js performance-optimization guidance from Vercel Engineering. Apply t
 2. Load `rules/_sections.md` to choose the relevant category.
 3. Read `references/upstream-updates.md` for new rules and corrections.
 4. Load only the matching rule files needed for the change. Use `references/vercel-guide.md` for a broad review, subject to the corrections in `references/upstream-updates.md`.
-
-## Maintenance
-
-Review upstream changes against the commit in `UPSTREAM.json`. Port applicable changes, then update the commit and tree hash together. See `docs/skills.md` in the source repository for the drift workflow.

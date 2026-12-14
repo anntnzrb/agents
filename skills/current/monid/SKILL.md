@@ -79,14 +79,8 @@ When waiting on an accepted submission, stderr emits a JSON line with `schema`, 
 
 Check the current schema and offer limits before paginating. Keep source URLs in downstream results. For a managed monitor, inspect the ongoing schedule and billing. A zero-priced create call can start recurring charges. Use a local parser for a file on disk. Hosted document endpoints in this workflow accept a public URL. See the [Monid API contract](https://monid.ai/openapi.json) for route-specific fields and errors.
 
-## Follow-up reads
+## Required follow-up reads
 
 | Need | Read | When |
 | --- | --- | --- |
 | Workspace resources and other Monid interfaces | [Workspace operations](references/workspace.md) | Inspecting resources, stopping runs, releasing resources, or selecting native MCP, upstream CLI, or an administrative route |
-
-## Maintenance
-
-Review changes to the `engine` and `shared` trees when updating `UPSTREAM.json`. The pin tracks upstream source for review. The wrapper runs against the hosted API, whose release can differ. Verify routes, request fields, billing, and run statuses against the live OpenAPI before changing the wrapper. Check endpoint IDs and examples against live discovery and inspect. Run the skill gates and repeat a bounded free smoke test after a contract change.
-
-If script dependencies change, regenerate the inline lock with `uv lock --script <skill-dir>/scripts/cli.py`.

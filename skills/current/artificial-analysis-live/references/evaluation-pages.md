@@ -10,7 +10,7 @@ Query published capability indices from the free models API by running `fetch`, 
 
 Query dedicated benchmark leaderboards at `/evaluations/<slug>` with `evaluation <url>`.
 
-Use `eval-cost` for derived per-variant evaluation costs. Read [Evaluation cost](../README.md#evaluation-cost) for pricing sources, cache assumptions, and the rollout denominator.
+Use `eval-cost` for derived per-variant evaluation costs. Read [Evaluation cost](cli.md#evaluation-cost) for pricing sources, cache assumptions, and the rollout denominator.
 
 Dedicated evaluation pages remain separate from official model snapshot metrics.
 

@@ -80,7 +80,7 @@ uv run --script <skill-dir>/scripts/cli.py ORIGINAL [REWRITE]
 - LIX and RIX measure surface length only. Use them as a direction check, not a quality score. Step 5 checks equivalence.
 - Exit `2`: usage error, unreadable file, or a text with no words.
 
-## Follow-up reads
+## Required follow-up reads
 
 | Need | Read | When |
 | --- | --- | --- |

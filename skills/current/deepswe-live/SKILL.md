@@ -42,7 +42,7 @@ CLI output: `ok`, `schema_version`, `command`, and `data` or `error`. Check `ok`
 - Pareto defaults: maximize `pass_at_1`; minimize `mean_output_tokens`, `mean_cost_usd`, and `mean_agent_steps`. `report --pareto-axis metric:order` selects an alternate frontier; NEVER invent a composite score.
 - `report --efficiency name=numerator/denominator` adds a derived ratio. Zero denominators and missing/non-finite inputs remain null with a reason.
 
-## Required reads
+## Required follow-up reads
 
 | Need | Read | When |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ CLI output: `ok`, `schema_version`, `command`, and `data` or `error`. Check `ok`
 | JSON envelope and metric fields | `references/output-contract.md` | Before consuming output or writing a report |
 | URLs, freshness, validators, and labels | `references/provenance.md` | Before citing data or describing published/raw/derived values |
 | Provenance, same-version refreshes, or new releases | `references/release-maintenance.md` | Upstream reruns models, publishes `v1.12`/`v2.0`, or the default release must move |
-| Complete flags/examples | `README.md` | Fast routing does not answer the invocation question |
+| Complete flags/examples | `references/cli.md` | Fast routing does not answer the invocation question |
 
 ## Evidence and comparison controls
 

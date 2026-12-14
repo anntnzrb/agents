@@ -3,10 +3,7 @@ name: nix-clan-2605
 description: "Use when configuring Clan 26.05 inventory, services, vars, or deployments, not for generic Nix flakes or derivations."
 license: AGPL-3.0-or-later
 metadata:
-  upstream: https://git.clan.lol/clan/clan-core
-  branch: 26.05
-  commit: 1ec96dde9a8e3244b32abe41e3b3bfdd86520929
-  retrieved: 2026-08-10
+  author: Clan contributors
 ---
 
 # Clan 26.05 Documentation

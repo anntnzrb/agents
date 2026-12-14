@@ -4,7 +4,6 @@ description: "Use for summary, summarize, resumir, or resume requests with a URL
 license: AGPL-3.0-or-later
 metadata:
   author: anntnzrb
-  upstream: https://github.com/steipete/summarize/tree/v0.26.0/.agents/skills/summarize
 ---
 
 # Summarize

@@ -66,7 +66,7 @@ uv run --script <skill-dir>/scripts/cli.py fetch
 | Need | Read | When |
 | --- | --- | --- |
 | Command routing and RPC | [references/command-routing.md](references/command-routing.md) | Choosing CLI commands, running RPC mode, or configuring cache and fallback behavior |
-| Full CLI reference and flags | [README.md](README.md) | Detailed command syntax, options, and full flag definitions |
+| Full CLI reference and flags | [references/cli.md](references/cli.md) | Detailed command syntax, options, and full flag definitions |
 | JSON output contract and schemas | [references/output-contract.md](references/output-contract.md) | Consuming JSON envelopes, evidence fields, or freshness statuses |
 | Dedicated evaluation pages | [references/evaluation-pages.md](references/evaluation-pages.md) | Running `evaluation` or replaying standalone benchmark pages |
 | Troubleshooting and recovery | [references/troubleshooting.md](references/troubleshooting.md) | Resolving fetch, credential, cache, integrity, or parsing failures |

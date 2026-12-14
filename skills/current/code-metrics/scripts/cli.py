@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 OWNER = "unclebob"
 PYTHON = "3.14"
-# Tool name to upstream commit. Update by hand; see SKILL.md "Maintenance".
+# Tool name to upstream commit. Update by hand; see MAINTENANCE.md.
 PINS = {
     "crapper": "c757ec79a6c15dc815238bbd9c2f4601eb54d3cc",
     "dryer": "66ff6d21a42c04afcad89c78a80066176d1294b0",

@@ -57,7 +57,7 @@ Match the intent to a command listed by live `--help`:
 - Search and read scientific papers in the research index.
 - Check credit balance; diagnose failed runs.
 
-## Recipes
+## Required follow-up reads
 
 | Need | Read | When |
 | --- | --- | --- |
@@ -77,7 +77,3 @@ Match the intent to a command listed by live `--help`:
 - For US law or regulations, use `gov` with the question, jurisdiction, and date. Use `--limit` for result count; `-k` sets the API key. Read a supplied source URL with `scrape`.
 - Narrow `gov` with `--jurisdiction`, `--court`, `--court-type`, `--cites`, or `--domain` when appropriate. Filters can omit relevant pages without index labels; `search --categories gov` does not support these filters.
 - Before citing governing law, verify the issuer, jurisdiction, enacted and effective status, and version. Ask for a missing jurisdiction before identifying a rule. Use general search for non-US questions or missing coverage; no results do not prove that no applicable law exists.
-
-## Maintenance
-
-When upstream changes, review its diff, port applicable changes, and update `UPSTREAM.json` with the release commit, tree hashes, and reviewed directories. The wrapper reads the npm version from `release`. Run the skill gates and smoke-test the wrapper after a bump.

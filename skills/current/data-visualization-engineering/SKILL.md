@@ -4,7 +4,6 @@ description: "Use when building or reviewing analytical charts, dashboards, plot
 license: AGPL-3.0-or-later
 metadata:
   author: anntnzrb
-  provenance: Clean-room original guidance; informed by the linked primary standards and documentation, not copied from plugins or templates.
 ---
 
 # Data Visualization Engineering
@@ -29,7 +28,7 @@ Use this skill when building, reviewing, or repairing an analytical chart, dashb
 - Do not encode a ranked claim with unsorted data, a time claim with an unordered axis, or a part-to-whole claim with categories that do not share a whole
 - Preserve the raw values used by the visualization so users can inspect or export them
 
-## Follow-up reads
+## Required follow-up reads
 
 | Need | Read | When |
 | --- | --- | --- |
