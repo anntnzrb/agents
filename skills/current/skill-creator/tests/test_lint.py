@@ -252,6 +252,7 @@ def test_port_metadata_requires_notice(
         _FRONTMATTER.replace("license:", f"metadata:\n{metadata}license:")
         + _READS_TABLE,
     )
+    _ = write(skill, "references/usage.md", "# Usage\n")
     assert messages(lint_skill(skill)) == [
         "SKILL.md:1: port metadata requires NOTICE.md at skill root or references/"
     ]
@@ -512,3 +513,134 @@ def test_ruff_pin_must_match_gate_pin(tmp_path: Path) -> None:
     ]
     _ = write(skill, "scripts/cli.py", f'RUFF = "{RUFF}"\n')
     assert lint_skill(skill) == []
+
+
+def test_notice_under_references_is_not_a_bundled_doc(tmp_path: Path) -> None:
+    """A port notice in references/ needs no routing table."""
+    skill = make_skill(tmp_path / "s")
+    _ = write(skill, "references/NOTICE.md", "# NOTICE\n")
+    assert lint_skill(skill) == []
+
+
+def test_reads_table_target_must_exist(tmp_path: Path) -> None:
+    """A routed path that does not exist is a finding at its table line."""
+    skill = make_skill(tmp_path / "s", "# Fixture\n\n" + _READS_TABLE)
+    _ = write(skill, "references/other.md", "# Other\n")
+    assert messages(lint_skill(skill)) == [
+        "SKILL.md:12: follow-up read target not found: references/usage.md"
+    ]
+
+
+@pytest.mark.parametrize(
+    "cell",
+    [
+        "`references/*.md`",
+        "`references/model-snapshot-<date>.md`",
+        "`references/`",
+        "The upstream docs",
+        "`skill://other/SKILL.md`",
+        "`profile_rules` in the config",
+    ],
+)
+def test_reads_table_skips_non_literal_targets(tmp_path: Path, cell: str) -> None:
+    """Globs, placeholders, directories, prose, and URIs are not checked."""
+    table = f"|Need|Read|When|\n|---|---|---|\n|a|{cell}|b|\n"
+    skill = make_skill(
+        tmp_path / "s", "# Fixture\n\n## Required follow-up reads\n\n" + table
+    )
+    _ = write(skill, "references/a.md", "# A\n")
+    assert lint_skill(skill) == []
+
+
+def test_symlink_in_skill_is_reported(tmp_path: Path) -> None:
+    """Harness loaders and packagers treat links differently; reject them."""
+    skill = make_skill(tmp_path / "s")
+    outside = write(tmp_path, "outside.txt", "secret\n")
+    (skill / "link.txt").symlink_to(outside)
+    assert messages(lint_skill(skill)) == [
+        "link.txt:1: symlink in skill; copy the file instead"
+    ]
+
+
+def test_license_with_inline_comment_is_accepted(tmp_path: Path) -> None:
+    """The license rule reads the parsed value, not the raw line."""
+    skill = make_skill(tmp_path / "s")
+    _ = write(
+        skill,
+        "SKILL.md",
+        _FRONTMATTER.replace(
+            "license: AGPL-3.0-or-later", "license: AGPL-3.0-or-later  # SPDX"
+        )
+        + "# Fixture\n",
+    )
+    assert lint_skill(skill) == []
+
+
+@pytest.mark.parametrize("name", ["scripts/run.sh", "run.ps1", "tools/x.bash"])
+def test_shell_script_is_reported(tmp_path: Path, name: str) -> None:
+    """Skills ship Python or Bun entrypoints, never shell wrappers."""
+    skill = make_skill(tmp_path / "s")
+    _ = write(skill, name, "echo hi\n")
+    expected = "shell script in skill; use scripts/cli.py or src/main.ts"
+    assert messages(lint_skill(skill)) == [f"{Path(name).name}:1: {expected}"]
+
+
+def test_reads_target_is_checked_without_other_bundled_docs(tmp_path: Path) -> None:
+    """Deleting the last routed reference still leaves a dangling row."""
+    skill = make_skill(tmp_path / "s", "# Fixture\n\n" + _READS_TABLE)
+    assert messages(lint_skill(skill)) == [
+        "SKILL.md:12: follow-up read target not found: references/usage.md"
+    ]
+
+
+def test_reads_table_must_sit_directly_under_its_heading(tmp_path: Path) -> None:
+    """A table under a later heading is not the routing table."""
+    table = _READS_TABLE.replace(
+        "## Required follow-up reads\n\n", "## Required follow-up reads\n\n## Other\n\n"
+    )
+    skill = make_skill(tmp_path / "s", "# Fixture\n\n" + table)
+    _ = write(skill, "references/usage.md", "# Usage\n")
+    assert messages(lint_skill(skill)) == [f"SKILL.md:1: {READS_HEADING_MISSING}"]
+
+
+def test_reads_table_escaped_pipe_keeps_columns(tmp_path: Path) -> None:
+    """An escaped pipe in Need does not shift the Read column."""
+    table = _READS_TABLE.replace("| Usage |", "| A \\| B |").replace(
+        "usage.md", "gone.md"
+    )
+    skill = make_skill(tmp_path / "s", "# Fixture\n\n" + table)
+    _ = write(skill, "references/other.md", "# Other\n")
+    assert messages(lint_skill(skill)) == [
+        "SKILL.md:12: follow-up read target not found: references/gone.md"
+    ]
+
+
+def test_shell_script_is_reported_in_any_encoding(tmp_path: Path) -> None:
+    """The suffix rule runs before undecodable files are skipped."""
+    skill = make_skill(tmp_path / "s")
+    _ = (skill / "run.ps1").write_bytes("Write-Host hello\n".encode("utf-16"))
+    expected = "shell script in skill; use scripts/cli.py or src/main.ts"
+    assert messages(lint_skill(skill)) == [f"run.ps1:1: {expected}"]
+
+
+def test_symlinked_skill_md_is_reported_without_reading_it(tmp_path: Path) -> None:
+    """A linked entrypoint is a finding, not a decode crash."""
+    target = tmp_path / "target"
+    _ = target.write_bytes(b"\xff\n")
+    skill = tmp_path / "s"
+    skill.mkdir()
+    (skill / "SKILL.md").symlink_to(target)
+    assert messages(lint_skill(skill)) == [
+        "SKILL.md:1: symlink in skill; copy the file instead"
+    ]
+
+
+def test_symlink_in_hidden_directory_is_reported(tmp_path: Path) -> None:
+    """Hidden directories ship too; their links are findings."""
+    skill = make_skill(tmp_path / "s")
+    hidden = skill / ".data"
+    hidden.mkdir()
+    (hidden / "link").symlink_to(skill / "SKILL.md")
+    assert messages(lint_skill(skill)) == [
+        "link:1: symlink in skill; copy the file instead"
+    ]

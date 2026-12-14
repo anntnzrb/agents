@@ -122,8 +122,14 @@ uv run --script skills/current/skill-creator/scripts/cli.py lint skills/current/
 - No U+2013 or U+2014 in Markdown prose; fenced blocks and inline code are skipped.
 - No trailing whitespace, no space before a tab in an indent, and exactly one newline at the end of each text file, as `git diff --check` reports them.
 - `license: AGPL-3.0-or-later` in the `SKILL.md` frontmatter.
-- When bundled docs exist: a follow-up reads table with `Need`, `Read`, and `When` columns under `## Required follow-up reads`, and at most 250 `SKILL.md` lines.
-- A `NOTICE.md` beside every `UPSTREAM.json`.
+- When bundled docs exist: a follow-up reads table with `Need`, `Read`, and `When` columns under `## Required follow-up reads`, and at most 250 `SKILL.md` lines. `NOTICE.md` at any depth and root `MAINTENANCE.md` are not bundled docs.
+- Every literal backticked path in that table's `Read` column exists. A path contains `/` or has a file extension; globs, `<placeholders>`, directories ending in `/`, absolute paths, and URIs are skipped.
+- Every relative Markdown link resolves from its containing file.
+- Reference files over 100 lines open with a `## Contents`, `## Table of contents`, or `## Section index` heading within their first 50 lines.
+- No checkout-relative `skills/current/<name>/scripts/cli.py` invocation outside maintenance or validation documentation.
+- No symlinks in the skill; copy the file instead.
+- No `.sh`, `.bash`, or `.ps1` files; see [Portability constraints](#portability-constraints).
+- A `NOTICE.md` at the skill root when the root holds `UPSTREAM.json`.
 - Frontmatter `metadata` holds only `author`; a `NOTICE.md` at the skill root or in `references/` when `author` is not `anntnzrb`.
 - No `Maintenance` heading in `SKILL.md`, and no root `README.md`, `.python-version`, or `.gitignore`. See [Maintainer documentation](#maintainer-documentation).
 - Every `ruff==<version>` pin in skill files equals the gate pin in `skills/current/skill-creator/scripts/gates.py`.
