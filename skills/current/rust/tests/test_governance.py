@@ -22,9 +22,10 @@ def git(root: Path, *args: str) -> str:
     ).stdout
 
 
-@pytest.fixture
-def repository(tmp_path: Path) -> Path:
+@pytest.fixture(scope="module")
+def baseline(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Create a trusted baseline containing tests and gate configuration."""
+    tmp_path = tmp_path_factory.mktemp("baseline")
     _ = git(tmp_path, "init", "--quiet")
     for key, value in (
         ("user.name", "Test"),
@@ -51,6 +52,12 @@ def repository(tmp_path: Path) -> Path:
     _ = git(tmp_path, "add", ".")
     _ = git(tmp_path, "commit", "--quiet", "-m", "baseline")
     return tmp_path
+
+
+@pytest.fixture
+def repository(baseline: Path, tmp_path: Path) -> Path:
+    """Give each test an independent worktree, index, and Git history."""
+    return baseline.copy(tmp_path / "repo", follow_symlinks=False)
 
 
 def check(root: Path) -> subprocess.CompletedProcess[str]:
