@@ -1,5 +1,5 @@
 import { dlopen, FFIType } from "bun:ffi"
-import { afterEach, expect, test } from "bun:test"
+import { afterAll, test as bunTest, expect } from "bun:test"
 import {
   chmodSync,
   closeSync,
@@ -23,16 +23,10 @@ import { fileURLToPath } from "node:url"
 import { Array as Arr, String as Str } from "effect"
 
 const syncRoot = fileURLToPath(new URL("../..", import.meta.url))
-const roots: string[] = []
-const servers: { stop: (closeActiveConnections?: boolean) => unknown }[] = []
-afterEach(() => {
-  for (const server of servers.splice(0)) {
-    server.stop(true)
-  }
-  for (const root of roots.splice(0)) {
-    rmSync(root, { recursive: true, force: true })
-  }
-})
+// Each test owns a distinct home and port. Wait for all concurrent users before teardown.
+const test = bunTest.concurrent
+const cleanup = new AsyncDisposableStack()
+afterAll(() => cleanup.disposeAsync())
 
 const put = (file: string, content: string, mode?: number) => {
   mkdirSync(path.dirname(file), { recursive: true })
@@ -44,7 +38,13 @@ const put = (file: string, content: string, mode?: number) => {
 
 const homeFixture = () => {
   const home = mkdtempSync(path.join(tmpdir(), "sync-integration-"))
-  roots.push(home)
+  cleanup.defer(() => {
+    rmSync(home, { recursive: true, force: true })
+  })
+  // Only the test's sync process can own this fresh cache. The platform suite scans the full host.
+  if (process.platform === "darwin") {
+    put(path.join(home, "bin/lsof"), '#!/bin/sh\nexec /usr/sbin/lsof "$@" -p "$PPID"\n', 0o755)
+  }
   return home
 }
 
@@ -123,7 +123,7 @@ esac
         ? Response.json({ data: [{ id: "fixture" }] })
         : new Response("not found", { status: 404 }),
   })
-  servers.push(server)
+  cleanup.defer(() => server.stop(true))
   const ssot = path.join(home, "src/agents")
   put(path.join(ssot, "agents.toml"), `[gateway]\nbase_url = "http://127.0.0.1:${server.port}/v1"\n`)
   put(path.join(ssot, "HARNESS.md"), "agent-instructions\n")

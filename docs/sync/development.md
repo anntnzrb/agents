@@ -24,7 +24,9 @@ bun install --cwd sync --frozen-lockfile
 bun run --cwd sync gates
 ```
 
-The `gates` script runs `check`, then `bun test`. The `check` script runs TypeScript type checking (`tsconfig.json`), Effect diagnostics (`effect-tsgo diagnostics`, configured by the `@effect/language-service` plugin in `tsconfig.json`), type-aware Oxlint with the Effect rules (`effect-tsgo oxlint`, configured by `.oxlintrc.json`), and the Oxfmt formatting check (`.oxfmtrc.json`). Those files own every rule and severity; fix findings instead of weakening a rule or adding a suppression. To run static checks alone, use `bun run --cwd sync check`. For an individual gate, use the corresponding script in `sync/package.json`.
+The `gates` script runs `check`, then `bun run test`. The test script runs files in parallel with separate workers and limits concurrency within each file. Give concurrent tests independent fixtures and wait for all users of a fixture before cleanup.
+
+The `check` script runs TypeScript, Effect diagnostics, type-aware Oxlint, and Oxfmt in parallel. The language service plugin in `tsconfig.json`, `.oxlintrc.json`, and `.oxfmtrc.json` own the rules and severities. Fix findings without weakening rules or adding suppressions. To run static checks alone, use `bun run --cwd sync check`. For an individual gate, use the corresponding script in `sync/package.json`.
 
 To run a focused test, pass its path relative to `sync/`; the `#domain/*`-style imports resolve from `sync/package.json`:
 
