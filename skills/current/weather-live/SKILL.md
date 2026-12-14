@@ -24,9 +24,10 @@ cli.py forecast --lat -2.19616 --lon -79.88621 --hours 24
 cli.py forecast --place Guayaquil --model ecmwf_aifs025_single
 cli.py now --place Guayaquil
 cli.py now --station SEGU
+cli.py schema
 ```
 
-JSON is the default. Add `--text` for human-readable output. Forecasts default to 48 hours. Check the resolved location, airport distance, and observation time before interpreting results.
+JSON is the default. Every JSON success has top-level `ok: true`. A JSON failure prints `{"ok":false,"error":{"code","message"}}` on stdout and exits `1`. Codes: `LOCATION_NOT_FOUND`, `NO_STATION`, `NO_METAR`, `SERVICE_ERROR`, `INVALID_RESPONSE`. `--text` failures and usage errors (exit `2`) go to stderr. `schema` prints the offline capability document. Add `--text` for human-readable output. Forecasts default to 48 hours. Check the resolved location, airport distance, and observation time before interpreting results.
 
 Use the default `icon_seamless` model. Avoid `best_match`, which can select models with a cold bias in Ecuador.
 

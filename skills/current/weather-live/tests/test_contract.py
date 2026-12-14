@@ -2,7 +2,7 @@
 
 import json
 import os
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import pytest
 import weather_live
@@ -18,6 +18,9 @@ from weather_live import (
 )
 
 from tests.support import Params, fixture, run, service
+
+if TYPE_CHECKING:
+    import subprocess
 
 
 def test_now_and_contract() -> None:
@@ -67,21 +70,44 @@ def test_station_variable_wind_numeric_visibility() -> None:
     assert obs["distance_km"] is None
 
 
+def _json_error(result: subprocess.CompletedProcess[str]) -> dict[str, str]:
+    """Return the error object of a JSON failure envelope on stdout."""
+    assert result.stderr == ""
+    failure = cast("dict[str, object]", json.loads(result.stdout))
+    assert failure["ok"] is False
+    return cast("dict[str, str]", failure["error"])
+
+
 @pytest.mark.parametrize(
-    ("case", "args", "status", "part"),
+    ("case", "args", "status", "code", "part"),
     [
-        ("miss", ["forecast", "--place", "zzqqxx"], 200, "No location found"),
-        ("metar", ["now", "--station", "XXXX"], 204, "No recent METAR"),
+        (
+            "miss",
+            ["forecast", "--place", "zzqqxx"],
+            200,
+            "LOCATION_NOT_FOUND",
+            "No location found",
+        ),
+        ("metar", ["now", "--station", "XXXX"], 204, "NO_METAR", "No recent METAR"),
         (
             "invalid",
             ["forecast", "--lat", "0", "--lon", "0", "--model", "nope"],
             400,
+            "SERVICE_ERROR",
             "invalid String value nope",
         ),
-        ("server", ["forecast", "--lat", "0", "--lon", "0"], 503, "HTTP 503"),
+        (
+            "server",
+            ["forecast", "--lat", "0", "--lon", "0"],
+            503,
+            "SERVICE_ERROR",
+            "HTTP 503",
+        ),
     ],
 )
-def test_external_errors(case: str, args: list[str], status: int, part: str) -> None:
+def test_external_errors(
+    case: str, args: list[str], status: int, code: str, part: str
+) -> None:
     payload = {
         "miss": fixture("geocode_miss"),
         "metar": b"",
@@ -91,8 +117,25 @@ def test_external_errors(case: str, args: list[str], status: int, part: str) -> 
     with service(lambda _path, _params: (status, payload)) as (_, env):
         result = run(env, *args)
     assert result.returncode == 1
-    assert part in result.stderr
+    error = _json_error(result)
+    assert error["code"] == code
+    assert part in error["message"]
+
+
+def test_text_failure_stays_on_stderr() -> None:
+    with service(lambda _path, _params: (503, b"")) as (_, env):
+        result = run(env, "forecast", "--lat", "0", "--lon", "0", "--text")
+    assert result.returncode == 1
+    assert result.stdout == ""
     assert len(result.stderr.splitlines()) == 1
+
+
+def test_schema_is_offline() -> None:
+    result = run(os.environ | {"WEATHER_FORECAST_URL": "http://127.0.0.1:9"}, "schema")
+    assert result.returncode == 0, result.stderr
+    document = cast("dict[str, object]", json.loads(result.stdout))
+    assert document["type"] == "weather-live.schema"
+    assert document["credentials"] == []
 
 
 def test_aifs() -> None:
@@ -192,7 +235,9 @@ def test_no_station_after_widening() -> None:
     with service(lambda _path, _params: (204, b"")) as (requests, env):
         result = run(env, "now", "--lat", "0", "--lon", "0")
     assert result.returncode == 1
-    assert "No METAR station" in result.stderr
+    error = _json_error(result)
+    assert error["code"] == "NO_STATION"
+    assert "No METAR station" in error["message"]
     assert len(requests) == 3
 
 
@@ -201,8 +246,7 @@ def test_network_failure() -> None:
         pass
     result = run(env, "forecast", "--lat", "0", "--lon", "0")
     assert result.returncode == 1
-    assert "Network request failed" in result.stderr
-    assert len(result.stderr.splitlines()) == 1
+    assert "Network request failed" in _json_error(result)["message"]
 
 
 def test_nearest_filters_non_metar_and_chooses_closest(
@@ -225,8 +269,7 @@ def test_invalid_json_is_actionable() -> None:
     with service(lambda _path, _params: (200, b"not json")) as (_, env):
         result = run(env, "forecast", "--lat", "0", "--lon", "0")
     assert result.returncode == 1
-    assert "invalid JSON" in result.stderr
-    assert len(result.stderr.splitlines()) == 1
+    assert "invalid JSON" in _json_error(result)["message"]
 
 
 def test_mismatched_hourly_columns_are_actionable() -> None:
@@ -239,8 +282,9 @@ def test_mismatched_hourly_columns_are_actionable() -> None:
     ):
         result = run(env, "forecast", "--lat", "0", "--lon", "0")
     assert result.returncode == 1
-    assert "mismatched hourly data" in result.stderr
-    assert len(result.stderr.splitlines()) == 1
+    error = _json_error(result)
+    assert error["code"] == "INVALID_RESPONSE"
+    assert "mismatched hourly data" in error["message"]
 
 
 def test_text_forecast_has_rows() -> None:

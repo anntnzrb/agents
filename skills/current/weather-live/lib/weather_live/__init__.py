@@ -1,5 +1,6 @@
 """Open-Meteo forecasts and AviationWeather observations."""
 
+import functools
 import json
 import math
 import os
@@ -8,7 +9,7 @@ import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from http import HTTPStatus
-from typing import Annotated, Literal, TypedDict, cast
+from typing import TYPE_CHECKING, Annotated, Literal, TypedDict, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import click
@@ -18,11 +19,61 @@ from pydantic import BaseModel, Field, ValidationError
 from rich.console import Console
 from rich.table import Table
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
 LAT_LIMIT = 90
 LON_LIMIT = 180
 MAX_HOURS = 384
 
 app = typer.Typer(no_args_is_help=True, pretty_exceptions_enable=False)
+
+SCHEMA_DOCUMENT: dict[str, object] = {
+    "type": "weather-live.schema",
+    "version": "1",
+    "name": "weather-live",
+    "read_only": True,
+    "credentials": [],
+    "commands": {
+        "forecast": {
+            "options": [
+                "--place",
+                "--country",
+                "--lat",
+                "--lon",
+                "--hours",
+                "--model",
+                "--text",
+            ],
+        },
+        "now": {
+            "options": [
+                "--place",
+                "--country",
+                "--lat",
+                "--lon",
+                "--station",
+                "--text",
+            ],
+        },
+        "schema": {"options": []},
+    },
+    "output": {
+        "default": "json",
+        "text_flag": "--text",
+        "success": {"ok": True},
+        "failure": {"ok": False, "error": {"code": "string", "message": "string"}},
+        "failure_applies_to": "json output; --text failures are stderr lines",
+    },
+    "error_codes": [
+        "LOCATION_NOT_FOUND",
+        "NO_STATION",
+        "NO_METAR",
+        "SERVICE_ERROR",
+        "INVALID_RESPONSE",
+    ],
+    "exit_codes": {"0": "success", "1": "service or data failure", "2": "usage"},
+}
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -112,7 +163,12 @@ class Metar(BaseModel):
 
 
 class WeatherError(Exception):
-    """Actionable external-service error."""
+    """Actionable external-service error with a stable code."""
+
+    def __init__(self, message: str, *, code: str = "SERVICE_ERROR") -> None:
+        """Store the message and the stable error code."""
+        super().__init__(message)
+        self.code: str = code
 
 
 def get(base: str, path: str, params: dict[str, str | int | float]) -> object:
@@ -210,7 +266,8 @@ def location(
         ]
         if not matches:
             raise WeatherError(
-                f"No location found for {place}; try a different place or country"
+                f"No location found for {place}; try a different place or country",
+                code="LOCATION_NOT_FOUND",
             )
         match = matches[0]
         return Location(
@@ -252,7 +309,10 @@ def nearest(loc: Location) -> Station:
                 awc_base(), "/api/data/stationinfo", {"bbox": bbox, "format": "json"}
             )
             if not isinstance(raw, list):
-                raise WeatherError("Station service returned an invalid response")
+                raise WeatherError(
+                    "Station service returned an invalid response",
+                    code="INVALID_RESPONSE",
+                )
             for item in cast("list[object]", raw):
                 station = StationResponse.model_validate(item)
                 if "METAR" in station.site_type:
@@ -270,7 +330,8 @@ def nearest(loc: Location) -> Station:
                 key=lambda s: distance(loc.latitude, loc.longitude, s.lat, s.lon),
             )
     raise WeatherError(
-        "No METAR station found within the final ±3 degree search; specify --station"
+        "No METAR station found within the final ±3 degree search; specify --station",
+        code="NO_STATION",
     )
 
 
@@ -353,6 +414,7 @@ class Coordinates(TypedDict):
 class ForecastOutput(TypedDict):
     """JSON forecast output."""
 
+    ok: Literal[True]
     location: LocationOutput
     model: str
     timezone: str
@@ -374,6 +436,7 @@ class StationOutput(TypedDict):
 class ObservationOutput(TypedDict):
     """JSON airport observation output."""
 
+    ok: Literal[True]
     station: StationOutput
     location: LocationOutput | None
     distance_km: float | None
@@ -388,6 +451,37 @@ class ObservationOutput(TypedDict):
     present_weather: PresentWeather
     wx_string: str | None
     raw_ob: str
+
+
+_ENVELOPE_ERRORS = (WeatherError, ValidationError, ValueError, ZoneInfoNotFoundError)
+
+
+def _failure_envelope(exc: Exception) -> dict[str, object]:
+    """Describe a runtime failure as the JSON failure envelope."""
+    if isinstance(exc, WeatherError):
+        code, message = exc.code, str(exc)
+    elif isinstance(exc, ValidationError):
+        code = "INVALID_RESPONSE"
+        message = "Service returned an invalid response; try again later"
+    else:
+        code, message = "INVALID_RESPONSE", str(exc)
+    return {"ok": False, "error": {"code": code, "message": message.replace("\n", " ")}}
+
+
+def _json_failures[**P](command: Callable[P, None]) -> Callable[P, None]:
+    """Print runtime failures as a JSON envelope unless --text was requested."""
+
+    @functools.wraps(command)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> None:
+        try:
+            command(*args, **kwargs)
+        except _ENVELOPE_ERRORS as exc:
+            if kwargs.get("text"):
+                raise
+            print(json.dumps(_failure_envelope(exc), ensure_ascii=False))
+            raise typer.Exit(1) from exc
+
+    return wrapper
 
 
 def output_forecast(data: ForecastOutput, *, text: bool) -> None:
@@ -447,6 +541,7 @@ def output_observation(data: ObservationOutput, *, text: bool) -> None:
 
 
 @app.command()
+@_json_failures
 def forecast(  # noqa: PLR0913, PLR0917 - CLI options.
     place: Annotated[str | None, typer.Option()] = None,
     country: Annotated[str | None, typer.Option()] = None,
@@ -495,7 +590,10 @@ def forecast(  # noqa: PLR0913, PLR0917 - CLI options.
         )
         != 1
     ):
-        raise WeatherError("Forecast service returned mismatched hourly data")
+        raise WeatherError(
+            "Forecast service returned mismatched hourly data",
+            code="INVALID_RESPONSE",
+        )
     rows: list[ForecastRow] = [
         {
             "time_local": t,
@@ -525,6 +623,7 @@ def forecast(  # noqa: PLR0913, PLR0917 - CLI options.
     )
     output_forecast(
         {
+            "ok": True,
             "location": location_output(loc),
             "model": model,
             "timezone": data.timezone,
@@ -541,6 +640,7 @@ def forecast(  # noqa: PLR0913, PLR0917 - CLI options.
 
 
 @app.command()
+@_json_failures
 def now(  # noqa: PLR0913, PLR0917 - CLI options.
     place: Annotated[str | None, typer.Option()] = None,
     country: Annotated[str | None, typer.Option()] = None,
@@ -560,7 +660,8 @@ def now(  # noqa: PLR0913, PLR0917 - CLI options.
     )
     if not isinstance(raw, list) or not raw:
         raise WeatherError(
-            f"No recent METAR for {icao}; check the station or try again later"
+            f"No recent METAR for {icao}; check the station or try again later",
+            code="NO_METAR",
         )
     observations = [Metar.model_validate(item) for item in cast("list[object]", raw)]
     obs = max(
@@ -583,6 +684,7 @@ def now(  # noqa: PLR0913, PLR0917 - CLI options.
     local = stamp.astimezone(ZoneInfo(timezone)).isoformat()
     output_observation(
         {
+            "ok": True,
             "station": {
                 "icao": obs.icao_id,
                 "name": obs.name,
@@ -611,6 +713,12 @@ def now(  # noqa: PLR0913, PLR0917 - CLI options.
     )
 
 
+@app.command()
+def schema() -> None:
+    """Print the offline capability schema."""
+    print(json.dumps(SCHEMA_DOCUMENT, ensure_ascii=False))
+
+
 def parse_time(value: str) -> datetime:
     """Parse an observation timestamp and normalize it to UTC."""
     try:
@@ -620,14 +728,15 @@ def parse_time(value: str) -> datetime:
         return stamp.astimezone(UTC)
     except ValueError as exc:
         raise WeatherError(
-            "METAR service returned an invalid observation time"
+            "METAR service returned an invalid observation time",
+            code="INVALID_RESPONSE",
         ) from exc
 
 
 def main() -> int:
     """Run the CLI with one-line error messages."""
     try:
-        app(standalone_mode=False)
+        return int(app(standalone_mode=False) or 0)
     except click.ClickException as exc:
         print(f"Error: {exc.format_message()}".replace("\n", " "), file=sys.stderr)
         return 2
@@ -640,4 +749,3 @@ def main() -> int:
     except (WeatherError, ValueError, ZoneInfoNotFoundError) as exc:
         print(f"Error: {exc}".replace("\n", " "), file=sys.stderr)
         return 1
-    return 0
