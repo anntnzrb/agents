@@ -576,6 +576,14 @@ def test_sync_architecture_allows_host_apis_in_platform_layer(tmp_path: Path) ->
     assert result.returncode == 0, result.stderr
 
 
+def test_metadata_enforces_sync_architecture(tmp_path: Path) -> None:
+    metadata_checker(tmp_path)
+    write(tmp_path, "sync/src/domain/Invalid.ts", "const home = process.env.HOME\n")
+    result = metadata(tmp_path)
+    assert result.returncode == 1
+    assert "sync/src/domain/Invalid.ts:1: direct host API" in result.stdout
+
+
 @pytest.mark.parametrize(
     "source",
     [
@@ -593,9 +601,13 @@ def test_sync_architecture_rejects_direct_host_io_outside_platform(
     assert "sync/src/services/Invalid.ts:1" in result.stdout
 
 
-def test_local_runs_only_the_planned_owners_then_metadata(repo: Path) -> None:
-    calls = repo.parent / "calls.jsonl"
-    bin_dir = repo.parent / "bin"
+@pytest.mark.parametrize("mode", ["local", "push", "sync-failure", "metadata-failure"])
+def test_local_requires_checks_before_running_planned_owners(
+    repo: Path, mode: str
+) -> None:
+    (repo / "sync").mkdir()
+    calls = repo / "calls.jsonl"
+    bin_dir = repo / "bin"
     for tool in ("uv", "bun"):
         write(
             bin_dir,
