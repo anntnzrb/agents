@@ -1,7 +1,7 @@
 {
   "repo": "cursor/plugins",
   "branch": "main",
-  "commit": "93b916d4a1e806507e22f4716b352fa91f2b227e",
+  "commit": "c29344d06a85fec65e6a266ceeb533a130b49e53",
   "trees": {
     "pstack/skills/benchmark-checklist": "95621ebe5e1571f3689186adc741c2de2ab96552",
     "pstack/skills/principle-attack-the-premise": "c82bc65197a802bce740f4a65d39e9c600c79013",
@@ -78,6 +78,7 @@
       "principle-type-system-discipline",
       "recall",
       "reflect",
+      "reframe",
       "setup-pstack",
       "sharpen",
       "show-me-your-work",
