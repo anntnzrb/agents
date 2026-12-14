@@ -4,5 +4,6 @@
   "commit": "22d84c44939dd93a128d2b29fd860563d86d4d92",
   "trees": {
     "npm": "af463453701732831b7d3f4e70ddabe82df26f24"
-  }
+  },
+  "bump": "auto"
 }
