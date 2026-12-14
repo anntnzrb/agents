@@ -80,6 +80,7 @@ test("parses quoted and dotted TOML headers", () => {
   expect(parseTomlTableHeader(`[[projects.items]] # comment`)).toEqual(["projects", "items"])
   expect(parseTomlTableHeader("[bad.]")).toBeNull()
   expect(parseTomlKeyPath("a..b")).toBeNull()
+  expect(parseTomlKeyPath(String.raw`"bad\u123"`)).toBeNull()
 })
 
 test("extracts matching subtables and array tables in order", () => {

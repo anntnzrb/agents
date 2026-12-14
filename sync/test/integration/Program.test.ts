@@ -501,7 +501,7 @@ test("the launched tool inherits default SIGPIPE and SIGXFSZ dispositions", asyn
   const home = homeFixture()
   seedCache(
     home,
-    "#!/usr/bin/perl\nprint 'PIPE=', ($SIG{PIPE} // 'DEFAULT'), ' XFSZ=', ($SIG{XFSZ} // 'DEFAULT'), \"\\n\";\n",
+    "#!/usr/bin/env perl\nprint 'PIPE=', ($SIG{PIPE} // 'DEFAULT'), ' XFSZ=', ($SIG{XFSZ} // 'DEFAULT'), \"\\n\";\n",
   )
   const result = await run(home, ["launch", "mcporter"])
   expect(result.stdout).toBe("PIPE=DEFAULT XFSZ=DEFAULT\n")
@@ -511,7 +511,7 @@ test("the launched tool inherits blocking stdio and can fill a slow pipe", async
   const home = homeFixture()
   seedCache(
     home,
-    `#!/usr/bin/perl
+    `#!/usr/bin/env perl
 use Fcntl;
 for my $fh (*STDIN, *STDOUT, *STDERR) {
   my $flags = fcntl($fh, F_GETFL, 0);
