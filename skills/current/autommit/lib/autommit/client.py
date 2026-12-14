@@ -43,7 +43,12 @@ UNSUPPORTED_RUNG_STATUSES: Final[frozenset[int]] = frozenset({400, 422})
 # out of quota or credits on this model; another model may still answer
 QUOTA_STATUSES: Final[frozenset[int]] = frozenset({402, 429, 503})
 QUOTA_ERROR_CODES: Final[frozenset[str]] = frozenset(
-    {"insufficient_quota", "insufficient_credits", "usage_limit_reached"}
+    {
+        "insufficient_quota",
+        "insufficient_credits",
+        "model_cooldown",
+        "usage_limit_reached",
+    }
 )
 OK_STATUS: Final[int] = 200
 
@@ -428,7 +433,7 @@ def _call_model(request: ModelRequest, options: _CallOptions) -> dict[str, objec
                 ) from error
             if request.notify is not None:
                 request.notify(
-                    f"{request.label}: {model} is out of quota; falling back to {models[index + 1]}"
+                    f"{request.label}: {error.message} Now falling back to {models[index + 1]}"
                 )
     raise AssertionError("the model chain always holds the primary model")
 

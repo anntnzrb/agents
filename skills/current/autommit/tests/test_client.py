@@ -269,6 +269,7 @@ class TransportLadderTests(unittest.TestCase):
         result = call_planner(request, post=post, attempts=2, backoff=0)
         self.assertEqual(seen, ["primary", "primary", "broke", "spare"])
         self.assertEqual(result["commits"], PLAN["commits"])
+        self.assertIn("HTTP 429 for primary: usage limit reached", " ".join(notes))
         self.assertTrue(any("falling back to spare" in note for note in notes))
 
     def test_forbidden_quota_falls_back_but_other_errors_do_not(self) -> None:
@@ -311,15 +312,37 @@ class TransportLadderTests(unittest.TestCase):
         self.assertEqual(seen, ["primary", "primary", "spare"])
         self.assertEqual(result["commits"], PLAN["commits"])
 
+    def test_relayed_cooldown_moves_directly_to_the_next_model(self) -> None:
+        seen: list[object] = []
+
+        def post(payload: dict[str, object]) -> HttpResponse:
+            seen.append(payload["model"])
+            if payload["model"] == "primary":
+                return HttpResponse(
+                    200,
+                    {"error": {"code": "model_cooldown", "message": "Cooling down"}},
+                )
+            return _content(PLAN)
+
+        request = replace(_request(), model="primary", fallback_models=("spare",))
+        result = call_planner(request, post=post, attempts=2, backoff=0)
+        self.assertEqual(seen, ["primary", "spare"])
+        self.assertEqual(result["commits"], PLAN["commits"])
+
     def test_exhausted_chain_reports_the_last_quota_error(self) -> None:
         def post(payload: dict[str, object]) -> HttpResponse:
             return HttpResponse(503, {"error": {"message": f"{payload['model']} out"}})
 
-        request = replace(_request(), model="primary", fallback_models=("spare",))
+        notes: list[str] = []
+        request = replace(
+            _request(), model="primary", fallback_models=("spare",), notify=notes.append
+        )
         with self.assertRaises(AutommitError) as raised:
             _ = call_planner(request, post=post, attempts=1)
         self.assertEqual(raised.exception.code, "provider_error")
         self.assertIn("spare out", raised.exception.message)
+        self.assertIn("HTTP 503 for primary: primary out", " ".join(notes))
+        self.assertNotIn("out of quota", " ".join(notes))
 
     def test_unusable_responses_become_invalid_plan(self) -> None:
         def post(payload: dict[str, object]) -> HttpResponse:
