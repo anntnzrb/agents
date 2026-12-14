@@ -4,5 +4,8 @@
   "commit": "6b6eea939fd35b96d186e0144f919bc74342a72e",
   "trees": {
     "src": "abcedd32d0607ca5dd8f1469a46153aba89935c9"
-  }
+  },
+  "consumers": [
+    "tools/mcporter/mcporter.jsonc"
+  ]
 }
