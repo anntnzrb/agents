@@ -31,6 +31,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import TypeIs
+from urllib.parse import quote
 
 COOLDOWN = timedelta(days=14)
 FAILURE_OUTPUT_LIMIT = 6000
@@ -412,7 +413,8 @@ def is_mechanical(pin: Pin, current: dict[str, str], found: Drift, target: str) 
 
 
 def release_commit(repo: str, release: str) -> str:
-    return gh("api", f"repos/{repo}/commits/{release}", "--jq", ".sha")
+    ref = quote(release, safe="")
+    return gh("api", f"repos/{repo}/commits/{ref}", "--jq", ".sha")
 
 
 def apply_bump(
@@ -641,8 +643,9 @@ def target_ref(pin: Pin, cutoff: datetime) -> str | None:
             releases if is_list(releases) else [], pin.release, cutoff
         )
     until = cutoff.strftime("%Y-%m-%dT%H:%M:%SZ")
+    branch = quote(pin.branch or "", safe="")
     settled = gh(
-        "api", f"repos/{pin.repo}/commits?sha={pin.branch}&until={until}&per_page=1",
+        "api", f"repos/{pin.repo}/commits?sha={branch}&until={until}&per_page=1",
         "--jq", ".[0].sha // empty",
     )  # fmt: skip
     if not settled:
@@ -658,9 +661,11 @@ def target_ref(pin: Pin, cutoff: datetime) -> str | None:
 def tree_hashes(repo: str, ref: str, parents: list[str]) -> dict[str, str]:
     """Map each directory under `parents` at `ref` to its tree hash."""
     hashes: dict[str, str] = {}
+    encoded_ref = quote(ref, safe="")
     for parent in parents:
+        encoded_parent = quote(parent, safe="/")
         listing: object = json.loads(
-            gh("api", f"repos/{repo}/contents/{parent}?ref={ref}")
+            gh("api", f"repos/{repo}/contents/{encoded_parent}?ref={encoded_ref}")
         )
         entries: list[object] = listing if is_list(listing) else []
         for entry in entries:

@@ -195,6 +195,38 @@ def test_version_string_removes_exactly_one_leading_v() -> None:
     assert upstream.version_string("catalog-v0.0.5") == "catalog-v0.0.5"
 
 
+def test_release_commit_escapes_a_release_ref_in_the_api_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    endpoints: list[str] = []
+
+    def gh(*args: str) -> str:
+        endpoints.append(args[1])
+        return COMMIT
+
+    monkeypatch.setattr(upstream, "gh", gh)
+    assert upstream.release_commit("owner/repo", "cli/v1.2.4") == COMMIT
+    assert endpoints == ["repos/owner/repo/commits/cli%2Fv1.2.4"]
+
+
+def test_tree_hashes_escapes_the_ref_without_escaping_parent_slashes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    endpoints: list[str] = []
+
+    def gh(*args: str) -> str:
+        endpoints.append(args[1])
+        return "[]"
+
+    monkeypatch.setattr(upstream, "gh", gh)
+    assert (
+        upstream.tree_hashes("owner/repo", "release/v1", ["dir with space/sub"]) == {}
+    )
+    assert endpoints == [
+        "repos/owner/repo/contents/dir%20with%20space/sub?ref=release%2Fv1"
+    ]
+
+
 def write_file(root: Path, relative: str, text: str) -> None:
     path = root / relative
     path.parent.mkdir(parents=True, exist_ok=True)
