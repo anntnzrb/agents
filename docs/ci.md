@@ -93,7 +93,7 @@ Follow the [ship skill's PR route](../skills/current/ship/SKILL.md). In T3, use 
 
 ## Update dependencies
 
-Dependabot ([`.github/dependabot.yml`](../.github/dependabot.yml)) opens grouped weekly PRs for GitHub Actions, uv lock files under `skills/current/*/`, and Bun packages under `sync/` and the harnesses. The `auto-merge` workflow waits for a successful `ci` workflow run. It merges only an associated open, non-draft Dependabot PR whose current head matches that run's head SHA. This gate does not rely on a required-status rule. Workflows reference actions by version tag, not commit SHA, so these PRs stay readable; tool versions that are pinned in commands, such as the `uvx` gate tools and the skill-creator gate pins, are updated by hand.
+Dependabot ([`.github/dependabot.yml`](../.github/dependabot.yml)) opens grouped weekly PRs for GitHub Actions, uv lock files under `skills/current/*/`, and Bun packages under `sync/`, the harnesses, and `skills/current/sysdiag/`. The `auto-merge` workflow waits for a successful `ci` workflow run. It merges only an associated open, non-draft Dependabot PR whose current head matches that run's head SHA. This gate does not rely on a required-status rule. Workflows reference actions by version tag, not commit SHA, so these PRs stay readable; tool versions that are pinned in commands, such as the `uvx` gate tools and the skill-creator gate pins, are updated by hand.
 
 After a successful bot merge, the workflow explicitly dispatches `ci.yml` on `main` to check the integrated tree. Merges made with `GITHUB_TOKEN` suppress push-triggered workflows, but GitHub permits explicit `workflow_dispatch` events from that token. A rejected merge does not dispatch CI.
 

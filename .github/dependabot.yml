@@ -47,3 +47,13 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: deps
+
+  - package-ecosystem: bun
+    directory: /skills/current/sysdiag
+    schedule:
+      interval: weekly
+    groups:
+      sysdiag:
+        patterns: ["*"]
+    commit-message:
+      prefix: deps
