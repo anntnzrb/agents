@@ -28,4 +28,4 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: uv run --script .github/scripts/upstream.py --apply --issues-repo "$GITHUB_REPOSITORY"
+        run: uv run --script .github/scripts/upstream.py --issues-repo "$GITHUB_REPOSITORY"

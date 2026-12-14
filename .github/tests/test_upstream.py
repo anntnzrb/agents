@@ -705,3 +705,97 @@ def test_run_checks_uses_expected_commands_without_the_github_token(
         "GH_TOKEN" not in env and "GITHUB_TOKEN" not in env for env in environments
     )
     assert "$ uv run --script .github/scripts/upstream.py --check-consistency" in output
+
+
+def wire_main_scan(
+    monkeypatch: pytest.MonkeyPatch, pin: upstream.Pin, current: dict[str, str]
+) -> None:
+    def scan_pins(_root: Path) -> list[upstream.Pin]:
+        return [pin]
+
+    def scan_target(_pin: upstream.Pin, _cutoff: datetime) -> str:
+        return "v1.2.4"
+
+    def scan_trees(_repo: str, _ref: str, _parents: list[str]) -> dict[str, str]:
+        return current
+
+    monkeypatch.setattr(upstream, "pins", scan_pins)
+    monkeypatch.setattr(upstream, "target_ref", scan_target)
+    monkeypatch.setattr(upstream, "tree_hashes", scan_trees)
+
+
+def test_main_applies_mechanical_bumps_in_issue_mode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pin = upstream.Pin.parse("ported", {**RELEASE_PIN, "bump": "auto"})
+    current = {"skills/x": "newx", "skills/y": "2" * 40}
+    wire_main_scan(monkeypatch, pin, current)
+    attempts: list[tuple[object, ...]] = []
+
+    def attempt(*args: object) -> bool:
+        attempts.append(args)
+        return True
+
+    def forbid_report(*_args: object) -> None:
+        raise AssertionError("a mechanical bump was reported for review")
+
+    def dispatch(*args: str) -> str:
+        assert args == ("workflow", "run", "ci.yml", "--ref", "main")
+        return "dispatched"
+
+    monkeypatch.setattr(upstream, "attempt_bump", attempt)
+    monkeypatch.setattr(upstream, "report", forbid_report)
+    monkeypatch.setattr(upstream, "gh", dispatch)
+    monkeypatch.setattr(sys, "argv", ["upstream.py", "--issues-repo", "owner/issues"])
+    assert upstream.main() == 0
+    assert len(attempts) == 1
+    assert attempts[0][1] == pin
+    assert attempts[0][2] == "v1.2.4"
+    assert attempts[0][-1] == "owner/issues"
+
+
+def test_main_reports_nonmechanical_drift_in_issue_mode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pin = upstream.Pin.parse("ported", RELEASE_PIN)
+    current = {"skills/x": "newx", "skills/y": "2" * 40}
+    wire_main_scan(monkeypatch, pin, current)
+    reports: list[tuple[str, str, str]] = []
+
+    def not_mechanical(
+        _pin: upstream.Pin,
+        _current: dict[str, str],
+        _found: upstream.Drift,
+        _target: str,
+    ) -> bool:
+        return False
+
+    def forbid_attempt(*_args: object) -> bool:
+        raise AssertionError("non-mechanical drift was pushed")
+
+    def report(repo: str, title: str, body: str) -> None:
+        reports.append((repo, title, body))
+
+    monkeypatch.setattr(upstream, "is_mechanical", not_mechanical)
+    monkeypatch.setattr(upstream, "attempt_bump", forbid_attempt)
+    monkeypatch.setattr(upstream, "report", report)
+    monkeypatch.setattr(sys, "argv", ["upstream.py", "--issues-repo", "owner/issues"])
+    assert upstream.main() == 0
+    assert len(reports) == 1
+    assert reports[0][0] == "owner/issues"
+
+
+def test_main_without_issues_repo_never_writes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pin = upstream.Pin.parse("ported", {**RELEASE_PIN, "bump": "auto"})
+    current = {"skills/x": "newx", "skills/y": "2" * 40}
+    wire_main_scan(monkeypatch, pin, current)
+
+    def forbid_write(*_args: object) -> None:
+        raise AssertionError("a read-only probe wrote")
+
+    monkeypatch.setattr(upstream, "attempt_bump", forbid_write)
+    monkeypatch.setattr(upstream, "report", forbid_write)
+    monkeypatch.setattr(sys, "argv", ["upstream.py"])
+    assert upstream.main() == 1

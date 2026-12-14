@@ -15,9 +15,8 @@ embedded version string is rewritten with the pin.
 
 The script compares the pin with the newest upstream target that is at least
 `COOLDOWN` old, through `gh`, so fast-moving upstreams settle before a port.
-With `--issues-repo`, it keeps one open issue per drifted skill that needs a
-human. With `--apply` as well, mechanical release bumps are gated, committed,
-and pushed one skill at a time.
+With `--issues-repo`, mechanical release bumps are gated, committed, and pushed
+one skill at a time, while drift that needs a human keeps one open issue.
 """
 
 import argparse
@@ -689,26 +688,18 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--issues-repo", help="report drift as issues in owner/repo")
     parser.add_argument(
-        "--apply",
-        action="store_true",
-        help="gate, commit, and push mechanical release bumps",
-    )
-    parser.add_argument(
         "--check-consistency",
         action="store_true",
         help="validate pin consumers without network access",
     )
     args = parser.parse_args()
     issues_repo: str | None = args.issues_repo
-    apply_bumps: bool = args.apply
     consistency_only: bool = args.check_consistency
     root = Path(__file__).resolve().parents[2]
     if consistency_only:
-        if issues_repo or apply_bumps:
+        if issues_repo:
             parser.error("--check-consistency cannot be combined with network modes")
         return check_consistency(root)
-    if apply_bumps and issues_repo is None:
-        parser.error("--apply requires --issues-repo")
     cutoff = datetime.now(UTC) - COOLDOWN
     behind = 0
     pushed = False
@@ -729,7 +720,7 @@ def main() -> int:
             f"in {pin.repo} {target}"
             + ("; mechanical" if mechanical else "; needs review")
         )
-        if mechanical and apply_bumps and issues_repo is not None:
+        if mechanical and issues_repo is not None:
             pushed = (
                 attempt_bump(root, pin, target, found, current, issues_repo) or pushed
             )
