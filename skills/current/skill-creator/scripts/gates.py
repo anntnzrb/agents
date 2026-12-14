@@ -23,6 +23,7 @@ from typing import Final, TypeIs, cast
 
 EXIT_OK: Final[int] = 0
 EXIT_USAGE: Final[int] = 2
+EXIT_MISSING_EXECUTABLE: Final[int] = 127
 
 RUFF: Final[str] = "ruff==0.16.10"
 BASEDPYRIGHT: Final[str] = "basedpyright==1.40.1"
@@ -50,7 +51,11 @@ def _run_step(step: Sequence[str], cwd: Path) -> int:
     """Run one gate step with inherited stdio in cwd; return its exit code."""
     print(f"+ {shlex.join(step)}")
     # Fixed argv, no shell: every step is a hardcoded command list below.
-    completed = subprocess.run(list(step), check=False, shell=False, cwd=cwd)
+    try:
+        completed = subprocess.run(list(step), check=False, shell=False, cwd=cwd)
+    except FileNotFoundError:
+        print(f"gates: missing executable: {step[0]}", file=sys.stderr)
+        return EXIT_MISSING_EXECUTABLE
     return completed.returncode
 
 

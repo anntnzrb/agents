@@ -7,7 +7,14 @@ import sys
 from textwrap import dedent
 from typing import TYPE_CHECKING, Final
 
-from scripts.gates import EXIT_USAGE, GateRunner, main, pep723_deps, run_gates
+from scripts.gates import (
+    EXIT_MISSING_EXECUTABLE,
+    EXIT_USAGE,
+    GateRunner,
+    main,
+    pep723_deps,
+    run_gates,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -366,3 +373,18 @@ def test_pytest_gate_blocks_external_sockets_and_preserves_loopback(
         return subprocess.run(list(step), cwd=cwd, check=False).returncode
 
     assert main([str(skill), "--tests"], run_test_step) == 0
+
+
+def test_missing_gate_executable_returns_127_without_a_traceback(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A missing uvx/bun executable maps to the documented exit code."""
+    missing = "definitely-missing-gate-executable"
+
+    code = run_gates([(missing,)], tmp_path)
+
+    captured = capsys.readouterr()
+    assert code == EXIT_MISSING_EXECUTABLE
+    assert captured.err == f"gates: missing executable: {missing}\n"
+    assert "Traceback" not in captured.out
+    assert "Traceback" not in captured.err
