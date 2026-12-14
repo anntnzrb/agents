@@ -96,25 +96,27 @@ def test_probe_session_is_hidden_named_and_killed(fake: Fake) -> None:
     assert all(t.startswith(f"{sessions[0]}/") for t in targets)
 
 
-def test_fixed_prompt_wait_is_drift(fake: Fake) -> None:
-    """A bash prompt wait that starts working no longer matches the skill."""
-    result = fake.run(FAKE_TERN_SHELL_PROMPT="0")
+def test_fixed_two_line_prompt_is_drift(fake: Fake) -> None:
+    """A two-line prompt that Tern starts detecting no longer matches the skill."""
+    result = fake.run(FAKE_TERN_TWO_LINE_PROMPT="0")
     assert result.returncode == 1
-    assert report(result)["drift"] == ["wait_prompt_shell"]
+    assert report(result)["drift"] == ["wait_prompt_osc133_two_line"]
 
 
-def test_fish_prompt_wait_is_documented_as_working(fake: Fake) -> None:
-    """The expectation follows the default shell."""
-    result = fake.run(FAKE_TERN_SHELL="fish", FAKE_TERN_SHELL_PROMPT="0")
+def test_broken_one_line_prompt_is_drift(fake: Fake) -> None:
+    """A one-line prompt that Tern stops detecting no longer matches the skill."""
+    result = fake.run(FAKE_TERN_OSC_PROMPT="124")
+    assert result.returncode == 1
+    assert report(result)["drift"] == ["wait_prompt_osc133_one_line"]
+
+
+def test_shell_prompt_is_reported_without_expectation(fake: Fake) -> None:
+    """The user's prompt decides the shell result, so it never counts as drift."""
+    result = fake.run(FAKE_TERN_SHELL="zsh", FAKE_TERN_SHELL_PROMPT="0")
     assert result.returncode == 0, result.stdout
-    assert report(result)["prompt_wait_usable"] is True
-
-
-def test_unknown_shell_has_no_expectation(fake: Fake) -> None:
-    """A shell the skill does not cover is observed but never drift."""
-    result = fake.run(FAKE_TERN_SHELL="nu", FAKE_TERN_SHELL_PROMPT="0")
-    assert result.returncode == 0
-    checks = cast("dict[str, Json]", report(result)["checks"])
+    output = report(result)
+    assert output["prompt_wait_usable"] is True
+    checks = cast("dict[str, Json]", output["checks"])
     assert checks["wait_prompt_shell"]["documented"] is None
 
 

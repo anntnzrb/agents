@@ -4,7 +4,7 @@ Maintainer procedure, not loaded by `SKILL.md`. Run it when Tern updates to a ne
 
 ## Rule: verify, never carry forward
 
-Tern is closed source, updates itself, and its manual can disagree with its behavior. Every fact below was observed on `tern 0.9.54 (981a1e3)` on macOS with bash as the default shell. Re-verify each fact from a live probe or the installed `tern docs` before changing the skill. Do not assume a fact carries over to a new build.
+Tern is closed source, updates itself, and its manual can disagree with its behavior. Every fact below was observed on `tern 0.9.54 (981a1e3)` on macOS with bash and a two-line starship prompt as the default shell. Re-verify each fact from a live probe or the installed `tern docs` before changing the skill. Do not assume a fact carries over to a new build.
 
 ## Facts to re-verify
 
@@ -15,7 +15,7 @@ Tern is closed source, updates itself, and its manual can disagree with its beha
 | `wait --until exit` returns the program's status | Rules, Run and collect | `cli.py probe`: `wait_exit_status` |
 | `capture` reads an exited kept-open block | Run and collect | `cli.py probe`: `capture_text` |
 | `send keys ctrl+c` interrupts, and `C-c` is rejected | Drive an interactive program | `cli.py probe`: `send_ctrl_c`, then check that `tern send BLOCK keys C-c` exits 1 |
-| `wait --until prompt` times out in integrated bash and zsh, works in fish and for raw OSC 133 marks | Rules, `panes.md` Wait | `cli.py probe`: `wait_prompt_shell`, `wait_prompt_osc133`, then repeat with each shell as the block command |
+| `wait --until prompt` works for a one-line prompt and times out when a newline sits between OSC 133;A and 133;B | Rules, `panes.md` Wait | `cli.py probe`: `wait_prompt_osc133_one_line`, `wait_prompt_osc133_two_line`. `wait_prompt_shell` shows the user's own prompt and has no expectation |
 | A block that exits 0 without `--keep-open` closes, and `wait` on it fails with status 1 | Run and collect, `panes.md` Create blocks | `tern new tab S --json -- sh -c 'exit 0'`, then `tern wait S/ID --until exit` |
 | The command after `--` runs without a shell | Run and collect, `panes.md` Create blocks | `tern new tab S --keep-open --json -- echo a '|' cat` prints the literal arguments |
 | `new tab` without `--cwd` starts in the caller's directory | Run and collect | Create a tab from another directory and read `cwd` in `tern ls --json` |
@@ -29,7 +29,7 @@ Tern is closed source, updates itself, and its manual can disagree with its beha
 
 ## Probe implementation
 
-`scripts/cli.py` resolves Tern from `TERN_CLI` (a shell-quoted command line, used by the tests), then `TERN_EXE` (set by Tern in its panes), then `tern` on `PATH`. The documented expectations are constants in that file: `EXIT_CODE`, `HIDDEN_SIZE`, and `PROMPT_WAIT_BY_SHELL`. A shell missing from `PROMPT_WAIT_BY_SHELL` is reported without an expectation. `prompt_wait_usable` reports what was observed, independent of the expectation, because agents act on it.
+`scripts/cli.py` resolves Tern from `TERN_CLI` (a shell-quoted command line, used by the tests), then `TERN_EXE` (set by Tern in its panes), then `tern` on `PATH`. The documented expectations are constants in that file: `EXIT_CODE`, `HIDDEN_SIZE`, and `OSC_PROMPTS`. The default shell's prompt wait depends on the user's prompt, so it is reported without an expectation. `prompt_wait_usable` reports that observation because agents act on it.
 
 The tests replace Tern with `tests/fakes/fake_tern.py`, which needs no running Tern.
 

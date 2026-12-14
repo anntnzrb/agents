@@ -75,7 +75,7 @@ tern wait BLOCK [--until exit|prompt|idle=MS] [--timeout SECONDS]
 Every mode exits 124 when `--timeout` runs out.
 
 - `exit` is exact. Launch one-shot work as the block's own command (`new tab ... -- COMMAND`) and wait with `exit`.
-- `prompt` timed out in Tern-integrated bash and zsh even when the prompt showed, and worked in fish and for programs that print OSC 133 marks themselves (observed). Use it only when the probe reports `"prompt_wait_usable": true`.
+- `prompt` times out when the prompt spans two lines, that is, when a newline sits between its OSC 133;A and 133;B marks (observed with raw marks from `sh`, a plain bash `PS1`, and starship's default two-line prompt). One-line prompts work in any shell. The user's prompt decides the outcome, so use `prompt` only when the probe reports `"prompt_wait_usable": true`.
 - `idle` is a heuristic, so a quiet command such as `sleep` or a slow network call looks finished. Use it for REPLs and interactive programs, with an MS that exceeds their pauses, and confirm the result in the captured text.
 - To get an exit status from a command in a long-lived shell, print it: `run BLOCK 'COMMAND; echo "rc=$?"'`, wait, then capture and read `rc=`.
 

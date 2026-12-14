@@ -26,7 +26,7 @@ The installed binary is the authority on syntax: `tern COMMAND --help` and `tern
 - Address blocks as `SESSION/ID` with the ids `--json` returned. `@focused`, titles, and program names can resolve to the user's panes.
 - Type into, close, move, or kill blocks and sessions you did not create only when the user asked for that exact action.
 - `tern kill session NAME` when done. Kept-open blocks and their programs otherwise stay alive in the daemon.
-- Launch one-shot work as the block's command and wait with `--until exit`, which returns the program's exit status. Use `--until prompt` only when the probe reports `"prompt_wait_usable": true`. It timed out in Tern-integrated bash and zsh.
+- Launch one-shot work as the block's command and wait with `--until exit`, which returns the program's exit status. Use `--until prompt` only when the probe reports `"prompt_wait_usable": true`. Tern misses a prompt that spans two lines, such as a default starship prompt, so the wait times out.
 - Never start a typed line with `?`: Tern's shell hook sends it to the omp assistant instead of running it.
 - A typed interactive `claude`, `codex`, `copilot`, or `agy` may open a Tern ACP chat instead of the CLI. Read `references/agents.md` before starting an agent.
 - `tern events` streams every session, the user's included. Filter to your own pane ids. Never record other panes' titles or paths.
@@ -73,7 +73,7 @@ Only when the user asked to see it:
 uv run --script <skill-dir>/scripts/cli.py probe [--timeout SECONDS]
 ```
 
-`probe` creates a hidden session named `tern-probe-<hex>`, checks the behaviors this skill documents (hidden sessions, exit statuses, capture, `ctrl+c`, prompt waits in the user's default shell and from raw OSC 133 marks), kills the session, and prints JSON. `prompt_wait_usable` says whether `--until prompt` works in the user's default shell. It exits 0 when every observation matches, 1 on drift or a Tern failure, 2 on Windows, and 127 without `tern`. On drift, trust the probe's `observed` values over this skill.
+`probe` creates a hidden session named `tern-probe-<hex>`, checks the behaviors this skill documents (hidden sessions, exit statuses, capture, `ctrl+c`, prompt waits in the user's default shell and from one-line and two-line raw OSC 133 prompts), kills the session, and prints JSON. `prompt_wait_usable` says whether `--until prompt` works in the user's default shell. It exits 0 when every observation matches, 1 on drift or a Tern failure, 2 on Windows, and 127 without `tern`. On drift, trust the probe's `observed` values over this skill.
 
 ## Required follow-up reads
 

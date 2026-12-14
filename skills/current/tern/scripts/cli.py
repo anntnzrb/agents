@@ -23,10 +23,12 @@ if TYPE_CHECKING:
 
 EXIT_CODE = 3
 MARKER = "tern-probe-marker"
-OSC_PROMPT = r"\033]133;A\007$ \033]133;B\007"
-# What the skill documents for `wait --until prompt` in the default shell, by
-# shell name. A shell missing here has no documented expectation.
-PROMPT_WAIT_BY_SHELL = {"bash": "timeout", "zsh": "timeout", "fish": "works"}
+# Raw OSC 133 prompts, and what the skill documents for `wait --until prompt` on
+# each: Tern 0.9.54 misses a prompt whose 133;A and 133;B marks sit on two lines.
+OSC_PROMPTS = {
+    "one_line": (r"\033]133;A\007$ \033]133;B\007", "works"),
+    "two_line": (r"\033]133;A\007top\n$ \033]133;B\007", "timeout"),
+}
 HIDDEN_SIZE = (80, 24)
 TIMEOUT_STATUS = 124
 
@@ -144,14 +146,23 @@ def check_exit(probe: Probe, checks: dict[str, Check]) -> None:
     )
 
 
-def check_osc_prompt(probe: Probe, checks: dict[str, Check]) -> None:
-    """Prompt detection from raw OSC 133 marks."""
-    script = f"sleep 1; printf '{OSC_PROMPT}'; sleep 60"
-    created = probe.json(
-        "new", "tab", probe.session, "--keep-open", "--json", "--", "sh", "-c", script
-    )
-    status = probe.wait(probe.block(created), "prompt")
-    checks["wait_prompt_osc133"] = Check(prompt_verdict(status), "works")
+def check_osc_prompts(probe: Probe, checks: dict[str, Check]) -> None:
+    """Prompt detection from raw OSC 133 marks on one line and on two."""
+    for name, (prompt, documented) in OSC_PROMPTS.items():
+        script = f"sleep 1; printf '{prompt}'; sleep 60"
+        created = probe.json(
+            "new",
+            "tab",
+            probe.session,
+            "--keep-open",
+            "--json",
+            "--",
+            "sh",
+            "-c",
+            script,
+        )
+        status = probe.wait(probe.block(created), "prompt")
+        checks[f"wait_prompt_osc133_{name}"] = Check(prompt_verdict(status), documented)
 
 
 def check_shell(probe: Probe, shell_block: str, checks: dict[str, Check]) -> None:
@@ -162,10 +173,10 @@ def check_shell(probe: Probe, shell_block: str, checks: dict[str, Check]) -> Non
     shell = str(child.get("name", ""))
     _ = probe.run("run", shell_block, "true")
     status = probe.wait(shell_block, "prompt")
-    expected = PROMPT_WAIT_BY_SHELL.get(shell)
+    # The outcome depends on the user's prompt, not on the shell, so the skill
+    # documents no expectation; `prompt_wait_usable` reports it.
     checks["wait_prompt_shell"] = Check(
-        {"shell": shell, "result": prompt_verdict(status)},
-        {"shell": shell, "result": expected} if expected else None,
+        {"shell": shell, "result": prompt_verdict(status)}, None
     )
     _ = probe.run("run", shell_block, "sleep 60")
     _ = probe.wait(shell_block, "idle=800")
@@ -195,7 +206,7 @@ def probe_tern(probe: Probe) -> dict[str, Check]:
             list(size) if size else None, list(HIDDEN_SIZE)
         )
         check_exit(probe, checks)
-        check_osc_prompt(probe, checks)
+        check_osc_prompts(probe, checks)
         check_shell(probe, probe.block(created), checks)
     finally:
         _ = probe.run("kill", "session", probe.session)

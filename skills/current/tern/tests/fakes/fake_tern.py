@@ -4,7 +4,8 @@ State lives in the JSON file `FAKE_TERN_STATE`. Behavior knobs:
 
 - `FAKE_TERN_SHELL`: the default shell's name (default `bash`).
 - `FAKE_TERN_SHELL_PROMPT`: exit status of `wait --until prompt` on the shell.
-- `FAKE_TERN_OSC_PROMPT`: the same for a block that prints OSC 133 marks.
+- `FAKE_TERN_OSC_PROMPT`: the same for a block that prints a one-line OSC 133 prompt.
+- `FAKE_TERN_TWO_LINE_PROMPT`: the same for a two-line OSC 133 prompt (default 124).
 - `FAKE_TERN_DOWN`: `ls` fails as when no Tern runs.
 - `FAKE_TERN_FAIL`: the first argument of a command that fails with status 1.
 """
@@ -69,9 +70,11 @@ def wait(state: Json, argv: list[str]) -> int:
         found = re.search(r"exit (\d+)", command)
         return int(found.group(1)) if found else 0
     if until == "prompt":
-        variable = "FAKE_TERN_OSC_PROMPT" if "133;A" in command else ""
-        variable = variable or "FAKE_TERN_SHELL_PROMPT"
-        return int(os.environ.get(variable, "0"))
+        if "133;A" not in command:
+            return int(os.environ.get("FAKE_TERN_SHELL_PROMPT", "0"))
+        if "\\n" in command:
+            return int(os.environ.get("FAKE_TERN_TWO_LINE_PROMPT", "124"))
+        return int(os.environ.get("FAKE_TERN_OSC_PROMPT", "0"))
     return 0
 
 
