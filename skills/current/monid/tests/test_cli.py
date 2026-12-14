@@ -100,7 +100,9 @@ def monid() -> Iterator[MonidFixture]:
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         fixture.url = f"http://127.0.0.1:{server.server_port}"
-        server_thread = Thread(target=server.serve_forever, daemon=True)
+        server_thread = Thread(
+            target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
+        )
         server_thread.start()
         try:
             yield fixture
