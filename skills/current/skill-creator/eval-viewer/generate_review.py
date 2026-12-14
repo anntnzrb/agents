@@ -150,7 +150,14 @@ def _find_runs_recursive(
 
 def _read_eval_metadata(run_dir: Path) -> tuple[str, object | None]:
     """Extract (prompt, eval_id) from eval_metadata.json when present."""
+    # A numbered run reads its eval directory's canonical file first.
+    eval_level = (
+        [run_dir.parent.parent / "eval_metadata.json"]
+        if run_dir.name.startswith("run-")
+        else []
+    )
     for candidate in [
+        *eval_level,
         run_dir / "eval_metadata.json",
         run_dir.parent / "eval_metadata.json",
     ]:

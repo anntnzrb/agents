@@ -200,15 +200,18 @@ def _extract_timing(timing_obj: dict[str, object], run_dir: Path) -> tuple[float
     tokens = 0
 
     timing_file = run_dir / "timing.json"
-    if time_seconds == 0.0 and timing_file.exists():
+    if timing_file.exists():
         try:
             raw_timing = _load_json(timing_file)
             if _is_str_dict(raw_timing):
-                time_seconds = _to_float(raw_timing.get("total_duration_seconds", 0.0))
                 raw_tok = raw_timing.get("total_tokens", 0)
-                if isinstance(raw_tok, int):
+                if isinstance(raw_tok, int) and not isinstance(raw_tok, bool):
                     tokens = raw_tok
-        except json.JSONDecodeError, OSError:
+                if time_seconds == 0.0:
+                    time_seconds = _to_float(
+                        raw_timing.get("total_duration_seconds", 0.0)
+                    )
+        except json.JSONDecodeError, UnicodeDecodeError, OSError:
             pass
     return time_seconds, tokens
 
@@ -267,10 +270,6 @@ def _read_run(run_dir: Path, eval_id: object) -> RunResult | None:
     raw_tc = metrics.get("total_tool_calls", 0)
     tool_calls = int(raw_tc) if isinstance(raw_tc, int) else 0
 
-    if tokens == 0:
-        raw_chars = metrics.get("output_chars", 0)
-        tokens = int(raw_chars) if isinstance(raw_chars, int) else 0
-
     raw_err = metrics.get("errors_encountered", 0)
     errors = int(raw_err) if isinstance(raw_err, int) else 0
 
@@ -279,14 +278,14 @@ def _read_run(run_dir: Path, eval_id: object) -> RunResult | None:
         raw_expectations if _is_object_list(raw_expectations) else []
     )
     for exp in expectations:
-        if isinstance(exp, dict) and ("text" not in exp or "passed" not in exp):
-            msg = "".join(
+        if not _is_str_dict(exp) or set(exp) != {"text", "passed", "evidence"}:
+            message = "".join(
                 (
-                    f"Warning: expectation in {grading_file} missing ",
-                    f"required fields (text, passed, evidence): {exp}",
+                    f"Warning: expectation in {grading_file} must use exactly ",
+                    f"text, passed, evidence: {exp}",
                 )
             )
-            print(msg)
+            print(message)
 
     notes_summary_obj = raw_grading.get("user_notes_summary")
     notes_summary: dict[str, object] = (
@@ -322,7 +321,8 @@ def load_run_results(benchmark_dir: Path) -> dict[str, list[RunResult]]:
 
     results: dict[str, list[RunResult]] = {}
 
-    for eval_idx, eval_dir in enumerate(sorted(search_dir.glob("eval-*"))):
+    eval_dirs = sorted(path for path in search_dir.glob("eval-*") if path.is_dir())
+    for eval_idx, eval_dir in enumerate(eval_dirs):
         eval_id = _read_eval_id(eval_dir, eval_idx)
 
         # Discover config directories dynamically rather than hardcoding names
@@ -345,6 +345,25 @@ def load_run_results(benchmark_dir: Path) -> dict[str, list[RunResult]]:
 
 
 _MIN_DELTA_CONFIGS: Final[int] = 2
+DELTA_UNAVAILABLE: Final[str] = "n/a"
+_PRIMARY_CONFIG_NAMES: Final[tuple[str, ...]] = ("with_skill", "new_skill")
+_BASELINE_CONFIG_NAMES: Final[tuple[str, ...]] = ("without_skill", "old_skill")
+
+
+def _first_matching_config(configs: list[str], names: tuple[str, ...]) -> str | None:
+    """Return the preferred recognized configuration name, when present."""
+    return next((name for name in names if name in configs), None)
+
+
+def _order_configs(configs: list[str]) -> list[str]:
+    """Order recognized primary and baseline labels ahead of other configurations."""
+    primary = _first_matching_config(configs, _PRIMARY_CONFIG_NAMES)
+    baseline = _first_matching_config(configs, _BASELINE_CONFIG_NAMES)
+    if primary is None and baseline is None:
+        return sorted(configs)
+    preferred = [config for config in (primary, baseline) if config is not None]
+    remainder = sorted(config for config in configs if config not in preferred)
+    return [*preferred, *remainder]
 
 
 def _mean_diff(
@@ -375,7 +394,7 @@ def aggregate_results(
     Returns run_summary with stats for each configuration and delta.
     """
     run_summary: dict[str, object] = {}
-    configs = list(results.keys())
+    configs = _order_configs(list(results.keys()))
 
     for config in configs:
         runs = results.get(config, [])
@@ -398,20 +417,34 @@ def aggregate_results(
             tokens=calculate_stats(tokens),
         )
 
-    # Calculate delta between the first two configs (if two exist)
+    # Calculate delta as primary minus baseline. Recognized skill labels decide
+    # orientation; sorted order is only the fallback for unknown label pairs.
+    primary_config = _first_matching_config(configs, _PRIMARY_CONFIG_NAMES)
+    baseline_config = _first_matching_config(configs, _BASELINE_CONFIG_NAMES)
+    if primary_config is None and baseline_config is None:
+        primary_config = configs[0] if configs else None
+        baseline_config = configs[1] if len(configs) >= _MIN_DELTA_CONFIGS else None
+
     primary_summary: dict[str, object] = {}
     baseline_summary: dict[str, object] = {}
-    if len(configs) >= _MIN_DELTA_CONFIGS:
-        p_obj = run_summary.get(configs[0])
+    if primary_config is not None:
+        p_obj = run_summary.get(primary_config)
         if _is_str_dict(p_obj):
             primary_summary = p_obj
-        b_obj = run_summary.get(configs[1])
-        if _is_str_dict(b_obj):
-            baseline_summary = b_obj
-    elif configs:
-        p_obj = run_summary.get(configs[0])
-        if _is_str_dict(p_obj):
-            primary_summary = p_obj
+        if baseline_config is not None:
+            b_obj = run_summary.get(baseline_config)
+            if _is_str_dict(b_obj):
+                baseline_summary = b_obj
+
+    # A delta needs both a measured primary and a measured baseline; never
+    # subtract an invented zero.
+    if not primary_summary or not baseline_summary:
+        run_summary["delta"] = DeltaSummary(
+            pass_rate=DELTA_UNAVAILABLE,
+            time_seconds=DELTA_UNAVAILABLE,
+            tokens=DELTA_UNAVAILABLE,
+        )
+        return run_summary
 
     delta_pass_rate = _mean_diff(primary_summary, baseline_summary, "pass_rate")
     delta_time = _mean_diff(primary_summary, baseline_summary, "time_seconds")
@@ -463,6 +496,12 @@ def generate_benchmark(
     eval_ids: list[str] = sorted(
         {str(r["eval_id"]) for config_runs in results.values() for r in config_runs}
     )
+    run_counts: dict[tuple[str, str], int] = {}
+    for config, config_runs in results.items():
+        for result in config_runs:
+            key = (config, str(result["eval_id"]))
+            run_counts[key] = run_counts.get(key, 0) + 1
+    runs_per_configuration = max(run_counts.values(), default=0)
 
     return {
         "metadata": {
@@ -472,7 +511,7 @@ def generate_benchmark(
             "analyzer_model": "<model-name>",
             "timestamp": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "evals_run": eval_ids,
-            "runs_per_configuration": 3,
+            "runs_per_configuration": runs_per_configuration,
         },
         "runs": runs,
         "run_summary": run_summary,
@@ -498,7 +537,7 @@ def generate_markdown(benchmark: BenchmarkData) -> str:
         f"**Date**: {metadata['timestamp']}",
         (
             f"**Evals**: {', '.join(map(str, metadata['evals_run']))}"
-            f" ({metadata['runs_per_configuration']} runs each per configuration)"
+            f" (up to {metadata['runs_per_configuration']} runs per configuration)"
         ),
         "",
         "## Summary",

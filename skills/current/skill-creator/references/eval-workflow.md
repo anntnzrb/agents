@@ -20,7 +20,7 @@ Read this file when the user wants to create, run, grade, benchmark, review, or 
 
 This section is one continuous sequence. Finish it once started. You NEVER use `/skill-test` or any other testing skill.
 
-Put results in `<skill-name>-workspace/` as a sibling to the skill directory. Organize by iteration (`iteration-1/`, `iteration-2/`, etc.). Within each iteration, create one directory per test case (`eval-0/`, `eval-1/`, etc., or descriptive names). Create directories as you go, not upfront.
+Put results in `<skill-name>-workspace/` as a sibling to the skill directory. Organize by iteration (`iteration-1/`, `iteration-2/`, etc.). Within each iteration, create one directory per test case named `eval-<ID>/` or `eval-<descriptive-name>/`; the aggregator only reads directories that start with `eval-`. Each configuration run uses `<workspace>/iteration-<N>/eval-<ID>/<config>/run-1/`; repeated runs of the same configuration use `run-2/`, `run-3/`, and so on. Create directories as you go, not upfront.
 
 Run the test cases on each model the skill will run on; skill effectiveness varies by model.
 
@@ -40,16 +40,16 @@ Execute this task:
 - Skill path: <path-to-skill>
 - Task: <eval prompt>
 - Input files: <eval files if any, or "none">
-- Save outputs to: <workspace>/iteration-<N>/eval-<ID>/with_skill/outputs/
+- Save outputs to: <workspace>/iteration-<N>/eval-<ID>/with_skill/run-1/outputs/
 - Outputs to save: <what the user cares about; e.g., "the .docx file", "the final CSV">
 ```
 
 **Baseline run** uses the same prompt and changes by context:
 
-- **Creating a new skill**: no skill. Use no skill path. Save to `without_skill/outputs/`
-- **Improving an existing skill**: old version. Before editing, snapshot it with `uv run --no-project python -c "import shutil, sys; shutil.copytree(sys.argv[1], sys.argv[2])" <skill-path> <workspace>/skill-snapshot/`, point the baseline subagent at the snapshot, and save to `old_skill/outputs/`
+- **Creating a new skill**: no skill. Use no skill path. Save to `without_skill/run-1/outputs/`
+- **Improving an existing skill**: old version. Before editing, snapshot it with `uv run --no-project python -c "import shutil, sys; shutil.copytree(sys.argv[1], sys.argv[2])" <skill-path> <workspace>/skill-snapshot/`, point the baseline subagent at the snapshot, and save to `old_skill/run-1/outputs/`
 
-Write an `eval_metadata.json` for each test case in each iteration. Assertions can be empty at first. Give each eval a descriptive name based on what it tests; use the same name for the directory. If prompts are new or modified, create fresh metadata files for the new eval directories. NEVER assume metadata carries over.
+Write an `eval_metadata.json` for each test case in each iteration. Assertions can be empty at first. Give each eval a descriptive name based on what it tests; use the same name after the `eval-` prefix of its directory. If prompts are new or modified, create fresh metadata files for the new eval directories. NEVER assume metadata carries over.
 
 ```json
 {
@@ -70,7 +70,7 @@ Update each `eval_metadata.json` and `evals/evals.json` with the assertions once
 
 ### Step 3: Capture timing data as notifications arrive
 
-When each subagent completes, its notification contains `total_tokens` and `duration_ms`. Save that data immediately to `timing.json` in the run directory:
+When each subagent completes, its notification contains `total_tokens` and `duration_ms`. Save that data immediately to `<workspace>/iteration-<N>/eval-<ID>/<config>/run-<R>/timing.json` for the matching run:
 
 ```json
 {
@@ -86,7 +86,7 @@ This is the only opportunity to capture timing data. It comes through the task n
 
 After all runs finish:
 
-1. **Grade each run**: spawn a grader subagent or grade inline. The grader reads `agents/grader.md` and evaluates each assertion against outputs. Save results to `grading.json` in each run directory. The `grading.json` expectations array MUST use exactly the fields `text`, `passed`, and `evidence`; the viewer depends on those exact names. For programmatically checkable assertions, write and run a script instead of eyeballing
+1. **Grade each run**: spawn a grader subagent or grade inline. The grader reads `agents/grader.md` and evaluates each assertion against outputs. Save results to `<workspace>/iteration-<N>/eval-<ID>/<config>/run-<R>/grading.json` for the matching run. The `grading.json` expectations array MUST use exactly the fields `text`, `passed`, and `evidence`; the viewer depends on those exact names. For programmatically checkable assertions, write and run a script instead of eyeballing
 
 2. **Aggregate into benchmark**: run the aggregation script from the skill-creator directory:
 
@@ -140,13 +140,13 @@ When the user says they are done, read `feedback.json`:
 {
   "reviews": [
     {
-      "run_id": "eval-0-with_skill",
+      "run_id": "eval-0-with_skill-run-1",
       "feedback": "the chart is missing axis labels",
       "timestamp": "..."
     },
-    { "run_id": "eval-1-with_skill", "feedback": "", "timestamp": "..." },
+    { "run_id": "eval-1-with_skill-run-1", "feedback": "", "timestamp": "..." },
     {
-      "run_id": "eval-2-with_skill",
+      "run_id": "eval-2-with_skill-run-1",
       "feedback": "perfect, love this",
       "timestamp": "..."
     }
