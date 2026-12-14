@@ -1,0 +1,54 @@
+# tern maintenance
+
+Maintainer procedure, not loaded by `SKILL.md`. Run it when Tern updates to a new version, when the probe reports drift, or when an agent reports that Tern behaved unlike this skill.
+
+## Rule: verify, never carry forward
+
+Tern is closed source, updates itself, and its manual can disagree with its behavior. Every fact below was observed on `tern 0.9.54 (981a1e3)` on macOS with bash as the default shell. Re-verify each fact from a live probe or the installed `tern docs` before changing the skill. Do not assume a fact carries over to a new build.
+
+## Facts to re-verify
+
+| Fact | Where the skill depends on it | How to verify |
+| --- | --- | --- |
+| `new session` from the command line is hidden (`shown: false`) | Rules, Run and collect | `cli.py probe`: `new_session_hidden` |
+| Hidden panes run at 80x24 | Run and collect, `panes.md` | `cli.py probe`: `hidden_pane_size` |
+| `wait --until exit` returns the program's status | Rules, Run and collect | `cli.py probe`: `wait_exit_status` |
+| `capture` reads an exited kept-open block | Run and collect | `cli.py probe`: `capture_text` |
+| `send keys ctrl+c` interrupts, and `C-c` is rejected | Drive an interactive program | `cli.py probe`: `send_ctrl_c`, then check that `tern send BLOCK keys C-c` exits 1 |
+| `wait --until prompt` times out in integrated bash and zsh, works in fish and for raw OSC 133 marks | Rules, `panes.md` Wait | `cli.py probe`: `wait_prompt_shell`, `wait_prompt_osc133`, then repeat with each shell as the block command |
+| A block that exits 0 without `--keep-open` closes, and `wait` on it fails with status 1 | Run and collect, `panes.md` Create blocks | `tern new tab S --json -- sh -c 'exit 0'`, then `tern wait S/ID --until exit` |
+| The command after `--` runs without a shell | Run and collect, `panes.md` Create blocks | `tern new tab S --keep-open --json -- echo a '|' cat` prints the literal arguments |
+| `new tab` without `--cwd` starts in the caller's directory | Run and collect | Create a tab from another directory and read `cwd` in `tern ls --json` |
+| `tern events` carries no command start or finish events | Rules, `panes.md` Event stream | `timeout 6 tern events` while a probe block runs a command, then list the `event` kinds |
+| `browser open` needs a numeric `owner`, `eval` takes `function`, and `events` pages with `after` | `browser.md` | Parked page (`"show": false`) on a disposable session, then send each op |
+| `browser open` uses the `"agent"` data store by default | `browser.md` | `tern docs reference/api-window`, section "Browser cx" |
+| The ACP hook catches `command claude`, and `tern plain claude` escapes | `agents.md` | In a disposable session, type each and read `tern process BLOCK --json` `foreground.argv` |
+| ACP chats get `CLAUDE_CODE_EXECUTABLE` and `CODEX_PATH` set to the typed command on `PATH` | `agents.md` | Start each chat in a disposable session, then read the adapter process environment (`ps eww PID` on macOS) and its child command |
+| Claude ACP adapter minimum Claude Code version | `agents.md` | `claude-cli.d.ts` in the bundled `claude-agent-acp` package under Tern's `agents/claude` directory |
+| `?` lines go to omp, and `tern ask` takes no `--help` | Rules, `agents.md` | `tern docs guides/shell`, section "Asking omp with `?`", and `tern ask --help` |
+
+## Probe implementation
+
+`scripts/cli.py` resolves Tern from `TERN_CLI` (a shell-quoted command line, used by the tests), then `TERN_EXE` (set by Tern in its panes), then `tern` on `PATH`. The documented expectations are constants in that file: `EXIT_CODE`, `HIDDEN_SIZE`, and `PROMPT_WAIT_BY_SHELL`. A shell missing from `PROMPT_WAIT_BY_SHELL` is reported without an expectation. `prompt_wait_usable` reports what was observed, independent of the expectation, because agents act on it.
+
+The tests replace Tern with `tests/fakes/fake_tern.py`, which needs no running Tern.
+
+## Update procedure
+
+1. Run `tern --version` and `uv run --script <skill-dir>/scripts/cli.py probe`.
+2. For each drifted check, confirm the new behavior by hand in a disposable session and read the matching `tern docs` page.
+3. Re-verify every fact in the table that the probe does not cover.
+4. Update the skill text and the constants in `scripts/cli.py` together, then the fake if its responses no longer match real output.
+5. Diff the manual for new commands: `tern help` against the commands named in `references/`, and `tern docs` against the manual map in `references/hosts-and-config.md`.
+6. Update the verified version in `SKILL.md`, the reference intros, and this file.
+7. Run the checks below, then the probe against the real Tern.
+
+## Checks
+
+Run from the agents repository checkout after changing the skill:
+
+```text
+uv run --script skills/current/skill-creator/scripts/cli.py gates skills/current/tern --tests
+uv run --script skills/current/skill-creator/scripts/cli.py quick-validate skills/current/tern
+uv run --script skills/current/skill-creator/scripts/cli.py lint skills/current/tern
+```

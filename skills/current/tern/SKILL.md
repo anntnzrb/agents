@@ -1,0 +1,85 @@
+---
+name: tern
+description: "Use when scripting the Tern terminal: tern CLI sessions, panes, run/wait/capture, Tern browser blocks, ACP agent chats, remote hosts, or plugins."
+license: AGPL-3.0-or-later
+---
+
+# Tern
+
+Tern is a multiplexing terminal with a session daemon. Its `tern` command line scripts sessions, tabs, and blocks (panes) in a running Tern, drives its browser blocks, and prints its manual. Use it to run commands in panes you own and collect exact results, to show the user a file or page, and to inspect what runs where.
+
+For multiplexers other than Tern, use their own tools. For a browser outside Tern, use a standalone browser automation tool.
+
+## Preconditions
+
+1. `tern --version` succeeds. The skill was verified on `tern 0.9.54`. Tern updates itself, so on another version run the probe below before you rely on any wait mode.
+2. `tern ls --json` succeeds, which means a Tern daemon runs and a window is reachable. If it fails, tell the user Tern is not running. Never start Tern with bare `tern`, `tern DIR`, or `tern -e`, which open windows.
+3. `TERN_PANE` set means this agent runs inside a Tern pane, and commands act on the window showing it. Outside a pane, commands act on the first window. Pass `--window KEY` to pick another.
+
+The recipes assume macOS or Linux with a POSIX `sh`. On Windows, use the platform shell in their place and treat every behavior here as unverified.
+
+The installed binary is the authority on syntax: `tern COMMAND --help` and `tern docs search WORD...` print the manual of the Tern installed.
+
+## Rules
+
+- Work in a session you create: `tern new session NAME --keep-open --json`. It runs hidden and leaves the user's view alone. Pick a NAME unique to the task.
+- Address blocks as `SESSION/ID` with the ids `--json` returned. `@focused`, titles, and program names can resolve to the user's panes.
+- Type into, close, move, or kill blocks and sessions you did not create only when the user asked for that exact action.
+- `tern kill session NAME` when done. Kept-open blocks and their programs otherwise stay alive in the daemon.
+- Launch one-shot work as the block's command and wait with `--until exit`, which returns the program's exit status. Use `--until prompt` only when the probe reports `"prompt_wait_usable": true`. It timed out in Tern-integrated bash and zsh.
+- Never start a typed line with `?`: Tern's shell hook sends it to the omp assistant instead of running it.
+- A typed interactive `claude`, `codex`, `copilot`, or `agy` may open a Tern ACP chat instead of the CLI. Read `references/agents.md` before starting an agent.
+- `tern events` streams every session, the user's included. Filter to your own pane ids. Never record other panes' titles or paths.
+- Ask before commands that change the machine or every window: `tern restart`, `tern remote setup|update|forget|trust|install|serve`, `tern plugin install|remove|link|unlink`, `tern register`, `tern web serve`, and edits to Tern's `settings.json`.
+
+## Run and collect
+
+```text
+tern new session NAME --keep-open --json             # {"session", "tab", "block"}
+tern new tab NAME --cwd DIR --keep-open --json -- sh -c 'COMMAND | FILTER'
+tern wait NAME/ID --until exit --timeout SECONDS     # exits with COMMAND's status; 124 on timeout
+tern capture NAME/ID --scrollback                    # text output; --json wraps it
+tern kill session NAME
+```
+
+- The command after `--` runs without a shell. Wrap pipes, redirects, `&&`, and globs in `sh -c '...'`. An unquoted `|` pipes the output of `tern` itself.
+- Without `--keep-open`, a block whose program exits 0 closes and its output goes with it. A later `wait` on it fails with status 1 (`no block is called`), so always pass `--keep-open` when you will wait or capture.
+- Hidden sessions run at 80x24. Prefer commands that print line-oriented or JSON output.
+- `new tab` without `--cwd` starts in the caller's directory.
+
+## Drive an interactive program
+
+```text
+tern run NAME/ID 'COMMAND'                   # types COMMAND, then Enter
+tern wait NAME/ID --until idle=MS --timeout SECONDS
+tern capture NAME/ID
+tern send NAME/ID keys ctrl+c                # key names: ctrl+c, Enter; not C-c
+tern process NAME/ID --json                  # foreground.pid == child.pid: back at the shell
+```
+
+`idle` returns after MS milliseconds without output, so a quiet command looks finished. For a status from a long-lived shell, run `'COMMAND; echo "rc=$?"'` and read `rc=` from the capture.
+
+## Show the user something
+
+Only when the user asked to see it:
+
+- `tern open [--split right|down|--tab|--preview] [--wait] PATH[:LINE[:COL]]` opens files beside the calling block. With `--wait` it returns when they close: 0 saved or clean, 1 discarded changes.
+- `tern focus NAME/ID` brings a block to its window. `tern move`, `tern pip`, and `tern dock` rearrange blocks. See `references/panes.md`.
+- `tern browser '{"op":"open","owner":ID,"url":"URL"}'` floats a page over block ID. Add `"show": false` for a page the user does not watch.
+
+## Public entrypoint
+
+```text
+uv run --script <skill-dir>/scripts/cli.py probe [--timeout SECONDS]
+```
+
+`probe` creates a hidden session named `tern-probe-<hex>`, checks the behaviors this skill documents (hidden sessions, exit statuses, capture, `ctrl+c`, prompt waits in the user's default shell and from raw OSC 133 marks), kills the session, and prints JSON. `prompt_wait_usable` says whether `--until prompt` works in the user's default shell. It exits 0 when every observation matches, 1 on drift or a Tern failure, 2 on Windows, and 127 without `tern`. On drift, trust the probe's `observed` values over this skill.
+
+## Required follow-up reads
+
+| Need | Read | When |
+| --- | --- | --- |
+| Every session, pane, wait, capture, layout, and event command | `references/panes.md` | Scripting beyond the two recipes above, or reading `--json` shapes |
+| Browser blocks | `references/browser.md` | Opening, reading, clicking, evaluating, or capturing a page with `tern browser` |
+| Agents in Tern | `references/agents.md` | Starting or reading a coding agent, ACP chats, OSC 7501 status, or `?` questions |
+| Remote hosts, settings, plugins, manual map | `references/hosts-and-config.md` | Another machine, file transfer, configuration, plugins, `tern restart`, or finding a manual page |
