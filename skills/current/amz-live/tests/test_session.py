@@ -181,7 +181,7 @@ class _AmazonHandler(BaseHTTPRequestHandler):
 def _amazon_server(state: _AmazonBoundary) -> Generator[str]:
     with _AmazonHTTPServer(("127.0.0.1", 0), _AmazonHandler) as server:
         server.state = state
-        thread = Thread(target=server.serve_forever, daemon=True)
+        thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
         thread.start()
         try:
             yield f"http://127.0.0.1:{server.server_port}"
