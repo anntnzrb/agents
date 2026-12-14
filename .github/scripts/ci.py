@@ -17,6 +17,8 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 from typing import TypeIs
 
+from upstream import consistency_findings
+
 HARNESS_ROOTS = {
     "opencode": Path("harnesses/opencode"),
     "pi": Path("harnesses/pi/agent/extensions"),
@@ -121,8 +123,18 @@ def metadata(root: Path) -> None:
     relative = [str(skill.relative_to(root)) for skill in skills]
     run(["uv", "run", "--script", validator, "lint", *relative], cwd=root)
     print(f"Validated {len(skills)} active skills", flush=True)
+    upstream_consistency(root)
     prose(root)
     sync_architecture(root)
+
+
+def upstream_consistency(root: Path) -> None:
+    """Validate that pinned release versions have exactly their declared copies."""
+    findings = consistency_findings(root)
+    if findings:
+        print("\n".join(findings), flush=True)
+        raise ValueError(f"{len(findings)} upstream consumer consistency finding(s)")
+    print("Upstream consumers consistent", flush=True)
 
 
 DASHES = {"\N{EN DASH}": "U+2013 en dash", "\N{EM DASH}": "U+2014 em dash"}

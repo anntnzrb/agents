@@ -1,14 +1,15 @@
 name: upstream
 
-# Opens one issue per ported skill when its upstream release or branch head changes
-# the directories pinned in skills/current/<skill>/UPSTREAM.json.
+# Resolve mechanical release drift and open one issue per ported skill whose
+# upstream changes need review. Only trusted main is checked out or executed.
 on:
   schedule:
     - cron: '41 7 * * *'
   workflow_dispatch:
 
 permissions:
-  contents: read
+  actions: write
+  contents: write
   issues: write
 
 concurrency:
@@ -18,12 +19,13 @@ concurrency:
 jobs:
   skills:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: main
           persist-credentials: false
       - uses: astral-sh/setup-uv@v10.4.2
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: uv run --script .github/scripts/upstream.py --issues-repo "$GITHUB_REPOSITORY"
+        run: uv run --script .github/scripts/upstream.py --apply --issues-repo "$GITHUB_REPOSITORY"

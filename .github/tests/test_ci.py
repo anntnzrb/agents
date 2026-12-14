@@ -597,3 +597,27 @@ def test_local_runs_only_the_planned_owners_then_metadata(repo: Path) -> None:
     assert next(i for i, c in enumerate(commands) if "lint" in c) < next(
         i for i, c in enumerate(commands) if "gates" in c
     )
+
+
+def test_metadata_rejects_a_missing_upstream_consumer(tmp_path: Path) -> None:
+    metadata_checker(tmp_path)
+    write(
+        tmp_path,
+        "skills/current/ported/SKILL.md",
+        "---\nname: ported\n"
+        'description: "Use when testing upstream pins."\n'
+        "license: AGPL-3.0-or-later\n---\n",
+    )
+    write(tmp_path, "skills/current/ported/NOTICE.md", "# NOTICE\n")
+    write(
+        tmp_path,
+        "skills/current/ported/UPSTREAM.json",
+        '{"repo":"owner/repo","release":"v1.2.3","commit":"'
+        + "a" * 40
+        + '","trees":{"src":"'
+        + "b" * 40
+        + '"},"consumers":["tools/missing.jsonc"]}\n',
+    )
+    result = metadata(tmp_path)
+    assert result.returncode == 1
+    assert "tools/missing.jsonc: declared upstream consumer is missing" in result.stdout

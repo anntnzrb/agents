@@ -1,9 +1,11 @@
 """Detect upstream drift for ported skills from pinned tree hashes."""
 
 import json
+import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -158,3 +160,516 @@ def test_target_ref_reports_only_settled_heads_that_contain_the_pin(
     monkeypatch.setattr(upstream, "gh", gh)
     pin = upstream.Pin.parse("x", BRANCH_PIN)
     assert upstream.target_ref(pin, CUTOFF) == expected
+
+
+def test_pin_accepts_auto_bump_and_consumers() -> None:
+    raw = {
+        **RELEASE_PIN,
+        "bump": "auto",
+        "consumers": ["tools/example.jsonc", "skills/current/example/SKILL.md"],
+    }
+    pin = upstream.Pin.parse("x", raw)
+    assert pin.bump == "auto"
+    assert pin.consumers == ("tools/example.jsonc", "skills/current/example/SKILL.md")
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        {**RELEASE_PIN, "bump": "yes"},
+        {**BRANCH_PIN, "bump": "auto"},
+        {**RELEASE_PIN, "consumers": "tools/example.jsonc"},
+        {**RELEASE_PIN, "consumers": ["../outside"]},
+        {**RELEASE_PIN, "consumers": ["/absolute"]},
+        {**BRANCH_PIN, "consumers": ["tools/example.jsonc"]},
+    ],
+)
+def test_pin_rejects_invalid_bump_and_consumers(raw: object) -> None:
+    with pytest.raises(ValueError, match="x"):
+        upstream.Pin.parse("x", raw)
+
+
+def test_version_string_removes_exactly_one_leading_v() -> None:
+    assert upstream.version_string("v4.3.1") == "4.3.1"
+    assert upstream.version_string("vv4.3.1") == "v4.3.1"
+    assert upstream.version_string("catalog-v0.0.5") == "catalog-v0.0.5"
+
+
+def write_file(root: Path, relative: str, text: str) -> None:
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def write_consistency_fixture(root: Path, consumers: list[str]) -> None:
+    write_pin(
+        root,
+        "ported",
+        {
+            **RELEASE_PIN,
+            "release": "v1.2.3",
+            "consumers": consumers,
+        },
+    )
+    write_file(root, "skills/current/ported/SKILL.md", "# Ported\n")
+
+
+def test_consistency_accepts_declared_consumers_with_the_version(
+    tmp_path: Path,
+) -> None:
+    write_consistency_fixture(
+        tmp_path, ["tools/example.jsonc", "skills/current/ported/NOTICE.md"]
+    )
+    write_file(tmp_path, "tools/example.jsonc", '"package@1.2.3"\n')
+    write_file(tmp_path, "skills/current/ported/NOTICE.md", "release v1.2.3\n")
+    assert upstream.consistency_findings(tmp_path) == []
+
+
+def test_consistency_rejects_missing_consumer_and_consumer_without_version(
+    tmp_path: Path,
+) -> None:
+    write_consistency_fixture(tmp_path, ["tools/missing.jsonc", "tools/stale.jsonc"])
+    write_file(tmp_path, "tools/stale.jsonc", '"package@1.2.2"\n')
+    findings = upstream.consistency_findings(tmp_path)
+    assert any("tools/missing.jsonc" in finding for finding in findings)
+    assert any("tools/stale.jsonc" in finding for finding in findings)
+
+
+def test_consistency_rejects_undeclared_version_inside_the_skill(
+    tmp_path: Path,
+) -> None:
+    write_consistency_fixture(tmp_path, [])
+    write_file(tmp_path, "skills/current/ported/reference.md", "version 1.2.3\n")
+    findings = upstream.consistency_findings(tmp_path)
+    assert len(findings) == 1
+    assert "skills/current/ported/reference.md" in findings[0]
+    assert "not declared" in findings[0]
+
+
+def tree_entry(
+    path: str, sha: str, kind: str = "blob", mode: str = "100644"
+) -> dict[str, str]:
+    return {"path": path, "mode": mode, "type": kind, "sha": sha}
+
+
+def fake_git_objects(
+    monkeypatch: pytest.MonkeyPatch,
+    trees: dict[str, list[dict[str, str]]],
+    blobs: dict[str, bytes],
+    *,
+    truncated: bool = False,
+) -> None:
+    def gh(*args: str) -> str:
+        url = args[1]
+        for sha, entries in trees.items():
+            if f"/git/trees/{sha}" in url:
+                return json.dumps({"truncated": truncated, "tree": entries})
+        for sha, content in blobs.items():
+            if f"/git/blobs/{sha}" in url:
+                import base64
+
+                return json.dumps(
+                    {
+                        "encoding": "base64",
+                        "content": base64.b64encode(content).decode("ascii"),
+                    }
+                )
+        raise AssertionError(f"unexpected gh call: {args}")
+
+    monkeypatch.setattr(upstream, "gh", gh)
+
+
+def version_only_trees() -> tuple[dict[str, list[dict[str, str]]], dict[str, bytes]]:
+    trees = {
+        "oldtree": [
+            tree_entry("package.json", "oldpackage"),
+            tree_entry("docs", "olddir", kind="tree", mode="040000"),
+            tree_entry("docs/version.md", "olddoc"),
+        ],
+        "newtree": [
+            tree_entry("package.json", "newpackage"),
+            tree_entry("docs", "newdir", kind="tree", mode="040000"),
+            tree_entry("docs/version.md", "newdoc"),
+        ],
+    }
+    blobs = {
+        "oldpackage": b'{"version":"1.2.3"}\n',
+        "newpackage": b'{"version":"1.2.4"}\n',
+        "olddoc": b"release 1.2.3\n",
+        "newdoc": b"release 1.2.4\n",
+    }
+    return trees, blobs
+
+
+def test_mechanical_tree_change_accepts_version_only_byte_changes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    trees, blobs = version_only_trees()
+    fake_git_objects(monkeypatch, trees, blobs)
+    assert upstream.mechanical_tree_change(
+        "owner/repo", "oldtree", "newtree", "1.2.3", "1.2.4"
+    )
+
+
+def test_mechanical_tree_change_rejects_added_files(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    trees, blobs = version_only_trees()
+    trees["newtree"].append(tree_entry("added.txt", "added"))
+    fake_git_objects(monkeypatch, trees, blobs)
+    assert not upstream.mechanical_tree_change(
+        "owner/repo", "oldtree", "newtree", "1.2.3", "1.2.4"
+    )
+
+
+def test_mechanical_tree_change_rejects_unrelated_edits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    trees, blobs = version_only_trees()
+    blobs["newdoc"] = b"release 1.2.4 with new guidance\n"
+    fake_git_objects(monkeypatch, trees, blobs)
+    assert not upstream.mechanical_tree_change(
+        "owner/repo", "oldtree", "newtree", "1.2.3", "1.2.4"
+    )
+
+
+def test_mechanical_tree_change_rejects_mode_changes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    trees, blobs = version_only_trees()
+    trees["newtree"][0]["mode"] = "100755"
+    fake_git_objects(monkeypatch, trees, blobs)
+    assert not upstream.mechanical_tree_change(
+        "owner/repo", "oldtree", "newtree", "1.2.3", "1.2.4"
+    )
+
+
+def test_mechanical_tree_change_rejects_truncated_tree_listings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    trees, blobs = version_only_trees()
+    fake_git_objects(monkeypatch, trees, blobs, truncated=True)
+    assert not upstream.mechanical_tree_change(
+        "owner/repo", "oldtree", "newtree", "1.2.3", "1.2.4"
+    )
+
+
+def test_auto_bump_is_mechanical_without_comparing_file_bytes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pin = upstream.Pin.parse("x", {**RELEASE_PIN, "bump": "auto"})
+
+    def fail_compare(*args: str) -> bool:
+        raise AssertionError("auto bump compared file bytes")
+
+    monkeypatch.setattr(upstream, "mechanical_tree_change", fail_compare)
+    found = upstream.Drift(["skills/x"], [])
+    current = {"skills/x": "newtree", "skills/y": "2" * 40}
+    assert upstream.is_mechanical(pin, current, found, "v1.2.4")
+
+
+def test_watch_additions_and_branch_pins_are_never_mechanical() -> None:
+    release_pin = upstream.Pin.parse("x", {**RELEASE_PIN, "bump": "auto"})
+    current = {"skills/x": "newtree", "skills/y": "2" * 40}
+    assert not upstream.is_mechanical(
+        release_pin, current, upstream.Drift(["skills/x"], ["skills/new"]), "v1.2.4"
+    )
+    branch_pin = upstream.Pin.parse("x", BRANCH_PIN)
+    assert not upstream.is_mechanical(
+        branch_pin,
+        {"pack/skills/x": "newtree"},
+        upstream.Drift(["pack/skills/x"], []),
+        "b" * 40,
+    )
+
+
+def test_apply_bump_rewrites_the_pin_and_every_consumer(tmp_path: Path) -> None:
+    raw = {
+        **RELEASE_PIN,
+        "release": "v1.2.3",
+        "commit": "oldcommit",
+        "consumers": [
+            "tools/example.jsonc",
+            "skills/current/ported/NOTICE.md",
+        ],
+    }
+    write_pin(tmp_path, "ported", raw)
+    write_file(tmp_path, "tools/example.jsonc", '"package@1.2.3"\n')
+    write_file(
+        tmp_path,
+        "skills/current/ported/NOTICE.md",
+        "https://example.test/tree/v1.2.3\n",
+    )
+    pin = upstream.Pin.parse("ported", raw)
+    current = {"skills/x": "newx", "skills/y": "newy"}
+    changed = upstream.apply_bump(tmp_path, pin, "v1.2.4", "newcommit", current)
+    rewritten = json.loads(
+        (tmp_path / "skills/current/ported/UPSTREAM.json").read_text(encoding="utf-8")
+    )
+    assert rewritten["release"] == "v1.2.4"
+    assert rewritten["commit"] == "newcommit"
+    assert rewritten["trees"] == {"skills/x": "newx", "skills/y": "newy"}
+    assert (tmp_path / "tools/example.jsonc").read_text(encoding="utf-8") == (
+        '"package@1.2.4"\n'
+    )
+    assert "tree/v1.2.4" in (tmp_path / "skills/current/ported/NOTICE.md").read_text(
+        encoding="utf-8"
+    )
+    assert changed == [
+        "skills/current/ported/UPSTREAM.json",
+        "tools/example.jsonc",
+        "skills/current/ported/NOTICE.md",
+    ]
+
+
+def test_commit_and_push_uses_the_actions_bot_and_closes_the_drift_issue(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    calls: list[tuple[str, ...]] = []
+
+    def git(_root: Path, *args: str) -> None:
+        calls.append(args)
+
+    monkeypatch.setattr(upstream, "git", git)
+    monkeypatch.setenv("GH_TOKEN", "test-token")
+    pin = upstream.Pin.parse("ported", RELEASE_PIN)
+    upstream.commit_and_push(
+        tmp_path,
+        pin,
+        "v1.2.4",
+        ["skills/current/ported/UPSTREAM.json", "tools/example.jsonc"],
+        "42",
+    )
+    assert calls[0] == (
+        "add",
+        "--",
+        "skills/current/ported/UPSTREAM.json",
+        "tools/example.jsonc",
+    )
+    commit = calls[1]
+    assert "user.name=github-actions[bot]" in commit
+    assert "user.email=41898282+github-actions[bot]@users.noreply.github.com" in commit
+    assert "skills(ported): bump upstream to v1.2.4" in commit
+    assert "Closes #42" in commit
+    assert calls[2] == (
+        "-c",
+        "credential.helper=",
+        "-c",
+        "credential.helper=!f() { echo username=x-access-token; "
+        'echo password="$GH_TOKEN"; }; f',
+        "push",
+        "origin",
+        "HEAD:main",
+    )
+    assert "test-token" not in " ".join(calls[2])
+
+
+def test_issue_body_includes_gate_failure_output() -> None:
+    pin = upstream.Pin.parse("ported", RELEASE_PIN)
+    body = upstream.issue_body(
+        pin,
+        "v1.2.4",
+        upstream.Drift(["skills/x"], []),
+        failure="gate exploded",
+    )
+    assert "mechanical bump failed its checks" in body
+    assert "gate exploded" in body
+
+
+def test_repository_upstream_consumers_are_consistent() -> None:
+    root = Path(__file__).resolve().parents[2]
+    assert upstream.consistency_findings(root) == []
+
+
+def make_bump_fixture(root: Path) -> upstream.Pin:
+    raw = {
+        **RELEASE_PIN,
+        "release": "v1.2.3",
+        "commit": "oldcommit",
+        "consumers": ["tools/example.jsonc"],
+    }
+    write_pin(root, "ported", raw)
+    write_file(root, "tools/example.jsonc", '"package@1.2.3"\n')
+    return upstream.Pin.parse("ported", raw)
+
+
+def test_attempt_bump_restores_files_and_reports_gate_failure(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    pin = make_bump_fixture(tmp_path)
+    pin_path = tmp_path / "skills/current/ported/UPSTREAM.json"
+    consumer_path = tmp_path / "tools/example.jsonc"
+    original_pin = pin_path.read_bytes()
+    original_consumer = consumer_path.read_bytes()
+    reports: list[tuple[str, str, str]] = []
+
+    def new_commit(_repo: str, _target: str) -> str:
+        return "newcommit"
+
+    def failed_checks(_root: Path, _skill: str) -> tuple[bool, str]:
+        return False, "gate output"
+
+    def scanned_trees(_repo: str, _ref: str, _parents: list[str]) -> dict[str, str]:
+        return {"skills/x": "newx", "skills/y": "newy"}
+
+    monkeypatch.setattr(upstream, "release_commit", new_commit)
+    monkeypatch.setattr(upstream, "tree_hashes", scanned_trees)
+    monkeypatch.setattr(upstream, "run_checks", failed_checks)
+
+    def report(repo: str, title: str, body: str) -> None:
+        reports.append((repo, title, body))
+
+    def forbid_commit(*args: object) -> None:
+        raise AssertionError("failed gates were committed")
+
+    monkeypatch.setattr(upstream, "report", report)
+    monkeypatch.setattr(upstream, "commit_and_push", forbid_commit)
+    found = upstream.Drift(["skills/x"], [])
+    current = {"skills/x": "newx", "skills/y": "newy"}
+    assert not upstream.attempt_bump(
+        tmp_path, pin, "v1.2.4", found, current, "owner/issues"
+    )
+    assert pin_path.read_bytes() == original_pin
+    assert consumer_path.read_bytes() == original_consumer
+    assert len(reports) == 1
+    assert reports[0][0] == "owner/issues"
+    assert "gate output" in reports[0][2]
+
+
+def test_attempt_bump_commits_after_checks_and_uses_the_open_issue(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    pin = make_bump_fixture(tmp_path)
+    commits: list[tuple[object, ...]] = []
+
+    def new_commit(_repo: str, _target: str) -> str:
+        return "newcommit"
+
+    def passing_checks(_root: Path, _skill: str) -> tuple[bool, str]:
+        return True, "ok"
+
+    def open_issue(_repo: str, _title: str) -> str:
+        return "42"
+
+    def scanned_trees(_repo: str, _ref: str, _parents: list[str]) -> dict[str, str]:
+        return {"skills/x": "newx", "skills/y": "newy"}
+
+    monkeypatch.setattr(upstream, "release_commit", new_commit)
+    monkeypatch.setattr(upstream, "tree_hashes", scanned_trees)
+    monkeypatch.setattr(upstream, "run_checks", passing_checks)
+    monkeypatch.setattr(upstream, "issue_number", open_issue)
+
+    def commit_and_push(*args: object) -> None:
+        commits.append(args)
+
+    monkeypatch.setattr(upstream, "commit_and_push", commit_and_push)
+    found = upstream.Drift(["skills/x"], [])
+    current = {"skills/x": "newx", "skills/y": "newy"}
+    assert upstream.attempt_bump(
+        tmp_path, pin, "v1.2.4", found, current, "owner/issues"
+    )
+    assert len(commits) == 1
+    assert commits[0][2] == "v1.2.4"
+    assert commits[0][3] == [
+        "skills/current/ported/UPSTREAM.json",
+        "tools/example.jsonc",
+    ]
+    assert commits[0][4] == "42"
+    assert "v1.2.4" in (tmp_path / "skills/current/ported/UPSTREAM.json").read_text(
+        encoding="utf-8"
+    )
+
+
+def test_apply_bump_rejects_a_stale_consumer_before_rewriting_the_pin(
+    tmp_path: Path,
+) -> None:
+    pin = make_bump_fixture(tmp_path)
+    consumer = tmp_path / "tools/example.jsonc"
+    consumer.write_text('"package@1.2.2"\n', encoding="utf-8")
+    pin_path = tmp_path / "skills/current/ported/UPSTREAM.json"
+    original_pin = pin_path.read_bytes()
+    with pytest.raises(ValueError, match="lacks version 1.2.3"):
+        upstream.apply_bump(
+            tmp_path,
+            pin,
+            "v1.2.4",
+            "newcommit",
+            {"skills/x": "newx", "skills/y": "newy"},
+        )
+    assert pin_path.read_bytes() == original_pin
+
+
+def test_attempt_bump_rejects_a_release_that_moved_during_the_scan(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    pin = make_bump_fixture(tmp_path)
+    pin_path = tmp_path / "skills/current/ported/UPSTREAM.json"
+    original_pin = pin_path.read_bytes()
+    current = {"skills/x": "newx", "skills/y": "newy"}
+
+    def new_commit(_repo: str, _target: str) -> str:
+        return "newcommit"
+
+    def moved_trees(_repo: str, _ref: str, _parents: list[str]) -> dict[str, str]:
+        return {"skills/x": "other", "skills/y": "newy"}
+
+    def forbid_checks(_root: Path, _skill: str) -> tuple[bool, str]:
+        raise AssertionError("a moved release reached the gates")
+
+    monkeypatch.setattr(upstream, "release_commit", new_commit)
+    monkeypatch.setattr(upstream, "tree_hashes", moved_trees)
+    monkeypatch.setattr(upstream, "run_checks", forbid_checks)
+    with pytest.raises(ValueError, match="moved while it was being checked"):
+        upstream.attempt_bump(
+            tmp_path,
+            pin,
+            "v1.2.4",
+            upstream.Drift(["skills/x"], []),
+            current,
+            "owner/issues",
+        )
+    assert pin_path.read_bytes() == original_pin
+
+
+def test_run_checks_uses_expected_commands_without_the_github_token(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    commands: list[list[str]] = []
+    environments: list[dict[str, str]] = []
+
+    def fake_run(
+        command: list[str], **kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        commands.append(command)
+        env = kwargs.get("env")
+        assert isinstance(env, dict)
+        environments.append(cast(dict[str, str], env))
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setenv("GH_TOKEN", "test-token")
+    monkeypatch.setenv("GITHUB_TOKEN", "test-token")
+    passed, output = upstream.run_checks(tmp_path, "ported")
+    assert passed
+    assert commands == [
+        [
+            "uv",
+            "run",
+            "--script",
+            ".github/scripts/upstream.py",
+            "--check-consistency",
+        ],
+        [
+            "uv",
+            "run",
+            "--script",
+            "skills/current/skill-creator/scripts/cli.py",
+            "gates",
+            "skills/current/ported",
+            "--tests",
+        ],
+    ]
+    assert all(
+        "GH_TOKEN" not in env and "GITHUB_TOKEN" not in env for env in environments
+    )
+    assert "$ uv run --script .github/scripts/upstream.py --check-consistency" in output
