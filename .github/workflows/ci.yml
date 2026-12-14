@@ -147,7 +147,7 @@ jobs:
       - name: Run owning skill gates and tests for this shard
         env:
           SKILLS: ${{ toJSON(matrix.shard.skills) }}
-        run: uv run --script .github/scripts/ci.py skills ${{ runner.os == 'macOS' && '--parallel' || '' }}
+        run: uv run --script .github/scripts/ci.py skills --parallel
 
   harnesses:
     needs: plan

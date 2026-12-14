@@ -380,10 +380,15 @@ def test_skill_shard_runs_each_owner_and_stops_on_failure(
     ]
 
 
+@pytest.mark.parametrize("local", [False, True])
 @pytest.mark.parametrize("fail", [False, True])
 def test_parallel_skill_shard_overlaps_owners_and_propagates_failure(
-    repo: Path, fail: bool
+    repo: Path, fail: bool, local: bool
 ) -> None:
+    args = ["skills", "--parallel"]
+    if local:
+        write(repo, "HARNESS.md")
+        args = ["local", "--base", commit_change(repo)]
     binary = repo / "bin/uv"
     write(
         repo,
@@ -391,6 +396,7 @@ def test_parallel_skill_shard_overlaps_owners_and_propagates_failure(
         f"#!{sys.executable}\n"
         "import os, sys, time\n"
         "from pathlib import Path\n"
+        "if 'gates' not in sys.argv: sys.exit(0)\n"
         "owner = Path(sys.argv[-2]).name\n"
         "peer = 'beta' if owner == 'alpha' else 'alpha'\n"
         "Path(owner).touch()\n"
@@ -403,7 +409,7 @@ def test_parallel_skill_shard_overlaps_owners_and_propagates_failure(
     )
     binary.chmod(0o755)
     result = subprocess.run(
-        [sys.executable, str(SCRIPT), "skills", "--parallel"],
+        [sys.executable, str(SCRIPT), *args],
         cwd=repo,
         env=os.environ
         | {
@@ -597,22 +603,42 @@ def test_local_runs_only_the_planned_owners_then_metadata(repo: Path) -> None:
             f"#!{sys.executable}\n"
             "import json, os, sys\n"
             "with open(os.environ['CALLS'], 'a') as log:\n"
-            f"    log.write(json.dumps(['{tool}', *sys.argv[1:]]) + '\\n')\n",
+            f"    log.write(json.dumps(['{tool}', *sys.argv[1:]]) + '\\n')\n"
+            "mode = os.environ['MODE']\n"
+            "if sys.argv[1:] == ['run', 'gates'] and mode == 'sync-failure':\n"
+            "    sys.exit(1)\n"
+            "if 'lint' in sys.argv and mode == 'metadata-failure': sys.exit(1)\n",
         )
         (bin_dir / tool).chmod(0o755)
     write(repo, "skills/current/alpha/scripts/cli.py", "changed")
     write(repo, "harnesses/opencode/index.ts", "changed")
     base = commit_change(repo)
+    args = ["local", "--base", base]
+    if mode != "local":
+        args.append("--sync")
     result = subprocess.run(
-        [sys.executable, str(SCRIPT), "local", "--base", base],
+        [sys.executable, str(SCRIPT), *args],
         cwd=repo,
         env=os.environ
-        | {"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "CALLS": str(calls)},
+        | {
+            "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+            "CALLS": str(calls),
+            "MODE": mode,
+        },
         capture_output=True,
         text=True,
     )
-    assert result.returncode == 0, result.stderr
+    failed = mode.endswith("-failure")
+    assert result.returncode == int(failed), result.stderr
     commands = [json.loads(line) for line in calls.read_text().splitlines()]
+    if mode != "local":
+        commands.remove(["bun", "run", "gates"])
+    if failed:
+        assert not any("--tests" in c or c[0] == "bun" for c in commands)
+        return
+    assert [c[5:] for c in commands if "quick-validate" in c] == [
+        ["skills/current/alpha", "skills/current/beta", "skills/current/prose"]
+    ]
     gates = [c[5] for c in commands if c[:2] == ["uv", "run"] and "gates" in c]
     assert gates == ["skills/current/alpha"]
     assert [c[1] for c in commands if c[0] == "bun"] == ["install", "test"]

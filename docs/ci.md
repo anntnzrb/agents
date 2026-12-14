@@ -18,9 +18,16 @@ Run metadata validation, then the selected skill and harness suites:
 uv run --script .github/scripts/ci.py local
 ```
 
-`local` defaults to `--base origin/main` and stops at the first failure. Each selected harness runs `bun install --frozen-lockfile` then `bun test` in a temporary copy. The `pre-push` hook runs this command from the repository root after the sync gates.
+`local` defaults to `--base origin/main`. It runs the selected suites in a bounded pool after metadata validation. Each harness installs frozen dependencies and runs its tests in a temporary copy. A failure cancels queued work and waits for running checks to finish.
 
-Validate every active skill's metadata, and check repository Markdown outside `skills/` and `legacy/` for en and em dashes:
+To reproduce the pre-push checks, run these commands from the repository root. The sync gates run alongside metadata validation. Both must pass before the selected suites start.
+
+```bash
+bun install --cwd sync --frozen-lockfile
+uv run --script .github/scripts/ci.py local --sync
+```
+
+Run metadata checks alone. These validate every active skill, upstream consumers, repository prose, and sync architecture boundaries.
 
 ```bash
 uv run --script .github/scripts/ci.py metadata
@@ -33,10 +40,10 @@ The `repository-checks` job in [`.github/workflows/ci.yml`](../.github/workflows
 Reproduce a skill shard by copying its `SKILLS` JSON array from the job's environment:
 
 ```bash
-SKILLS='["skill-creator"]' uv run --script .github/scripts/ci.py skills
+SKILLS='["skill-creator"]' uv run --script .github/scripts/ci.py skills --parallel
 ```
 
-The command runs each owner's full gates sequentially and prints its elapsed time. It stops at the first failed owner. Other shards continue independently.
+Each shard runs independent suites in parallel and reports each suite's elapsed time. Omit `--parallel` to run them one at a time. Other shards continue if a shard fails.
 
 Check CI orchestration behavior with its adjacent tests:
 

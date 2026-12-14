@@ -6,9 +6,5 @@ set -eu
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 cd "$(git rev-parse --show-toplevel)"
 
-cd sync
-bun install --frozen-lockfile
-bun run gates
-
-cd ..
-uv run --script .github/scripts/ci.py local
+bun install --cwd sync --frozen-lockfile
+uv run --script .github/scripts/ci.py local --sync

@@ -202,13 +202,12 @@ def prose(root: Path) -> None:
         raise ValueError(f"{len(findings)} dash finding(s) in repository prose")
 
 
-def skills(root: Path, raw: str, *, parallel: bool = False) -> None:
-    """Run one shard, reusing uv's tool and dependency caches."""
-    names: object = json.loads(raw)
-    if not is_str_list(names) or not names:
-        raise ValueError("SKILLS must be a nonempty array of skill names")
+def run_owners(
+    root: Path, names: list[str], harnesses: list[str], *, workers: int
+) -> None:
+    """Run independent owner gates and cancel queued work on failure."""
 
-    def check_owner(name: str) -> None:
+    def check_skill(name: str) -> None:
         started = perf_counter()
         run(
             [
@@ -224,12 +223,15 @@ def skills(root: Path, raw: str, *, parallel: bool = False) -> None:
         )
         print(f"{name}: {perf_counter() - started:.2f}s", flush=True)
 
-    if not parallel or len(names) == 1:
+    if workers == 1:
         for name in names:
-            check_owner(name)
+            check_skill(name)
+        for name in harnesses:
+            harness(root, name)
         return
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        checks = [pool.submit(check_owner, name) for name in names]
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        checks = [pool.submit(harness, root, name) for name in harnesses]
+        checks.extend(pool.submit(check_skill, name) for name in names)
         try:
             for check in as_completed(checks):
                 check.result()
@@ -266,14 +268,20 @@ def harness(root: Path, name: str) -> None:
         )
 
 
-def local(root: Path, base: str) -> None:
-    """Run the checks CI would plan for this branch, cheapest first."""
+def local(root: Path, base: str, *, sync: bool) -> None:
+    """Overlap sync gates with metadata, then launch the planned owners."""
     selected = plan(root, base)
-    metadata(root)
-    if selected["skills"]:
-        skills(root, json.dumps(selected["skills"]))
-    for name in selected["harnesses"]:
-        harness(root, name)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        gates = (
+            pool.submit(run, ["bun", "run", "gates"], cwd=root / "sync")
+            if sync
+            else None
+        )
+        metadata(root)
+        if gates is not None:
+            gates.result()
+    names = sorted(selected["skills"], key=skill_cost, reverse=True)
+    run_owners(root, names, selected["harnesses"], workers=4)
 
 
 def is_str_dict(value: object) -> TypeIs[dict[str, object]]:
@@ -329,6 +337,9 @@ def main() -> int:
     commands.add_parser("required")
     branch = commands.add_parser("local")
     branch.add_argument("--base", default="origin/main")
+    branch.add_argument(
+        "--sync", action="store_true", help="also run bun run gates in sync/"
+    )
     extension = commands.add_parser("harness")
     extension.add_argument("name", choices=sorted(HARNESS_ROOTS))
     args = parser.parse_args()
@@ -362,11 +373,14 @@ def main() -> int:
         elif args.command == "sync-architecture":
             sync_architecture(root)
         elif args.command == "skills":
-            skills(root, os.environ["SKILLS"], parallel=args.parallel)
+            owners: object = json.loads(os.environ["SKILLS"])
+            if not is_str_list(owners) or not owners:
+                raise ValueError("SKILLS must be a nonempty array of skill names")
+            run_owners(root, owners, [], workers=2 if args.parallel else 1)
         elif args.command == "required":
             required(os.environ["CI_NEEDS"])
         elif args.command == "local":
-            local(root, args.base)
+            local(root, args.base, sync=args.sync)
         else:
             harness(root, args.name)
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
