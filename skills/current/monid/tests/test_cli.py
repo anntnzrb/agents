@@ -9,9 +9,10 @@ from contextlib import suppress
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 from threading import Thread
 from time import sleep
-from typing import TYPE_CHECKING, cast, override
+from typing import TYPE_CHECKING, cast, final, override
 
 import pytest
 
@@ -24,6 +25,17 @@ KEY = "test-workspace-key"
 RUN_KEY = "smoke-001"
 USAGE_ERROR = 2
 TIMEOUT_EXIT = 124
+
+
+@final
+class LoopbackServer(ThreadingHTTPServer):
+    """Skip HTTPServer's reverse DNS lookup, which can stall for 35 seconds."""
+
+    @override
+    def server_bind(self) -> None:
+        TCPServer.server_bind(self)
+        self.server_name = "127.0.0.1"
+        self.server_port = self.server_address[1]
 
 
 class MonidFixture:
@@ -98,7 +110,7 @@ def monid() -> Iterator[MonidFixture]:
         def log_message(self, format: str, *_args: object) -> None:
             pass
 
-    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+    with LoopbackServer(("127.0.0.1", 0), Handler) as server:
         fixture.url = f"http://127.0.0.1:{server.server_port}"
         server_thread = Thread(
             target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
