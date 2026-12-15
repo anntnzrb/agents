@@ -21,6 +21,6 @@ Local integration into `main` and normal direct pushes follow the
 These hooks validate changes without moving branches or switching worktrees.
 
 Quality gates (`sync/package.json` scripts):
-- `pre-commit` checks staged whitespace, then runs TypeScript, Effect diagnostics, Oxlint, and Oxfmt in parallel.
-- `pre-push` runs `ci.py local --sync` against `origin/main`. The sync gates and repository metadata checks run together. Both must pass before the selected skill and harness suites start. See [Run checks locally](../docs/ci.md#run-checks-locally).
+- `pre-commit` checks staged whitespace. When a staged path is under `sync/`, it also runs TypeScript, Effect diagnostics, Oxlint, and Oxfmt in parallel.
+- `pre-push` runs `ci.py local --sync` against `origin/main`. When the branch changes `sync/`, the sync gates and repository metadata checks run together. Both must pass before the selected skill and harness suites start. See [Run checks locally](../docs/ci.md#run-checks-locally).
 - The `autommit` skill runs `pre-commit` once on the full staged snapshot before planning, then creates each commit in a temporary worktree with hooks disabled. The `pre-push` hook still runs.

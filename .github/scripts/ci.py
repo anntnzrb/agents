@@ -91,6 +91,15 @@ def sync_architecture(root: Path) -> None:
         raise ValueError(f"{len(findings)} sync architecture violation(s)")
 
 
+def changed_paths(root: Path, base: str) -> list[Path]:
+    """Return paths changed since the merge base, including both sides of renames."""
+    diff = subprocess.check_output(
+        ["git", "diff", "--name-only", "--no-renames", "-z", f"{base}...HEAD"],
+        cwd=root,
+    ).decode("utf-8")
+    return [Path(name) for name in diff.split("\0") if name]
+
+
 def plan(root: Path, base: str | None) -> dict[str, list[str]]:
     """Select current owners, including both sides of renames."""
     skills = {
@@ -102,11 +111,7 @@ def plan(root: Path, base: str | None) -> dict[str, list[str]]:
     harnesses = {name for name, path in HARNESS_ROOTS.items() if (root / path).is_dir()}
     if base is None:
         return {"skills": sorted(skills), "harnesses": sorted(harnesses)}
-    diff = subprocess.check_output(
-        ["git", "diff", "--name-only", "--no-renames", "-z", f"{base}...HEAD"],
-        cwd=root,
-    ).decode("utf-8")
-    paths = [Path(name) for name in diff.split("\0") if name]
+    paths = changed_paths(root, base)
     shared_ci = any(path.parts[0] == ".github" for path in paths)
     shared_skills = shared_ci or any(
         path.is_relative_to("skills/current/skill-creator")
@@ -268,8 +273,14 @@ def harness(root: Path, name: str) -> None:
 
 
 def local(root: Path, base: str, *, sync: bool) -> None:
-    """Overlap sync gates with metadata, then launch the planned owners."""
+    """Overlap sync gates with metadata, then launch the planned owners.
+
+    Sync gates read only sync/, so they run only when the branch changes it.
+    """
     selected = plan(root, base)
+    sync = sync and any(
+        path.is_relative_to("sync") for path in changed_paths(root, base)
+    )
     with ThreadPoolExecutor(max_workers=1) as pool:
         gates = (
             pool.submit(run, ["bun", "run", "gates"], cwd=root / "sync")

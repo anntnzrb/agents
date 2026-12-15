@@ -20,7 +20,7 @@ uv run --script .github/scripts/ci.py local
 
 `local` defaults to `--base origin/main`. It runs the selected suites in a bounded pool after metadata validation. Each harness installs frozen dependencies and runs its tests in a temporary copy. A failure cancels queued work and waits for running checks to finish.
 
-To reproduce the pre-push checks, run these commands from the repository root. The sync gates run alongside metadata validation. Both must pass before the selected suites start.
+To reproduce the pre-push checks, run these commands from the repository root. When the branch changes `sync/`, the sync gates run alongside metadata validation. Both must pass before the selected suites start.
 
 ```bash
 bun install --cwd sync --frozen-lockfile
@@ -85,7 +85,7 @@ Use local integration into `main` and normal direct pushes by default. Use short
 1. Assign one owner to integrate the final target. Keep each task in its own checkout while other contributors are active.
 2. Inspect the diff and run the relevant checks under [Run checks locally](#run-checks-locally). Commit with the `autommit` skill.
 3. In the integration owner's clean checkout, run `git fetch origin` and `git merge --ff-only origin/main`. Integrate the task branch with `git merge <task-branch>`, or keep the checked commits already on local `main`.
-4. Verify the combined diff against `origin/main` and rerun checks affected by integration. Run `git diff --check origin/main HEAD` and `uv run --script .github/scripts/ci.py local --base origin/main`. Run the sync gates and tests linked above; the pre-push hook also runs them.
+4. Verify the combined diff against `origin/main` and rerun checks affected by integration. Run `git diff --check origin/main HEAD` and `uv run --script .github/scripts/ci.py local --base origin/main`. When the combined diff changes `sync/`, run the sync gates and tests linked above; the pre-push hook also runs them.
 5. Publish with `git push origin main`. Inspect the resulting CI run before reporting publication as checked.
 
 In T3, a read-only scout child can verify the push's expected CI checks and wake the parent on completion. Do not create a placeholder PR for a watcher or poll from the parent.

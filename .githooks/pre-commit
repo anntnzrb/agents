@@ -3,6 +3,11 @@ set -eu
 
 git diff --cached --check
 
+# The sync gates read only sync/; skip them when no staged path is under it.
+if git diff --cached --quiet -- sync; then
+  exit 0
+fi
+
 cd sync
 bun install --frozen-lockfile
 bun run check
