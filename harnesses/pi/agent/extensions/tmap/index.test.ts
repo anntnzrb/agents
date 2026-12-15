@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { BeforeAgentStartEvent } from "@earendil-works/pi-coding-agent";
+import type { BeforeAgentStartUserEvent } from "@earendil-works/pi-coding-agent";
 import { applyTransform } from "./index.ts";
 
 const BASE_SYSTEM_PROMPT = "Base system prompt";
@@ -11,10 +11,14 @@ NEVER pause to summarize progress, re-confirm the plan, or ask whether to procee
 </system-notice>`,
 };
 
-type Images = BeforeAgentStartEvent["images"];
+type Images = BeforeAgentStartUserEvent["images"];
+
+test("ignores custom turns such as background job notifications", () => {
+  expect(applyTransform({ messageType: "custom", systemPrompt: BASE_SYSTEM_PROMPT })).toBeUndefined();
+});
 
 function transform(prompt: string, images?: Images) {
-  const event = { prompt, systemPrompt: BASE_SYSTEM_PROMPT };
+  const event = { messageType: "user" as const, prompt, systemPrompt: BASE_SYSTEM_PROMPT };
   return images === undefined ? applyTransform(event) : applyTransform({ ...event, images });
 }
 
