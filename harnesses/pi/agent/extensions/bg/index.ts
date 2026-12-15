@@ -4,6 +4,7 @@ import { constants, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 const REAPER = fileURLToPath(new URL("./reaper.sh", import.meta.url));
+import { StringEnum } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
 import { createBashToolDefinition, DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, getShellConfig, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
@@ -216,7 +217,7 @@ export default function bg(pi: ExtensionAPI) {
       "Bash commands still running after a few seconds move to the background and report their result automatically when they exit; use jobs list or jobs output to judge a running job and jobs kill to stop one that is slow, stuck, or no longer needed.",
       "Use jobs wait only when the next step needs a job result and no other work remains; it returns after 30 seconds by default with progress to re-judge, and early when the user sends a message.",
     ],
-    parameters: Type.Object({ action: Type.Union([Type.Literal("list"), Type.Literal("output"), Type.Literal("kill"), Type.Literal("wait")]), id: Type.Optional(Type.String()), offset: Type.Optional(Type.Integer({ minimum: 0 })), timeout: Type.Optional(Type.Number({ minimum: 0, maximum: 120, description: "Seconds; default 30." })) }),
+    parameters: Type.Object({ action: StringEnum(["list", "output", "kill", "wait"] as const), id: Type.Optional(Type.String()), offset: Type.Optional(Type.Integer({ minimum: 0 })), timeout: Type.Optional(Type.Number({ minimum: 0, maximum: 120, description: "Seconds; default 30." })) }),
     async execute(_id, args, signal, _onUpdate, ctx) {
       if (signal?.aborted) throw new Error("aborted");
       const visible = [...jobs.values()].filter(j => j.background);

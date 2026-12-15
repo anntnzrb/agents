@@ -38,8 +38,15 @@ function load(settings: Record<string, unknown> | null = {}, mode = "rpc", hasUI
   const text = (r: Awaited<ReturnType<typeof run>>) => r.content.map(c => c.type === "text" ? c.text : "").join("");
   const id = (r: Awaited<ReturnType<typeof run>>) => text(r).match(/bg-\d+/)![0];
   const emit = async (name: string) => { await handlers.get(name)?.(); };
-  return { run, bash, jobs, text, id, messages, emit, pending, shutdown: () => shutdown() };
+  return { tools, run, bash, jobs, text, id, messages, emit, pending, shutdown: () => shutdown() };
 }
+
+test("jobs exposes actions as a provider-compatible string enum", () => {
+  const { tools } = load();
+  expect(tools.get("jobs")!.parameters).toMatchObject({
+    properties: { action: { type: "string", enum: ["list", "output", "kill", "wait"] } },
+  });
+});
 
 test("threshold backgrounds, streams to disk, and delivers automatically", async () => {
   const h = load(); const start = Date.now();
