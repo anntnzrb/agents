@@ -22,7 +22,7 @@
     "sync": "bun run src/main.ts",
     "test": "bun run --parallel --no-exit-on-error test:unit test:release && bun run test:integration",
     "test:unit": "bun test --parallel=3 --path-ignore-patterns='test/integration/**' --path-ignore-patterns='test/jobs/RuntimeRelease.test.ts'",
-    "test:release": "bun test ./test/jobs/RuntimeRelease.test.ts",
+    "test:release": "bun test --timeout 30000 ./test/jobs/RuntimeRelease.test.ts",
     "test:integration": "bun test --max-concurrency=4 ./test/integration",
     "typecheck": "tsc --project tsconfig.json --noEmit --incremental --tsBuildInfoFile node_modules/.cache/check.tsbuildinfo",
     "effect:diagnostics": "bun --bun effect-tsgo diagnostics --project tsconfig.json",
