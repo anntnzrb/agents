@@ -30,6 +30,7 @@ from devinctl.constants import (
     RM_CLOSE_TIMEOUT,
     SCHEMA_VERSION,
     TERMINAL_STATES,
+    WAIT_INITIAL_POLL,
     WAIT_POLL,
     WATCH_QUIET_FIRST,
     WATCH_QUIET_REPEAT,
@@ -520,6 +521,7 @@ def command_wait(args: Args) -> int:
                 "unknown_worker", f"unknown worker id: {worker_id}", 2, worker_id
             )
     deadline = time.monotonic() + args.timeout
+    interval = WAIT_INITIAL_POLL
     rows: list[StatusRecord] = []
     while True:
         rows = [
@@ -532,7 +534,8 @@ def command_wait(args: Args) -> int:
         )
         if condition:
             break
-        if time.monotonic() >= deadline:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
             for row in rows:
                 emit(row)
             final = WaitRecord(
@@ -542,7 +545,8 @@ def command_wait(args: Args) -> int:
             )
             emit(final)
             return failure("timeout", "wait timeout", 124)
-        time.sleep(WAIT_POLL)
+        time.sleep(min(interval, remaining))
+        interval = min(interval * 2, WAIT_POLL)
     for row in rows:
         emit(row)
     final = WaitRecord(
