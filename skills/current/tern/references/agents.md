@@ -14,11 +14,12 @@ Read this before starting, scripting, or reading a coding agent inside Tern, whe
 ## Agent blocks and ACP chats
 
 - An agent block runs a coding agent as a native chat. Tern's default agent is omp. The user's Settings › Agents › Default can name another.
-- With the ACP chats setting on (`agents.auto_acp` in Tern's `settings.json`), a line typed in a Tern shell that runs `claude`, `codex`, `copilot`, or `agy` interactively opens that agent as an ACP chat instead of its own terminal interface. Its flags still apply: a session to resume, a first prompt, model, effort, mode, permission flags, and extra directories.
-- The shell hook rewrites the line at Enter. It catches aliases, `VAR=value` and `env` prefixes, simple wrapper functions, absolute paths, and `command claude` (observed). Tern's guide says that `command claude` escapes the hook, but it did not.
+- With Settings › Agents › ACP chats › Open agent commands as ACP chats on, a line typed in a new Tern shell that runs `claude`, `codex`, `copilot`, or `agy` interactively opens that agent as an ACP chat instead of its own terminal interface. Its flags still apply: a session to resume, a first prompt, model, effort, mode, permission flags, and extra directories.
+- The shell hook rewrites the line at Enter. It catches aliases, `VAR=value` and `env` prefixes, simple wrapper functions, absolute paths, and `command claude` (observed). `command` does not bypass ACP.
 - Non-interactive forms run the agent's own CLI: `claude -p`, `codex exec`, `--help`, `--version`.
 - To run the agent's own interface: `tern plain claude` (observed to run the real CLI through the PATH wrapper), or `TERN_TSP=0 claude` in zsh, bash, fish, and nushell.
 - `tern run BLOCK 'claude'` types a line like a user, so the hook applies to it too.
+- In Claude Code, Codex, and local Antigravity chats, use `/agents` to read a subagent transcript. Esc returns to the parent without stopping it.
 - ACP chats get Tern's chat rendering, edit review, "needs you" cards for approvals and questions, notifications (including a paired phone), and reopening after a restart. Settings › Agents › MCP servers adds MCP servers to chats. That list is Tern's, separate from each agent's own configuration.
 
 ## Which binary an ACP chat runs
@@ -66,4 +67,4 @@ ESC ] 7501 ; state=blocked:id=deploy:kind=permission:title=BASE64:msg=BASE64 BEL
 ## Ask omp from a shell
 
 - In zsh, bash 4.4+, fish, PowerShell, and xonsh, a line starting with `?` is a question for omp, not a command. `tern run BLOCK '? ...'` therefore asks omp. Never start a scripted command with `?`.
-- `tern ask QUESTION` asks the same way from any shell and prints a proposed command instead of placing it on the prompt. It runs omp with the `@smol` model and low thinking. `TERN_ASK_MODEL` and `TERN_ASK_THINKING` change them. It takes no `--help`.
+- `tern ask QUESTION` asks the same way from any shell and prints a proposed command instead of placing it on the prompt. It runs omp with the `@smol` model and low thinking. `TERN_ASK_MODEL` and `TERN_ASK_THINKING` change them. Do not pass `--help` as a question. Read `tern docs guides/shell` instead.

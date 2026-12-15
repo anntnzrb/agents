@@ -14,7 +14,7 @@ For multiplexers other than Tern, use their own tools. For a browser outside Ter
 
 1. `tern --version` succeeds. The skill was verified on `tern 0.9.54`. Tern updates itself, so on another version run the probe below before you rely on any wait mode.
 2. `tern ls --json` succeeds, which means a Tern daemon runs and a window is reachable. If it fails, tell the user Tern is not running. Never start Tern with bare `tern`, `tern DIR`, or `tern -e`, which open windows.
-3. `TERN_PANE` set means this agent runs inside a Tern pane, and commands act on the window showing it. Outside a pane, commands act on the first window. Pass `--window KEY` to pick another.
+3. Target the window with `--window KEY`. Otherwise Tern uses the window holding `$TERN_PANE`, then `$TERN_WINDOW_KEY`, then the first window.
 
 The recipes assume macOS or Linux with a POSIX `sh`. On Windows, use the platform shell in their place and treat every behavior here as unverified.
 
@@ -30,7 +30,7 @@ The installed binary is the authority on syntax: `tern COMMAND --help` and `tern
 - Never start a typed line with `?`: Tern's shell hook sends it to the omp assistant instead of running it.
 - A typed interactive `claude`, `codex`, `copilot`, or `agy` may open a Tern ACP chat instead of the CLI. Read `references/agents.md` before starting an agent.
 - `tern events` streams every session, the user's included. Filter to your own pane ids. Never record other panes' titles or paths.
-- Ask before commands that change the machine or every window: `tern restart`, `tern remote setup|update|forget|trust|install|serve`, `tern plugin install|remove|link|unlink`, `tern register`, `tern web serve`, and edits to Tern's `settings.json`.
+- Ask before commands that change the machine or every window: `tern restart`, `tern daemon stop`, `tern remote setup|update|forget|trust|install|serve|pair`, `tern plugin install|remove|link|unlink|reload`, `tern browser extension add|remove`, `tern themes import`, `tern register|unregister`, `tern web serve`, and edits to Tern's `settings.json`.
 
 ## Run and collect
 
@@ -82,4 +82,4 @@ uv run --script <skill-dir>/scripts/cli.py probe [--timeout SECONDS]
 | Every session, pane, wait, capture, layout, and event command | `references/panes.md` | Scripting beyond the two recipes above, or reading `--json` shapes |
 | Browser blocks | `references/browser.md` | Before opening or driving a page, choosing a profile, or managing browser extensions |
 | Agents in Tern | `references/agents.md` | Starting or reading a coding agent, ACP chats, OSC 7501 status, or `?` questions |
-| Remote hosts, settings, plugins, manual map | `references/hosts-and-config.md` | Another machine, file transfer, configuration, plugins, `tern restart`, or finding a manual page |
+| Remote hosts, settings, plugins, manual map | `references/hosts-and-config.md` | Another machine, file transfer, configuration, plugins, themes, profiling, `tern restart`, or finding a manual page |

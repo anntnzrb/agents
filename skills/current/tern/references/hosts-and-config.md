@@ -19,12 +19,15 @@ A Tern window can show sessions of another machine. Their programs run there. Th
 ```text
 tern remote hosts                     saved hosts, one "address<TAB>name" line each
 tern remote discover                  find hosts nearby
+tern remote windows HOST              list the host's windows and sessions
 tern remote doctor [user@]HOST        test each connection step from here
 tern remote doctor --host             on the host: test the service side
 tern whoami [--json]                  the identity chain of this pane
 tern ssh [SSH ARGUMENTS...]           ssh that carries Tern's terminfo entry
 ```
 
+- Only when asked to show a remote window, run `tern remote attach HOST WINDOW` with the chosen window number (`1` for the first). Without `WINDOW`, Tern picks the only window running sessions or asks which one.
+- `tern remote pair` prints a phone pairing code. Run it only at the user's request and keep the code out of logs and chat.
 - `doctor` prints `ok`, `warn`, `FAIL` with a fix, or `skip` for each step: address, keys, UDP, relay, pinned host key, login. Run it first when a host does not connect.
 - `whoami --json` returns `{"hops": [{principal, method, from, host, user}]}`, with one hop for a local pane, more for a pane reached through remote hosts.
 - In a block on a remote host, `tern` talks to that host's daemon, and `TERN_PANE` names a pane there.
@@ -45,6 +48,8 @@ tern upload [DIR]           the user picks files on their machine; copied into D
 
 ## Configuration
 
+- `tern perf [DAYS]` reports background profiling data as Markdown (1 to 30 days, default 7). Check Settings › Advanced › Background profiling if data is missing.
+- `tern themes import SOURCE [--name NAME]` saves a terminalcolors.com theme page or a Ghostty or Alacritty scheme (URL or file). Confirm the name before import: reimporting replaces the theme. Select it in Settings › Appearance.
 - Settings live in `settings.json` in Tern's configuration directory: `$TERN_CONFIG_DIR` when set, else the platform default (on macOS, `~/Library/Application Support/Tern`). `tern plugin dir` prints `<config>/plugins`, which locates it.
 - Settings › Advanced › Open logs opens the logs folder. `tern.log` there has every launch's startup line.
 - The user's own provisioning may write `settings.json`. Change settings only when the user asks, and tell them which keys you changed.
@@ -65,7 +70,9 @@ tern plugin remove ID
 tern plugin types DIR            write DIR/tern.d.luau for luau-lsp
 ```
 
+- `reload` rereads settings and restarts affected plugin blocks from saved state across windows. Ask before reloading.
 - `list` and `dir` are read-only. `install`, `remove`, `link`, and `unlink` change what runs in every window, and a plugin runs with the user's access. Run them only when the user asks.
+- Check `tern plugin list` after a change. A successful change can exit 0 even if the subsequent reload failed.
 - Exit codes: 0 success, 1 failure, 2 usage error, 124 when the daemon did not answer `reload` within 60 s.
 - To write a plugin, start with `tern docs guides/getting-started`, then the guide for the part you build (see the map below). `tern docs reference/cli` documents every plugin verb.
 
@@ -77,7 +84,7 @@ tern plugin types DIR            write DIR/tern.d.luau for luau-lsp
 
 ## Manual map
 
-`tern docs search WORD...` finds sections, and `tern docs PAGE` prints one. Useful pages:
+`tern docs search WORD...` finds sections, and `tern docs PAGE` prints one. Add `--pane` only when the user wants to see the manual in Tern. Useful pages:
 
 | Topic | Page |
 | --- | --- |
@@ -86,6 +93,8 @@ tern plugin types DIR            write DIR/tern.d.luau for luau-lsp
 | Browser and other blocks | `guide/blocks` |
 | Files and the editor, Git | `guide/files`, `guide/git` |
 | Remote hosts and phones | `guide/remote` |
+| Mobile pairing and hosts | `guides/mobile` |
+| Custom themes | `guides/themes` |
 | Settings and shortcuts | `guide/settings` |
 | Troubleshooting | `guide/troubleshooting` |
 | Shell integration, `?` questions | `guides/shell` |

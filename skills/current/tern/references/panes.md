@@ -130,7 +130,7 @@ tern events [--filter KIND,...]       JSON lines until interrupted
 ```
 
 - The stream covers every session of the window, including the user's. Filter to your pane ids and do not record other panes' titles or paths.
-- Kinds observed: `client_connected`, `client_left`, `layout_changed`, `pane_spawned`, `pane_exited` (with `status`), `pane_closed`, `pane_resized`, `title_changed`. Command start and finish did not appear (observed); use `wait` for completion.
+- Kinds observed: `client_connected`, `client_left`, `layout_changed`, `pane_spawned`, `pane_exited` (with `status`), `pane_closed`, `cwd_changed`, `title_changed`. Command start and finish did not appear (observed); use `wait` for completion.
 - Run it as a background process with a bound, such as `timeout 10 tern events`, and parse lines as they arrive.
 
 ## JSON shapes
