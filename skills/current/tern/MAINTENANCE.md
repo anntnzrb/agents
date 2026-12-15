@@ -15,7 +15,8 @@ Tern is closed source, updates itself, and its manual can disagree with its beha
 | `wait --until exit` returns the program's status | Rules, Run and collect | `cli.py probe`: `wait_exit_status` |
 | `capture` reads an exited kept-open block | Run and collect | `cli.py probe`: `capture_text` |
 | `send keys ctrl+c` interrupts, and `C-c` is rejected | Drive an interactive program | `cli.py probe`: `send_ctrl_c`, then check that `tern send BLOCK keys C-c` exits 1 |
-| `wait --until prompt` works for a one-line prompt and times out when a newline sits between OSC 133;A and 133;B | Rules, `panes.md` Wait | `cli.py probe`: `wait_prompt_osc133_one_line`, `wait_prompt_osc133_two_line`. `wait_prompt_shell` shows the user's own prompt and has no expectation |
+| `wait --until prompt` detects OSC 133;A and 133;B both on one line and across a newline | Rules, `panes.md` Wait | `cli.py probe`: `wait_prompt_osc133_one_line`, `wait_prompt_osc133_two_line`. `wait_prompt_shell` shows the user's own prompt and has no expectation |
+| Prompt readiness does not imply command success | Rules, `panes.md` Wait | In a disposable bash pane, `tern run S/ID false`, then `tern wait S/ID --until prompt --timeout 5` returns 0. Run `echo "last=$?"` in that pane and capture `last=1`. |
 | A block that exits 0 without `--keep-open` closes, and `wait` on it fails with status 1 | Run and collect, `panes.md` Create blocks | `tern new tab S --json -- sh -c 'exit 0'`, then `tern wait S/ID --until exit` |
 | The command after `--` runs without a shell | Run and collect, `panes.md` Create blocks | `tern new tab S --keep-open --json -- echo a '|' cat` prints the literal arguments |
 | `new tab` without `--cwd` starts in the caller's directory | Run and collect | Create a tab from another directory and read `cwd` in `tern ls --json` |

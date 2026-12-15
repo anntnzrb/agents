@@ -77,6 +77,7 @@ def test_documented_behavior_reports_no_drift(fake: Fake) -> None:
     assert output["drift"] == []
     assert output["prompt_wait_usable"] is False
     checks = cast("dict[str, Json]", output["checks"])
+    assert checks["wait_prompt_osc133_two_line"]["observed"] == "works"
     assert checks["wait_exit_status"]["observed"] == EXIT_CODE
     assert checks["wait_prompt_shell"]["observed"] == {
         "shell": "bash",
@@ -96,9 +97,9 @@ def test_probe_session_is_hidden_named_and_killed(fake: Fake) -> None:
     assert all(t.startswith(f"{sessions[0]}/") for t in targets)
 
 
-def test_fixed_two_line_prompt_is_drift(fake: Fake) -> None:
-    """A two-line prompt that Tern starts detecting no longer matches the skill."""
-    result = fake.run(FAKE_TERN_TWO_LINE_PROMPT="0")
+def test_broken_two_line_prompt_is_drift(fake: Fake) -> None:
+    """A two-line prompt that Tern stops detecting no longer matches the skill."""
+    result = fake.run(FAKE_TERN_TWO_LINE_PROMPT="124")
     assert result.returncode == 1
     assert report(result)["drift"] == ["wait_prompt_osc133_two_line"]
 

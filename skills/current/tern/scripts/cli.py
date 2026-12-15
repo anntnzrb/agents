@@ -23,11 +23,10 @@ if TYPE_CHECKING:
 
 EXIT_CODE = 3
 MARKER = "tern-probe-marker"
-# Raw OSC 133 prompts, and what the skill documents for `wait --until prompt` on
-# each: Tern 0.9.54 misses a prompt whose 133;A and 133;B marks sit on two lines.
+# Exercise OSC 133;A and 133;B on the same line and across a newline.
 OSC_PROMPTS = {
     "one_line": (r"\033]133;A\007$ \033]133;B\007", "works"),
-    "two_line": (r"\033]133;A\007top\n$ \033]133;B\007", "timeout"),
+    "two_line": (r"\033]133;A\007top\n$ \033]133;B\007", "works"),
 }
 HIDDEN_SIZE = (80, 24)
 TIMEOUT_STATUS = 124

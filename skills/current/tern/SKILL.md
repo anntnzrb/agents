@@ -26,7 +26,7 @@ The installed binary is the authority on syntax: `tern COMMAND --help` and `tern
 - Address blocks as `SESSION/ID` with the ids `--json` returned. `@focused`, titles, and program names can resolve to the user's panes.
 - Type into, close, move, or kill blocks and sessions you did not create only when the user asked for that exact action.
 - `tern kill session NAME` when done. Kept-open blocks and their programs otherwise stay alive in the daemon.
-- Launch one-shot work as the block's command and wait with `--until exit`, which returns the program's exit status. Use `--until prompt` only when the probe reports `"prompt_wait_usable": true`. Tern misses a prompt that spans two lines, such as a default starship prompt, so the wait times out.
+- Launch one-shot work as the block's command and wait with `--until exit`, which returns the program's exit status. Use `--until prompt` only when the probe reports `"prompt_wait_usable": true`. A prompt means the shell is ready, not that the command succeeded.
 - Never start a typed line with `?`: Tern's shell hook sends it to the omp assistant instead of running it.
 - A typed interactive `claude`, `codex`, `copilot`, or `agy` may open a Tern ACP chat instead of the CLI. Read `references/agents.md` before starting an agent.
 - `tern events` streams every session, the user's included. Filter to your own pane ids. Never record other panes' titles or paths.
