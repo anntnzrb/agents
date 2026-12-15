@@ -26,18 +26,17 @@ HARNESS_ROOTS = {
 SKILL_SHARDS = 4
 # Approximate ten-second units from macOS gate timings. Unlisted owners cost one.
 SKILL_COST = {
-    "rust": 15,
-    "devinctl": 13,
-    "ebay-live": 8,
-    "amz-live": 8,
+    "devinctl": 14,
     "autommit": 8,
+    "ebay-live": 7,
     "odoo-ops": 7,
+    "rust": 7,
+    "amz-live": 6,
     "monid": 6,
     "weather-live": 6,
-    "skill-creator": 6,
+    "skill-creator": 5,
     "youtube": 5,
     "x-research": 4,
-    "elaborate": 3,
     "git-worktrees": 2,
     "ship": 2,
 }
