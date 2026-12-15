@@ -8,8 +8,9 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 from threading import Thread
-from typing import TYPE_CHECKING, TypeIs, cast, override
+from typing import TYPE_CHECKING, TypeIs, cast, final, override
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -58,8 +59,16 @@ class _AmazonBoundary:
     empty_from_page: int | None = None
 
 
+@final
 class _AmazonHTTPServer(ThreadingHTTPServer):
     state: _AmazonBoundary | None = None
+
+    @override
+    def server_bind(self) -> None:
+        """Skip HTTPServer's reverse DNS lookup, which can stall for 35 seconds."""
+        TCPServer.server_bind(self)
+        self.server_name = "127.0.0.1"
+        self.server_port = self.server_address[1]
 
 
 class _AmazonHandler(BaseHTTPRequestHandler):
