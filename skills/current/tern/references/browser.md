@@ -1,6 +1,6 @@
 # Browser blocks
 
-Read this before driving a web page through Tern with `tern browser`: opening a page beside or hidden from the user, reading its DOM, clicking or typing, evaluating JavaScript, or taking a screenshot. Behavior marked "observed" was verified on Tern 0.9.57 on macOS.
+Read this before driving a web page through Tern with `tern browser`: opening a page beside or hidden from the user, reading its DOM, clicking or typing, evaluating JavaScript, or taking a screenshot.
 
 ## Contents
 

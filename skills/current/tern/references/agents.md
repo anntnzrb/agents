@@ -1,6 +1,6 @@
 # Coding agents in Tern
 
-Read this before starting, scripting, or reading a coding agent inside Tern, when a typed `claude` or `codex` behaves unlike its CLI, or before reporting agent status to Tern. Behavior marked "observed" was verified on Tern 0.9.57 with bash.
+Read this before starting, scripting, or reading a coding agent inside Tern, when a typed `claude` or `codex` behaves unlike its CLI, or before reporting agent status to Tern.
 
 ## Contents
 

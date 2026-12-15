@@ -41,7 +41,7 @@ The tests replace Tern with `tests/fakes/fake_tern.py`, which needs no running T
 3. Re-verify every fact in the table that the probe does not cover.
 4. Update the skill text and the constants in `scripts/cli.py` together, then the fake if its responses no longer match real output.
 5. Diff the manual for new commands: `tern help`, `tern remote --help`, and `tern browser --help` against the commands named in `references/`, and `tern docs` against the manual map in `references/hosts-and-config.md`.
-6. Update the verified version in `SKILL.md`, the reference intros, and this file.
+6. Record the verified build and environment only here. Mention a version in agent instructions only when it changes what to do.
 7. Run the checks below, then the probe against the real Tern.
 
 ## Checks
