@@ -11,6 +11,7 @@ Tern is closed source, updates itself, and its manual can disagree with its beha
 | Fact | Where the skill depends on it | How to verify |
 | --- | --- | --- |
 | Manual search misses return `[]` with status 0, unknown pages exit 2, and `--pane` can launch Tern | Preconditions, `hosts-and-config.md` Manual map | `tern docs search xxxnohits999 --json`, `tern docs xxxnohits999`, and `tern docs reference/cli` for window behavior |
+| Offscreen output names, skipped commands, and implicit control targets | `hosts-and-config.md` Developer tooling | Run the `smoke.txt` example in a fresh directory. Compare both files with `tern help dev` and check `tern docs scripts/index` for skips and endpoint selection. |
 | `new session` from the command line is hidden (`shown: false`) | Rules, Run and collect | `cli.py probe`: `new_session_hidden` |
 | Hidden panes run at 80x24 | Run and collect, `panes.md` | `cli.py probe`: `hidden_pane_size` |
 | `wait --until exit` returns the program's status | Rules, Run and collect | `cli.py probe`: `wait_exit_status` |

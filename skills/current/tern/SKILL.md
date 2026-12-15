@@ -23,7 +23,7 @@ The installed binary is the authority on syntax: `tern COMMAND --help` and `tern
 
 ## Rules
 
-- Work in a session you create: `tern new session NAME --keep-open --json`. It runs hidden and leaves the user's view alone. Pick a NAME unique to the task.
+- For live pane automation, create a session with `tern new session NAME --keep-open --json`. It runs hidden and leaves the user's view alone. Pick a NAME unique to the task.
 - Address blocks as `SESSION/ID` with the ids `--json` returned. `@focused`, titles, and program names can resolve to the user's panes.
 - Type into, close, move, or kill blocks and sessions you did not create only when the user asked for that exact action.
 - `tern kill session NAME` when done. Kept-open blocks and their programs otherwise stay alive in the daemon.
@@ -83,4 +83,4 @@ uv run --script <skill-dir>/scripts/cli.py probe [--timeout SECONDS]
 | Every session, pane, wait, capture, layout, and event command | `references/panes.md` | Scripting beyond the two recipes above, or reading `--json` shapes |
 | Browser blocks | `references/browser.md` | Before opening or driving a page, choosing a profile, or managing browser extensions |
 | Agents in Tern | `references/agents.md` | Starting or reading a coding agent, ACP chats, OSC 7501 status, or `?` questions |
-| Remote hosts, settings, plugins, manual map | `references/hosts-and-config.md` | Another machine, file transfer, configuration, plugins, themes, profiling, `tern restart`, or finding a manual page |
+| Hosts, settings, plugins, manual and scenarios | `references/hosts-and-config.md` | Another machine, file transfer, configuration, plugins, themes, profiling, `tern restart`, manual searches, `tern shot`, or `tern ctl` |

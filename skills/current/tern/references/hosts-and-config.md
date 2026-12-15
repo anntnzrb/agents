@@ -110,9 +110,24 @@ Useful pages:
 | Plugin events | `reference/events` |
 | Plugin API | `reference/api`, `reference/api-host`, `reference/api-window` |
 | Plugin and docs command line | `reference/cli` |
+| Scenario syntax, input and screenshots | `scripts/index`, `scripts/harness` |
+| Control endpoint commands | `scripts/control` |
+| Native views from terminal programs | `protocol/index`, `protocol/sdks` |
 | Program status reports (OSC 7501) | `scripts/terminal` |
 | Security and trust | `concepts/security` |
 
 ## Developer tooling
 
-`tern help dev` documents tooling for Tern and plugin developers: `tern shot` renders scenarios offscreen to PNGs, `tern serve` runs a headless session on a control endpoint, and `tern ctl COMMAND` sends a control command (`tree`, `state`, `css reload`, ...) to a window or `serve`. Pane scripting does not need it.
+Use `tern capture` for an existing terminal block. For a reproducible offscreen view, use a [scenario](https://docs.stencil.so/tern/scripts/index.html). Headless runs use default settings and do not restore the user's sessions. Review scripts before running them. A `run` line can execute shell commands.
+
+Save this as `smoke.txt`:
+
+```text
+size 800 600
+ready
+shot check
+```
+
+Run `tern shot smoke.txt --out DIR --theme light` with a fresh output directory. Check for `DIR/smoke/check.png` and `DIR/smoke/check.layout.json`. Inspect warnings too. Tern can skip unsupported commands or stop a scenario early without failing.
+
+For interactive control, `tern serve --control EP` runs a headless window until `quit`. Use a private socket path for `EP`. Send `tern ctl --control EP COMMAND` or `tern ctl --control EP --file SCENARIO` only to the intended endpoint. Omitting `--control` inside Tern can target the user's live window. Check each JSON reply for `ok: true`.
