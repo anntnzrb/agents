@@ -131,13 +131,15 @@ function builtinMetadata(id: string): ModelMetadata | undefined {
 	return findBuiltinMetadata(builtinMetadataIndex(), id);
 }
 
+function catalogEfforts(options: ReasoningOption[] | undefined): string[] | undefined {
+	return options?.find((option) => option.type === "effort")?.values;
+}
+
 /**
- * Derive thinking-level support from the models.dev effort list, the only effort data available
- * for models pi's shipped catalog does not know yet. Levels a model cannot select stay null so
- * pi clamps to a supported level instead of sending an unsupported one.
+ * Map an effort list to pi's thinking levels. Levels a model cannot select stay null so pi
+ * clamps to a supported level instead of sending an unsupported one.
  */
-function effortLevelMap(options: ReasoningOption[] | undefined): ModelMetadata["thinkingLevelMap"] {
-	const values = options?.find((option) => option.type === "effort")?.values;
+function levelMap(values: readonly string[] | undefined): ModelMetadata["thinkingLevelMap"] {
 	if (!values || values.length === 0) return undefined;
 	const map: NonNullable<ModelMetadata["thinkingLevelMap"]> = {
 		off: values.includes("none") ? "none" : null,
@@ -341,8 +343,10 @@ function toModel(
 	return {
 		id,
 		name: pool ? `${name} (${pool})` : name,
-		reasoning: entry?.reasoning ?? true,
-		thinkingLevelMap: metadata?.thinkingLevelMap ?? effortLevelMap(entry?.reasoning_options),
+		reasoning,
+		thinkingLevelMap: efforts
+			? levelMap(efforts)
+			: (metadata?.thinkingLevelMap ?? levelMap(catalogEfforts(entry?.reasoning_options))),
 		compat: metadata?.compat,
 		input: inputs.includes("image") ? ["text", "image"] : ["text"],
 		cost: {

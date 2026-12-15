@@ -22,6 +22,11 @@ Discovery order during a network-enabled refresh:
      fills unknown context windows from a template, so neither is read for limits.
    - `GET {baseUrl}/models?client_version=999.0.0` (the Codex catalog) lists each model's
      `supported_reasoning_levels`. The gateway rejects or clamps any other level, so this list replaces
+     every other effort source. Work modes (`ultra`, `persistent`) are not thinking levels and are
+     dropped; `none` maps to `off`; an empty list marks the model as non-reasoning. The version must
+     be at least Codex 0.144, or the gateway hides `max`.
+   - A failure of any gateway request aborts the refresh and keeps the previous catalog, so a
+     partial catalog is never published.
 3. `https://models.dev/api.json` supplies pricing and modalities, and fills limits and levels the
    gateway omits, for ids it knows. Lookups try the exact id, the segment after the last `/`, then the same keys with a trailing
    thinking-level qualifier (`-minimal`, `-low`, `-medium`, `-high`, `-xhigh`, `-max`, `-thinking`) removed, so
@@ -50,9 +55,13 @@ shipped catalog, which already authors them per model:
 - Only `openai-completions` models contribute compatibility metadata for Chat Completions requests.
   Models advertised with an Anthropic endpoint use `anthropic-messages` at the gateway origin instead,
   without Chat Completions compatibility flags. This preserves Claude thinking blocks and signatures.
-- Models newer than the shipped catalog keep the generic dialect, and their thinking levels come from
-  the models.dev `reasoning_options` effort list, which is also why `:max` reaches the wire for them
-  instead of clamping to a supported level.
+- Thinking levels come from the gateway's effort list when it publishes one (see discovery). Without
+  one, the shipped catalog's `thinkingLevelMap` applies, then the models.dev `reasoning_options`
+  effort list for models newer than the shipped catalog.
+
+The gateway's effort list is only as accurate as its configuration: an OpenAI-compatible upstream
+model without configured levels is listed with `low`, `medium`, and `high`. Fix such gaps where the
+gateway is configured, not here.
 
 Without this resolution a reasoning request carries `reasoning_effort` only. Models whose upstream
 dialect requires a `thinking` field never enable extended thinking, and levels the model does support

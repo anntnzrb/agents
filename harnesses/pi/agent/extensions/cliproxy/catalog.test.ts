@@ -266,6 +266,36 @@ test("gateway limits win over the metadata catalog, which fills only what the ga
 
 test("the gateway's accepted effort levels decide the thinking levels pi offers", async () => {
   await withGateway(async (gateway) => {
+    const levels = (...efforts: string[]) => efforts.map((effort) => ({ effort, description: effort }));
+    // claude-opus-5-5 ships in pi's catalog with max; the gateway's narrower list still wins
+    // because the gateway rejects every level it does not list.
+    gateway.catalog = { vendor: { models: { catalogued: { reasoning_options: [{ type: "effort", values: ["low", "high"] }] } } } };
+    gateway.models = [
+      { id: "devin/swe-2-1" }, { id: "opencode-zen/claude-opus-5-5" }, { id: "devin/glm-5-2" },
+      { id: "plain" }, { id: "catalogued" }, { id: "unlisted" },
+    ];
+    gateway.efforts = [
+      { slug: "devin/swe-2-1", supported_reasoning_levels: levels("low", "medium", "high", "xhigh", "max", "ultra", "persistent") },
+      { slug: "opencode-zen/claude-opus-5-5", supported_reasoning_levels: levels("low", "medium", "high") },
+      { slug: "devin/glm-5-2", supported_reasoning_levels: levels("none", "max") },
+      { slug: "plain", supported_reasoning_levels: [] },
+    ];
+    const models = (await (await loadProvider("efforts")).refreshModels!(context(true))) as ChatModel[];
+    const byId = new Map(models.map((model) => [model.id, model]));
+    expect(byId.get("devin/swe-2-1")?.thinkingLevelMap).toEqual({
+      off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max",
+    });
+    expect(byId.get("opencode-zen/claude-opus-5-5")?.thinkingLevelMap).toMatchObject({ high: "high", xhigh: null, max: null });
+    expect(byId.get("devin/glm-5-2")?.thinkingLevelMap).toMatchObject({ off: "none", high: null, max: "max" });
+    expect(byId.get("plain")).toMatchObject({ reasoning: false, thinkingLevelMap: undefined });
+    // Without a gateway list the metadata catalog still supplies levels.
+    expect(byId.get("catalogued")?.thinkingLevelMap).toMatchObject({ low: "low", medium: null, high: "high" });
+    expect(byId.get("unlisted")?.thinkingLevelMap).toBeUndefined();
+  });
+});
+
+test("a failed limits or effort listing keeps the previous catalog instead of publishing a partial one", async () => {
+  await withGateway(async (gateway) => {
     gateway.models = [{ id: "pool/vendor/alpha" }];
     gateway.limits = [{ name: "models/pool/vendor/alpha", inputTokenLimit: 262144 }];
     const provider = await loadProvider("partial-discovery");
