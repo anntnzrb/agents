@@ -3,7 +3,8 @@ import type { ProviderRecord } from "@opencode/plugin/effect/provider";
 import { Effect, Option, Schema } from "effect";
 
 const PROVIDER_ID = Provider.ID.make("cliproxy");
-const GATEWAY_TIMEOUT = "5 seconds";
+// The effort catalog is several megabytes; discovery reads it alongside the listing.
+const GATEWAY_TIMEOUT = "10 seconds";
 const REFRESH_INTERVAL = "5 minutes";
 
 // Gateway ids may carry a thinking-level qualifier the catalog does not use.
@@ -16,9 +17,17 @@ const QUALIFIER_PATTERN = /-(minimal|low|medium|high|xhigh|max|thinking)$/i;
 const DEFAULT_EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh"] as const;
 const EFFORTS: ReadonlySet<string> = new Set([...DEFAULT_EFFORTS, "max"]);
 
+interface GatewayLimits {
+	context?: number;
+	output?: number;
+}
+
 interface GatewayModel {
 	id: string;
 	ownedBy: string | undefined;
+	limits: GatewayLimits | undefined;
+	/** Effort levels the gateway accepts; it rejects or clamps every other level. */
+	efforts: readonly string[] | undefined;
 }
 
 class GatewayError extends Schema.TaggedError<GatewayError>()("cliproxy.GatewayError", {
@@ -32,6 +41,59 @@ const decodeEntry = Schema.decodeUnknownOption(
 	Schema.Struct({ id: Schema.NonEmptyString, owned_by: Schema.optional(Schema.Unknown) }),
 );
 const decodeNonEmpty = Schema.decodeUnknownOption(Schema.NonEmptyString);
+// The Gemini-format listing and the Codex catalog share a `{ models: [...] }` envelope.
+const ListedPayload = Schema.Struct({ models: Schema.optional(Schema.Array(Schema.Unknown)) });
+const decodeLimits = Schema.decodeUnknownOption(
+	Schema.Struct({
+		name: Schema.String,
+		inputTokenLimit: Schema.optional(Schema.Unknown),
+		outputTokenLimit: Schema.optional(Schema.Unknown),
+	}),
+);
+const decodeEfforts = Schema.decodeUnknownOption(
+	Schema.Struct({
+		slug: Schema.String,
+		supported_reasoning_levels: Schema.Array(Schema.Unknown),
+	}),
+);
+const decodeEffort = Schema.decodeUnknownOption(Schema.Struct({ effort: Schema.String }));
+
+function positiveLimit(value: unknown): number | undefined {
+	return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : undefined;
+}
+
+// The Gemini-format listing reports a limit only when the gateway knows it; the OpenAI-format
+// listing omits limits and the Codex catalog fills unknown ones from a template.
+function gatewayLimits(models: readonly unknown[]): Map<string, GatewayLimits> {
+	const limits = new Map<string, GatewayLimits>();
+	for (const raw of models) {
+		const model = Option.getOrUndefined(decodeLimits(raw));
+		if (model === undefined) continue;
+		const context = positiveLimit(model.inputTokenLimit);
+		const output = positiveLimit(model.outputTokenLimit);
+		if (context !== undefined || output !== undefined) {
+			limits.set(model.name.replace(/^models\//, ""), { context, output });
+		}
+	}
+	return limits;
+}
+
+// Work modes such as ultra and persistent are not reasoning levels and are dropped.
+function gatewayEfforts(models: readonly unknown[]): Map<string, string[]> {
+	const efforts = new Map<string, string[]>();
+	for (const raw of models) {
+		const model = Option.getOrUndefined(decodeEfforts(raw));
+		if (model === undefined) continue;
+		efforts.set(
+			model.slug,
+			model.supported_reasoning_levels.flatMap((level) => {
+				const effort = Option.getOrUndefined(decodeEffort(level))?.effort;
+				return effort !== undefined && EFFORTS.has(effort) ? [effort] : [];
+			}),
+		);
+	}
+	return efforts;
+}
 
 interface Catalog {
 	exact: Map<string, Model.Info>;
@@ -97,6 +159,16 @@ function toVariants(entry: Model.Info | undefined): Model.Info["variants"] {
 	}));
 }
 
+// Gateway limits come from the upstream or its curated registry; the catalog fills the rest. The
+// gateway's input limit is the context window, so a catalog input limit no longer applies with it:
+// compaction takes the smaller of the two.
+function toLimit(gateway: GatewayLimits | undefined, fallback: Model.Info["limit"]): Model.Info["limit"] {
+	return {
+		...(gateway?.context === undefined ? fallback : { context: gateway.context, output: fallback.output }),
+		...(gateway?.output !== undefined && { output: gateway.output }),
+	};
+}
+
 function toModel(model: GatewayModel, entry: Model.Info | undefined): Model.Info {
 	// Multi-segment gateway ids are <pool>/<vendor>/<model>; the pool
 	// distinguishes upstreams that vend the same model. Single-segment ids
@@ -117,28 +189,54 @@ function toModel(model: GatewayModel, entry: Model.Info | undefined): Model.Info
 		},
 		variants: toVariants(entry),
 		limit: entry ? { ...entry.limit } : base.limit,
+		limit: toLimit(model.limits, entry?.limit ?? base.limit),
 		cost: entry ? structuredClone([...entry.cost]) : base.cost,
 	};
 }
 
+// One effect per document, so the abort signal covers a gateway that stalls after sending headers.
+function fetchDocument<S extends Schema.Top>(url: string, schema: S) {
+	return Effect.tryPromise({
+		try: async (signal) => {
+			const response = await fetch(url, { signal });
+			if (!response.ok) throw new Error(`HTTP ${response.status}`);
+			return (await response.json()) as unknown;
+		},
+		catch: (cause) => new GatewayError({ message: `GET ${url} failed`, cause }),
+	}).pipe(
+		Effect.flatMap(Schema.decodeUnknownEffect(schema)),
+		Effect.mapError((cause) =>
+			cause instanceof GatewayError
+				? cause
+				: new GatewayError({ message: `GET ${url} returned an unexpected payload`, cause }),
+		),
+	);
+}
+
+// Any failed document fails the whole fetch, so a partial inventory is never published.
 const fetchInventory = Effect.fn("cliproxy.fetchInventory")(
-	function* (url: string) {
-		// One request so the abort signal covers a gateway that stalls after sending headers.
-		const body = yield* Effect.tryPromise({
-			try: async (signal) => {
-				const response = await fetch(url, { signal });
-				if (!response.ok) throw new Error(`HTTP ${response.status}`);
-				return (await response.json()) as unknown;
-			},
-			catch: (cause) => new GatewayError({ message: `GET ${url} failed`, cause }),
-		});
-		const payload = yield* Schema.decodeUnknownEffect(GatewayPayload)(body).pipe(
-			Effect.mapError((cause) => new GatewayError({ message: `GET ${url} returned an unexpected payload`, cause })),
+	function* (baseURL: string) {
+		const origin = baseURL.replace(/\/v1$/, "");
+		const [payload, limits, efforts] = yield* Effect.all(
+			[
+				fetchDocument(`${baseURL}/models`, GatewayPayload),
+				fetchDocument(`${origin}/v1beta/models`, ListedPayload),
+				// Any version at or above Codex 0.144 makes the gateway list xhigh and max.
+				fetchDocument(`${baseURL}/models?client_version=999.0.0`, ListedPayload),
+			],
+			{ concurrency: "unbounded" },
 		);
+		const limitsById = gatewayLimits(limits.models ?? []);
+		const effortsById = gatewayEfforts(efforts.models ?? []);
 		return (payload.data ?? []).flatMap((raw): GatewayModel[] =>
 			Option.match(decodeEntry(raw), {
 				onNone: () => [],
-				onSome: (entry) => [{ id: entry.id, ownedBy: Option.getOrUndefined(decodeNonEmpty(entry.owned_by)) }],
+				onSome: (entry) => [{
+					id: entry.id,
+					ownedBy: Option.getOrUndefined(decodeNonEmpty(entry.owned_by)),
+					limits: limitsById.get(entry.id),
+					efforts: effortsById.get(entry.id),
+				}],
 			}),
 		);
 	},
@@ -150,12 +248,12 @@ export default Plugin.define({
 	effect: Effect.fn("cliproxy")(function* (ctx) {
 		const baseURL = Option.getOrUndefined(decodeNonEmpty(ctx.options.baseURL));
 		if (baseURL === undefined) return yield* Effect.logWarning("cliproxy requires the baseURL plugin option");
-		const url = `${baseURL.replace(/\/+$/, "")}/models`;
+		const endpoint = baseURL.replace(/\/+$/, "");
 
 		// Written only by the refresh below; read by the synchronous transform on every replay.
 		let inventory: readonly GatewayModel[] = [];
 		const refresh = Effect.gen(function* () {
-			const next = yield* fetchInventory(url);
+			const next = yield* fetchInventory(endpoint);
 			// An empty response keeps the last known inventory.
 			if (next.length === 0 || JSON.stringify(next) === JSON.stringify(inventory)) return false;
 			inventory = next;

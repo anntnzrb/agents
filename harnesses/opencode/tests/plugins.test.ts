@@ -17,6 +17,9 @@ const catalogModel = (id: string, fields: Partial<Model.Info>): Model.Info => ({
   ...fields,
 });
 
+const LIMITS_URL = "http://gateway/v1beta/models";
+const EFFORTS_URL = "http://gateway/v1/models?client_version=999.0.0";
+
 test("discovery enriches gateway models from the models.dev provider records", async () => {
   let down = true;
   let gateway: Array<{ id: unknown; owned_by?: string }> = [
@@ -28,8 +31,11 @@ test("discovery enriches gateway models from the models.dev provider records", a
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (async (url: string) => {
     requests.push(url);
+    if (down) return new Response(null, { status: 503 });
+    // This gateway reports no limits or efforts, so the models.dev records supply them.
+    if (url === LIMITS_URL || url === EFFORTS_URL) return Response.json({ models: [] });
     if (url !== "http://gateway/v1/models") throw new Error(`Unexpected URL: ${url}`);
-    return down ? new Response(null, { status: 503 }) : Response.json({ data: gateway });
+    return Response.json({ data: gateway });
   }) as typeof fetch;
   const flash = catalogModel("gemini-3.8-flash", {
     name: "Gemini Flash",
@@ -147,9 +153,9 @@ test("discovery bounds a hung gateway at boot and aborts its request", async () 
       const scope = yield* Scope.make();
       const setup = yield* discovery.effect(ctx as never).pipe(Scope.provide(scope), Effect.forkChild);
       yield* Effect.promise(flush);
-      yield* TestClock.adjust("5 seconds");
+      yield* TestClock.adjust("10 seconds");
       yield* Fiber.join(setup);
-      expect(aborted).toBe(1);
+      expect(aborted).toBe(3); // The listing, limits, and effort requests.
       expect(adds).toBe(0);
       yield* Scope.close(scope, Exit.void);
     }).pipe(Effect.provide(TestClock.layer()), Effect.runPromise);
@@ -161,7 +167,10 @@ test("discovery bounds a hung gateway at boot and aborts its request", async () 
 test("discovery keeps polling after a provider reload dies", async () => {
   let version = 0;
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = (async () => Response.json({ data: [{ id: `model-${version++}` }] })) as typeof fetch;
+  globalThis.fetch = (async (url: string) =>
+    url.endsWith("/v1/models")
+      ? Response.json({ data: [{ id: `model-${version++}` }] })
+      : Response.json({ models: [] })) as typeof fetch;
   let reloads = 0;
   const ctx = { options: { baseURL: "http://gateway/v1" }, provider: {
     transform: () => Effect.succeed({ dispose: Effect.void }),
