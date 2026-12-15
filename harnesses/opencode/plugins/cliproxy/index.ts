@@ -147,9 +147,12 @@ function isEffort(variant: Model.Info["variants"][number]): boolean {
 	return settings === "{}" ? variant.id !== "none" : settings.includes(`"${variant.id}"`);
 }
 
-function toVariants(entry: Model.Info | undefined): Model.Info["variants"] {
-	const efforts = (entry?.variants ?? []).filter(isEffort).map((variant) => variant.id);
-	return (efforts.length > 0 ? efforts : DEFAULT_EFFORTS).map((effort) => ({
+// The gateway's own effort list wins because it rejects or clamps every other level; an empty
+// list means it strips reasoning, so the model gets no variants.
+function toVariants(gateway: readonly string[] | undefined, entry: Model.Info | undefined): Model.Info["variants"] {
+	const catalog = (entry?.variants ?? []).filter(isEffort).map((variant) => variant.id);
+	const efforts = gateway ?? (catalog.length > 0 ? catalog : DEFAULT_EFFORTS);
+	return efforts.map((effort) => ({
 		id: Model.VariantID.make(effort),
 		settings: {
 			reasoningEffort: effort,
@@ -187,8 +190,7 @@ function toModel(model: GatewayModel, entry: Model.Info | undefined): Model.Info
 			input: entry ? [...entry.capabilities.input] : ["text"],
 			output: ["text"],
 		},
-		variants: toVariants(entry),
-		limit: entry ? { ...entry.limit } : base.limit,
+		variants: toVariants(model.efforts, entry),
 		limit: toLimit(model.limits, entry?.limit ?? base.limit),
 		cost: entry ? structuredClone([...entry.cost]) : base.cost,
 	};

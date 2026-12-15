@@ -131,6 +131,78 @@ test("discovery enriches gateway models from the models.dev provider records", a
   }
 });
 
+test("gateway limits and effort levels win over the catalog, and a partial listing keeps the inventory", async () => {
+  const levels = (...efforts: string[]) => efforts.map((effort) => ({ effort, description: effort }));
+  let limitsStatus = 200;
+  let listing = [{ id: "pool/vendor/known" }, { id: "partial" }, { id: "plain" }, { id: "unlisted" }];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string) => {
+    if (url === LIMITS_URL) {
+      return Response.json({ models: [
+        { name: "models/pool/vendor/known", inputTokenLimit: 262144, outputTokenLimit: 64000 },
+        { name: "models/partial", inputTokenLimit: 200000 },
+        { name: "models/plain", inputTokenLimit: 0 },
+      ] }, { status: limitsStatus });
+    }
+    if (url === EFFORTS_URL) {
+      return Response.json({ models: [
+        { slug: "pool/vendor/known", supported_reasoning_levels: levels("low", "high", "xhigh", "max", "ultra", "persistent") },
+        { slug: "partial", supported_reasoning_levels: levels("none", "max") },
+        { slug: "plain", supported_reasoning_levels: [] },
+      ] });
+    }
+    return Response.json({ data: listing });
+  }) as typeof fetch;
+  // The catalog row offers efforts the gateway does not accept for "known".
+  const known = catalogModel("known", {
+    limit: { context: 1000000, output: 128000 },
+    variants: ["minimal", "low", "medium", "high"].map((id) => ({ id: id as never, settings: { reasoningEffort: id } })),
+  });
+  const partial = catalogModel("partial", { limit: { context: 400000, output: 32000 } });
+  const records = [{ provider: { id: "google" }, models: new Map([["known", known], ["partial", partial]]) }];
+  let models: readonly Model.Info[] = [];
+  const transforms: Array<(editor: unknown) => void> = [];
+  const editor = { list: () => records, add: ({ models: value }: { models: readonly Model.Info[] }) => { models = value; } };
+  const ctx = { options: { baseURL: "http://gateway/v1" }, provider: {
+    transform: (callback: (editor: unknown) => void) => Effect.sync(() => {
+      transforms.push(callback);
+      callback(editor);
+      return { dispose: Effect.void };
+    }),
+    reload: () => Effect.sync(() => { for (const transform of transforms) transform(editor); }),
+  } };
+  const tick = TestClock.adjust("5 minutes").pipe(Effect.andThen(Effect.promise(flush)));
+  try {
+    await Effect.gen(function* () {
+      const scope = yield* Scope.make();
+      yield* discovery.effect(ctx as never).pipe(Scope.provide(scope));
+      for (const model of models) Schema.decodeUnknownSync(Model.Info)(model);
+      const byId = new Map(models.map((model) => [model.id as string, model]));
+      const variants = (id: string) => byId.get(id)?.variants.map((variant) => variant.id);
+      expect(byId.get("pool/vendor/known")?.limit).toEqual({ context: 262144, output: 64000 });
+      expect(byId.get("partial")?.limit).toEqual({ context: 200000, output: 32000 });
+      expect(byId.get("plain")?.limit).toEqual({ context: 200000, output: 32000 });
+      // Work modes are not efforts; the gateway list replaces the catalog's.
+      expect(variants("pool/vendor/known")).toEqual(["low", "high", "xhigh", "max"]);
+      expect(byId.get("partial")?.variants[0]?.settings).toMatchObject({ reasoningEffort: "none" });
+      expect(variants("partial")).toEqual(["none", "max"]);
+      // An empty gateway list means the gateway strips reasoning, so no variants.
+      expect(variants("plain")).toEqual([]);
+      // Without a gateway list the default ladder still applies.
+      expect(variants("unlisted")).toEqual(["none", "minimal", "low", "medium", "high", "xhigh"]);
+
+      const before = models;
+      listing = [...listing, { id: "newcomer" }];
+      limitsStatus = 500;
+      yield* tick;
+      expect(models).toEqual(before); // A failed limits request keeps the whole previous inventory.
+      yield* Scope.close(scope, Exit.void);
+    }).pipe(Effect.provide(TestClock.layer()), Effect.runPromise);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("discovery bounds a hung gateway at boot and aborts its request", async () => {
   let aborted = 0;
   const originalFetch = globalThis.fetch;
