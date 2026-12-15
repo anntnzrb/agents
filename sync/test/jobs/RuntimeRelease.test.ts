@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -39,18 +40,14 @@ const layer = Layer.mergeAll(
   Proc.layer,
   OutputLive,
 )
-const runtimeSource = 'if (process.argv[2] === "--help") console.log("Usage:\\n  sync [sync]")\n'
+const runtimeSource =
+  'import { usage } from "fixture"\nif (process.argv[2] === "--help") console.log(usage)\n'
 const fixture = () => {
   const root = mkdtempSync(path.join(tmpdir(), "runtime-release-"))
   roots.push(root)
   const sourceRoot = path.join(root, "source")
-  mkdirSync(path.join(sourceRoot, "src"), { recursive: true })
+  cpSync(new URL("../fixtures/runtime", import.meta.url), sourceRoot, { recursive: true })
   writeFileSync(path.join(sourceRoot, "src", "main.ts"), runtimeSource)
-  writeFileSync(path.join(sourceRoot, "bun.lock"), readFileSync(new URL("../../bun.lock", import.meta.url)))
-  writeFileSync(
-    path.join(sourceRoot, "package.json"),
-    readFileSync(new URL("../../package.json", import.meta.url)),
-  )
   return {
     _tag: "SyncRuntimeInstall" as const,
     sourceRoot,
