@@ -21,6 +21,7 @@ from devinctl.constants import (
     DEFAULT_OWNER_POLL,
     HEADLESS_PREFIX,
     NAME_PATTERN,
+    RATE_LIMIT_EXTRA_SECONDS,
 )
 from devinctl.jsonutil import (
     JsonObject,
@@ -115,6 +116,12 @@ def float_list_env(name: str, default: list[float]) -> list[float]:
 def transient_delays() -> list[float]:
     """Return retry delays for transient Devin failures."""
     return float_list_env("DEVINCTL_TRANSIENT_DELAYS", [10.0, 30.0, 60.0])
+
+
+def rate_limit_extra() -> float:
+    """Return the margin added after a rate limit's reported reset."""
+    values = float_list_env("DEVINCTL_RATE_LIMIT_EXTRA", [RATE_LIMIT_EXTRA_SECONDS])
+    return values[0]
 
 
 def throttle_windows() -> tuple[float, float]:

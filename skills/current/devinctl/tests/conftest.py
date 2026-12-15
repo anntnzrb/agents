@@ -127,6 +127,7 @@ class Harness:
             "FAKE_DEVIN_SUBAGENT_MODEL",
             "DEVINCTL_OWNER_PID",
             "DEVINCTL_OWNER_POLL",
+            "DEVINCTL_RATE_LIMIT_EXTRA",
             "DEVINCTL_TRANSIENT_DELAYS",
             "DEVINCTL_THROTTLE_WINDOWS",
             "DEVINCTL_WORKER_ID",

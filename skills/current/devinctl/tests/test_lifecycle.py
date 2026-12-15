@@ -132,6 +132,7 @@ def test_rate_limit_parks_then_resumes(harness: Harness) -> None:
         "2",
         "--prompt",
         "RATELIMIT finish later",
+        env={"DEVINCTL_RATE_LIMIT_EXTRA": "1"},
     )
     assert started.returncode == EXIT_SUCCESS, started.stderr
     rows = started.json_lines()
@@ -141,8 +142,8 @@ def test_rate_limit_parks_then_resumes(harness: Harness) -> None:
     assert str_field(parked, "state") == "parked"
     assert parked.get("park_until") is not None
 
-    # Rate-limit parking lasts about 15 seconds even when the reset is zero minutes.
-    waited = harness.invoke("wait", worker_id, "--timeout", "30", timeout=32.0)
+    # A zero-minute reset parks only for the configured extra margin.
+    waited = harness.invoke("wait", worker_id, "--timeout", "10", timeout=12.0)
     assert waited.returncode == EXIT_SUCCESS, waited.stderr
     assert str_field(harness.status(worker_id), "state") == "idle"
     result = harness.invoke("result", worker_id)

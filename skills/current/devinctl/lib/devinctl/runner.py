@@ -39,7 +39,6 @@ from devinctl.constants import (
     INBOX_POLL,
     MAX_PARKS,
     NO_SUBAGENT_LINE,
-    RATE_LIMIT_EXTRA_SECONDS,
     RATE_LIMIT_PATTERN,
     RATE_RESET_PATTERN,
     SLOT_POLL,
@@ -73,6 +72,7 @@ from devinctl.store import (
     inbox_prompts,
     initial_status,
     owner_poll_interval,
+    rate_limit_extra,
     read_status,
     transient_delays,
     write_status,
@@ -748,7 +748,7 @@ class Runner:
         minutes = DEFAULT_RATE_RESET_MINUTES
         if match := RATE_RESET_PATTERN.search(error):
             minutes = int(match.group(1))
-        park_until = time.time() + minutes * 60 + RATE_LIMIT_EXTRA_SECONDS
+        park_until = time.time() + minutes * 60 + rate_limit_extra()
         self.status.state = "parked"
         self.status.error = error
         self.status.park_until = park_until
