@@ -24,7 +24,7 @@ bun install --cwd sync --frozen-lockfile
 bun run --cwd sync gates
 ```
 
-The `gates` script runs `check`, then `bun run test`. The test script runs files in parallel, then runs `test/integration/` separately so its compiler processes do not compete with the runtime release tests. Give concurrent tests independent fixtures and wait for all users of a fixture before cleanup.
+The `gates` script runs static checks, runtime release tests, and the other non-integration tests in parallel. Integration tests start only after all three pass, so the two suites that compile executables never compete. Run `bun run --cwd sync test` for tests alone. Give concurrent tests independent fixtures and wait for all users of a fixture before cleanup.
 
 The `check` script runs TypeScript, Effect diagnostics, type-aware Oxlint, and Oxfmt in parallel. The language service plugin in `tsconfig.json`, `.oxlintrc.json`, and `.oxfmtrc.json` own the rules and severities. Fix findings without weakening rules or adding suppressions. To run static checks alone, use `bun run --cwd sync check`. For an individual gate, use the corresponding script in `sync/package.json`.
 

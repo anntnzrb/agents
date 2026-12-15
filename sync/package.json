@@ -20,14 +20,17 @@
   },
   "scripts": {
     "sync": "bun run src/main.ts",
-    "test": "bun test --parallel=3 --path-ignore-patterns='test/integration/**' && bun test --max-concurrency=4 ./test/integration",
-    "typecheck": "tsc --project tsconfig.json --noEmit",
-    "effect:diagnostics": "effect-tsgo diagnostics --project tsconfig.json",
-    "lint": "effect-tsgo oxlint --type-aware --deny-warnings --report-unused-disable-directives",
+    "test": "bun run --parallel --no-exit-on-error test:unit test:release && bun run test:integration",
+    "test:unit": "bun test --parallel=3 --path-ignore-patterns='test/integration/**' --path-ignore-patterns='test/jobs/RuntimeRelease.test.ts'",
+    "test:release": "bun test ./test/jobs/RuntimeRelease.test.ts",
+    "test:integration": "bun test --max-concurrency=4 ./test/integration",
+    "typecheck": "tsc --project tsconfig.json --noEmit --incremental --tsBuildInfoFile node_modules/.cache/check.tsbuildinfo",
+    "effect:diagnostics": "bun --bun effect-tsgo diagnostics --project tsconfig.json",
+    "lint": "bun --bun effect-tsgo oxlint --type-aware --deny-warnings --report-unused-disable-directives",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "check": "bun run --parallel typecheck effect:diagnostics lint format:check",
-    "gates": "bun run check && bun run test"
+    "gates": "bun run --parallel --no-exit-on-error check test:unit test:release && bun run test:integration"
   },
   "dependencies": {
     "@effect/platform-bun": "4.2.1",
