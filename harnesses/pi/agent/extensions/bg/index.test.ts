@@ -1,5 +1,5 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
-import type { ExtensionAPI, ExtensionContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionToolContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { access, mkdtemp, rm } from "node:fs/promises";
@@ -31,7 +31,7 @@ function load(settings: Record<string, unknown> | null = {}, mode = "rpc", hasUI
   } as unknown as ExtensionAPI);
   cleanups.push(() => shutdown());
   const pending = { value: false };
-  const ctx = { cwd: process.cwd(), mode, hasUI, hasPendingMessages: () => pending.value, sessionManager: { getSessionId: () => "test", getSessionFile: () => undefined } } as unknown as ExtensionContext;
+  const ctx = { cwd: process.cwd(), mode, hasUI, hasPendingMessages: () => pending.value, sessionManager: { getSessionId: () => "test", getSessionFile: () => undefined } } as unknown as ExtensionToolContext;
   const run = (name: string, args: unknown, signal?: AbortSignal, callId = "test") => tools.get(name)!.execute(callId, args, signal, undefined, ctx);
   const bash = (command: string, background = false, signal?: AbortSignal, timeout?: number) => run("bash", { command, background, timeout }, signal);
   const jobs = (action: string, id?: string, extra = {}, signal?: AbortSignal) => run("jobs", { action, id, ...extra }, signal);

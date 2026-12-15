@@ -122,7 +122,7 @@ test("actual Pi component switches columns on pane resize, respects Unicode widt
   if (!tool) throw new Error("find was not registered");
   initTheme("dark", false);
   const component = new ToolExecutionComponent("find", "columns-test", { query: "render results" }, {}, tool,
-    { requestRender() {} } as TUI);
+    { requestRender() {} } as TUI, process.cwd());
   const hits = [
     { ...details.hits[0]!, path: "a/界面.ts", p: 0.99 },
     { ...details.hits[1]!, path: "a/界面.ts", p: 0.9 },
@@ -183,7 +183,7 @@ test("direct registration and actual Pi component keep the query after completio
   expect(tool.exposure).toBe("direct");
   initTheme("dark", false);
   const ui = { requestRender() {} } as TUI;
-  const component = new ToolExecutionComponent("find", "find-ui-test", { query: "retry backoff", path: "src/" }, {}, tool, ui);
+  const component = new ToolExecutionComponent("find", "find-ui-test", { query: "retry backoff", path: "src/" }, {}, tool, ui, process.cwd());
   const text = () => component.render(80).join("\n").replace(/\x1b\[[0-9;]*m/g, "");
   expect(text()).toContain("composing");
   component.setArgsComplete();

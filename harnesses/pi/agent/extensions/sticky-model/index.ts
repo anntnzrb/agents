@@ -1,3 +1,4 @@
+import { modelsAreEqual } from "@earendil-works/pi-ai"
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 
 export default function stickyModel(pi: ExtensionAPI) {
@@ -18,9 +19,7 @@ export default function stickyModel(pi: ExtensionAPI) {
     if (event.reason !== "new" || !previous) return
     const model = ctx.modelRegistry.find(previous.provider, previous.id)
     if (!model) return
-    if (ctx.model?.provider !== model.provider || ctx.model.id !== model.id) {
-      if (!(await pi.setModel(model))) return
-    }
+    if (!modelsAreEqual(ctx.model, model) && !(await pi.setModel(model))) return
     pi.setThinkingLevel(previous.thinking)
   })
 }

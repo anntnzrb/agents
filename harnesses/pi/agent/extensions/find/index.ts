@@ -12,7 +12,7 @@ import { mkdtemp, open, readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import type { ClassifierApi, ClassifierContext, ClassifierModel, Usage } from "@earendil-works/pi-ai";
-import { Type } from "typebox";
+import { type Static, Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { eligible, fileScore, idf, keywords, type Passage, windows } from "./search.ts";
 import { renderFindCall, renderFindResult } from "./render.ts";
@@ -26,14 +26,11 @@ const THRESHOLD = 0.5;
 type Classifier = ClassifierModel<ClassifierApi>;
 type Registry = ExtensionContext["modelRegistry"];
 
-export type Hit = {
-  path: string;
-  start: number;
-  end: number;
-  p: number;
-  snippet: string;
-  text?: string;
-}
+const hitSchema = Type.Object({
+  path: Type.String(), start: Type.Number(), end: Type.Number(), p: Type.Number(),
+  snippet: Type.String(), text: Type.Optional(Type.String()),
+});
+export type Hit = Static<typeof hitSchema>;
 
 /**
  * The classifier named by `find.classifier`; the model id may contain `/`.
@@ -69,10 +66,9 @@ async function pool<T>(items: readonly T[], run: (item: T) => Promise<void>): Pr
 
 /** One `bool` question per item, keyed `k000`, `k001`, …; the `state` entries use the same keys. */
 const key = (i: number) => `k${String(i).padStart(3, "0")}`;
-export interface SearchRequest {
-  query: string;
-  path?: string;
-}
+
+const requestSchema = Type.Object({ query: Type.String(), path: Type.Optional(Type.String()) });
+export type SearchRequest = Static<typeof requestSchema>;
 
 interface SearchOptions {
   exec: ExtensionAPI["exec"];
@@ -224,7 +220,7 @@ export async function searchBatch(options: SearchOptions) {
 const parameters = Type.Object({
   query: Type.Optional(Type.String({ description: "Plain-language description for a single search. Use either query/path or searches, not both." })),
   path: Type.Optional(Type.String({ description: "Directory to search (default: working directory)" })),
-  searches: Type.Optional(Type.Array(Type.Object({ query: Type.String(), path: Type.Optional(Type.String()) }), { minItems: 1 })),
+  searches: Type.Optional(Type.Array(requestSchema, { minItems: 1 })),
 });
 
 export default function (pi: ExtensionAPI) {
@@ -239,7 +235,7 @@ export default function (pi: ExtensionAPI) {
     outputSchema: Type.Object({
       model: Type.String(),
       artifact: Type.String(),
-      results: Type.Array(Type.Object({ query: Type.String(), path: Type.Optional(Type.String()), hits: Type.Array(Type.Object({ path: Type.String(), start: Type.Number(), end: Type.Number(), p: Type.Number(), snippet: Type.String(), text: Type.Optional(Type.String()) })) })),
+      results: Type.Array(Type.Object({ ...requestSchema.properties, hits: Type.Array(hitSchema) })),
       coverage: Type.Object({ filesRead: Type.Number(), classifierRequests: Type.Number(), searches: Type.Number(), exhaustive: Type.Boolean() }),
     }),
     renderCall(args, theme, context) {

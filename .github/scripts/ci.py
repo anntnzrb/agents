@@ -254,6 +254,7 @@ def harness(root: Path, name: str) -> None:
         run(["bun", "install", "--frozen-lockfile"], cwd=target)
         paths = [str(target / "node_modules/.bin")]
         if name == "pi":
+            run(["bun", "run", "typecheck"], cwd=target)
             # Search tests use a standalone, pinned ripgrep binary.
             bundled = sorted((target / "node_modules/@vscode").glob("ripgrep-*/bin"))
             if not bundled:

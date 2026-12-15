@@ -20,11 +20,13 @@ function load() {
 function event(selectedTools: string[]): BeforeAgentStartEvent {
   return {
     type: "before_agent_start",
+    messageType: "user",
     prompt: "Find a file",
     systemPrompt: "Existing prompt",
     systemPromptOptions: {
       cwd: "/tmp",
       selectedTools,
+      hiddenTools: [],
       toolSnippets: {},
       toolGuidelines: {},
       sections: { project_rules: "Keep these rules" },

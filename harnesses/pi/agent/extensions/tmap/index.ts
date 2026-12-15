@@ -1,4 +1,4 @@
-import type { BeforeAgentStartUserEvent, ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { BeforeAgentStartCustomEvent, BeforeAgentStartUserEvent, ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const CONTINUATION = `<system-notice>
 MUST resume the most recent intent and complete unfinished work.
@@ -7,7 +7,7 @@ NEVER pause to summarize progress, re-confirm the plan, or ask whether to procee
 </system-notice>`;
 
 type Trigger = Pick<BeforeAgentStartUserEvent, "messageType" | "prompt" | "images" | "systemPrompt">
-  | { messageType: "custom"; systemPrompt: string };
+  | Pick<BeforeAgentStartCustomEvent, "messageType" | "systemPrompt">;
 
 export function applyTransform(event: Trigger) {
   if (event.messageType !== "user" || event.images?.length || event.prompt.trim() !== ".") return;
