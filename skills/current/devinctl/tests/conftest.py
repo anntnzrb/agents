@@ -203,6 +203,14 @@ class Harness:
         assert rows
         return str_field(rows[0], "id")
 
+    def wait_all(self, *worker_ids: str) -> None:
+        """Join every named worker and check the CLI returned each status."""
+        waited = self.invoke("wait", *worker_ids, "--all", "--timeout", "5")
+        assert waited.returncode == EXIT_SUCCESS, waited.stderr
+        assert [str_field(row, "id") for row in waited.json_lines()[:-1]] == list(
+            worker_ids
+        )
+
     def status(self, worker_id: str) -> JsonObject:
         """Return one worker status record."""
         result = self.invoke("status", worker_id)
@@ -239,9 +247,9 @@ class Harness:
         """Close every worker owned by the harness."""
         worker_ids = self.worker_ids()
         runner_pids = [self.runner_pid(worker_id) for worker_id in worker_ids]
-        for worker_id in worker_ids:
+        if worker_ids:
             with suppress(subprocess.TimeoutExpired):
-                _ = self.invoke("close", worker_id, timeout=5.0)
+                _ = self.invoke("close", *worker_ids, timeout=5.0)
         for worker_id in worker_ids:
             with suppress(AssertionError):
                 _ = wait_for_file_state(self, worker_id, {"closed"}, timeout=2.0)

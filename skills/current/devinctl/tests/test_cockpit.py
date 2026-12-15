@@ -139,9 +139,7 @@ def test_stats_totals_match_fake_usage(harness: Harness) -> None:
     """Verify stats sum fake usage by effort and state."""
     first = harness.start("stats one")
     second = harness.start("stats two")
-    for worker_id in (first, second):
-        waited = harness.invoke("wait", worker_id, "--timeout", "5")
-        assert waited.returncode == EXIT_SUCCESS, waited.stderr
+    harness.wait_all(first, second)
 
     stats = harness.invoke("stats")
     assert stats.returncode == EXIT_SUCCESS, stats.stderr
