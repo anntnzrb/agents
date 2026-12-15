@@ -7,11 +7,13 @@ import subprocess
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 from typing import (
     TYPE_CHECKING,
     ClassVar,
     Protocol,
     TypeIs,
+    final,
     override,
     runtime_checkable,
 )
@@ -20,6 +22,17 @@ if TYPE_CHECKING:
     from types import ModuleType
 
 SCRIPT = Path(__file__).parent.parent / "scripts" / "transcript_harvest.py"
+
+
+@final
+class LoopbackServer(HTTPServer):
+    """Skip HTTPServer's reverse DNS lookup, which can stall for 35 seconds."""
+
+    @override
+    def server_bind(self) -> None:
+        TCPServer.server_bind(self)
+        self.server_name = "127.0.0.1"
+        self.server_port = self.server_address[1]
 
 
 @runtime_checkable
@@ -236,7 +249,7 @@ def _run_harvest(
 
 
 def test_harvest_happy_path_both_modes(tmp_path: Path) -> None:
-    server = HTTPServer(("127.0.0.1", 0), _FixtureHandler)
+    server = LoopbackServer(("127.0.0.1", 0), _FixtureHandler)
     _FixtureHandler.fixture_port = server.server_address[1]
     thread = threading.Thread(
         target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
