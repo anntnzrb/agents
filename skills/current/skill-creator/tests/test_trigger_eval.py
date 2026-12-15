@@ -6,6 +6,7 @@ import os
 import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 from threading import Thread
 from typing import TYPE_CHECKING, cast, final, override
 
@@ -16,6 +17,17 @@ if TYPE_CHECKING:
 
 CLI = Path(__file__).resolve().parents[1] / "scripts" / "cli.py"
 USAGE_ERROR = 2
+
+
+@final
+class LoopbackServer(ThreadingHTTPServer):
+    """Skip HTTPServer's reverse DNS lookup, which can stall for 35 seconds."""
+
+    @override
+    def server_bind(self) -> None:
+        TCPServer.server_bind(self)
+        self.server_name = "127.0.0.1"
+        self.server_port = self.server_address[1]
 
 
 @pytest.fixture
@@ -44,7 +56,7 @@ def provider() -> Iterator[tuple[str, list[str | None], list[str]]]:
             self.end_headers()
             _ = self.wfile.write(body)
 
-    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+    with LoopbackServer(("127.0.0.1", 0), Handler) as server:
         thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
         thread.start()
         try:
