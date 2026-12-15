@@ -1,6 +1,6 @@
 # Sessions, panes, and commands
 
-Read this before scripting Tern blocks beyond the core recipe in `SKILL.md`: layout changes, key input, process inspection, event streams, or output in other formats. Behavior marked "observed" was verified on Tern 0.9.54, and `MAINTENANCE.md` lists how to re-check it.
+Read this before scripting Tern blocks beyond the core recipe in `SKILL.md`: layout changes, key input, process inspection, event streams, or output in other formats. Behavior marked "observed" was verified on Tern 0.9.57, and `MAINTENANCE.md` lists how to re-check it.
 
 ## Contents
 

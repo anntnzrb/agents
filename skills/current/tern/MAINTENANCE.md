@@ -4,7 +4,7 @@ Maintainer procedure, not loaded by `SKILL.md`. Run it when Tern updates to a ne
 
 ## Rule: verify, never carry forward
 
-Tern is closed source, updates itself, and its manual can disagree with its behavior. Every fact below was observed on `tern 0.9.54 (981a1e3)` on macOS with bash and a two-line starship prompt as the default shell. Re-verify each fact from a live probe or the installed `tern docs` before changing the skill. Do not assume a fact carries over to a new build.
+Tern is closed source, updates itself, and its manual can disagree with its behavior. Verified against `tern 0.9.57 (ea7da3f)` on macOS with bash and the installed manual. Re-verify each fact from a live probe or the installed `tern docs` before changing the skill. Do not assume a fact carries over to a new build.
 
 ## Facts to re-verify
 
@@ -40,7 +40,7 @@ The tests replace Tern with `tests/fakes/fake_tern.py`, which needs no running T
 2. For each drifted check, confirm the new behavior by hand in a disposable session and read the matching `tern docs` page.
 3. Re-verify every fact in the table that the probe does not cover.
 4. Update the skill text and the constants in `scripts/cli.py` together, then the fake if its responses no longer match real output.
-5. Diff the manual for new commands: `tern help` against the commands named in `references/`, and `tern docs` against the manual map in `references/hosts-and-config.md`.
+5. Diff the manual for new commands: `tern help`, `tern remote --help`, and `tern browser --help` against the commands named in `references/`, and `tern docs` against the manual map in `references/hosts-and-config.md`.
 6. Update the verified version in `SKILL.md`, the reference intros, and this file.
 7. Run the checks below, then the probe against the real Tern.
 

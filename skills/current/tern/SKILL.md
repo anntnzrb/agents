@@ -12,7 +12,7 @@ For multiplexers other than Tern, use their own tools. For a browser outside Ter
 
 ## Preconditions
 
-1. `tern --version` succeeds. The skill was verified on `tern 0.9.54`. Tern updates itself, so on another version run the probe below before you rely on any wait mode.
+1. `tern --version` succeeds. The skill was verified on `tern 0.9.57`. Tern updates itself, so on another version run the probe below before you rely on any wait mode.
 2. `tern ls --json` succeeds, which means a Tern daemon runs and a window is reachable. If it fails, tell the user Tern is not running. Never start Tern with bare `tern`, `tern DIR`, or `tern -e`, which open windows.
 3. Target the window with `--window KEY`. Otherwise Tern uses the window holding `$TERN_PANE`, then `$TERN_WINDOW_KEY`, then the first window.
 
