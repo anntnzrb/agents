@@ -105,7 +105,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: sync/.bun-version
-      - run: bun install --frozen-lockfile
+      # Windows runs runtime tests only. The compiler and linters are dev dependencies.
+      - run: bun install --frozen-lockfile ${{ runner.os == 'Windows' && '--production' || '' }}
       - if: runner.os != 'Windows'
         run: bun run gates
       - if: runner.os == 'Windows'
