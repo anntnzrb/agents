@@ -14,7 +14,8 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
-from typing import Self, TypeIs, override
+from socketserver import TCPServer
+from typing import Self, TypeIs, final, override
 
 import commands
 import pytest
@@ -62,6 +63,17 @@ from provider import (
 from summary import summary_data, summary_post
 
 import scripts.cli as cli_mod
+
+
+@final
+class LoopbackServer(http.server.HTTPServer):
+    """Skip HTTPServer's reverse DNS lookup, which can stall for 35 seconds."""
+
+    @override
+    def server_bind(self) -> None:
+        TCPServer.server_bind(self)
+        self.server_name = "127.0.0.1"
+        self.server_port = self.server_address[1]
 
 
 def _is_dict(val: object) -> TypeIs[dict[object, object]]:
@@ -1608,7 +1620,7 @@ class TestEndToEnd:
 
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.load_cert_chain(str(srv_crt), str(srv_key))
-        server = http.server.HTTPServer(("127.0.0.1", 0), handler_cls)
+        server = LoopbackServer(("127.0.0.1", 0), handler_cls)
         server.socket = ctx.wrap_socket(server.socket, server_side=True)
         thread = threading.Thread(
             target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
