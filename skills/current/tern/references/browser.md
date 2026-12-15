@@ -8,6 +8,7 @@ Read this before driving a web page through Tern with `tern browser`: opening a 
 - [Open a page](#open-a-page)
 - [Read and act](#read-and-act)
 - [Other operations](#other-operations)
+- [Extensions](#extensions)
 - [Limits](#limits)
 
 ## Call shape
@@ -27,13 +28,14 @@ Build the JSON with a tool such as `jq -n` when values come from variables, so q
 ## Open a page
 
 ```json
-{"op": "open", "owner": 123, "url": "https://example.com", "show": false}
+{"op": "open", "owner": 123, "profile": "agent", "url": "https://example.com", "show": false}
 ```
 
 - `owner` is the numeric id of the block the browser belongs to. A `SESSION/BLOCK` string fails with kind `invalid` (observed). Use your own block's id, for example the block `new session --json` returned.
 - `"show": false` parks the page. It never shows on screen and stays live at its page size (1280x800 observed). Use it for work the user did not ask to watch.
 - Without `show: false`, the page floats as a picture in picture over the owner. `"how": "beside"` or `"below"` docks it in a split by the owner. `"over"` puts it in the owner's place until it closes, focused. These appear in front of the user.
-- More options: `width` and `height` (page size in CSS px), `corner` (`tl`, `tr`, `bl`, or `br`, with `br` the default) for a floating page, and `profile`, the website data store. The default store is `"agent"`, separate from the user's browser blocks, so their sign-ins and cookies are absent. Pass `"profile": null` for the user's default store only when the user asks you to act in their signed-in session. `how` with `corner` or `show: false` answers `invalid`.
+- Set `"profile": "agent"` to use the agents' store. It can retain logins. If you omit `profile`, Settings › General › Browser › Website data for agents' pages can select another store, including the shared one. Use `"profile": null` (shared) or a user profile only when the user requests that session.
+- `width` and `height` set the page size in CSS px. Floating pages accept `corner` (`tl`, `tr`, `bl`, or `br`, the default). `how` with `corner` or `show: false` answers `invalid`.
 - The answer is `{"ok": {"block": ID, "url": ...}}`. Pass that `block` to every later op.
 - `{"op": "blocks"}` lists every browser block of the window, the user's too, as `{block, url, title, owner, shown, driven}`. `owner` is null for a parked or docked page, so track the ids you opened yourself.
 
@@ -75,8 +77,12 @@ Build the JSON with a tool such as `jq -n` when values come from variables, so q
 
 Close every page you opened. A parked page stays live, with its network and memory use, until closed.
 
+## Extensions
+
+On macOS 15.4 or later, `tern browser extension list` lists WebExtensions. Ask before `tern browser extension add PATH` (folder or ZIP) or `tern browser extension remove ID`. Tern grants every permission and site the manifest requests. The agents' own profile and ABKit pages run no extensions.
+
 ## Limits
 
 - `snapshot` and `act` use native page calls. The first one installs the platform browser driver. A headless Tern answers `failed`, and other unsupported platforms answer `unsupported`.
-- In a block on a remote host with no Tern window there, ops run in the window attached from another machine that shows the block's session. Such pages load `http`, `https`, and `about:blank` through the host. Files, downloads, clipboard reads, and edit paste answer `unsupported`.
+- In a block on a remote host with no Tern window there, ops run in the window attached from another machine that shows the block's session. The host must allow page forwarding in `access.toml`. Check Settings › Hosts › Remote panes reach localhost on before using `localhost`. Such pages load `http`, `https`, and `about:blank` through the host. Files, downloads, clipboard reads, and edit paste answer `unsupported`.
 - `tern browser` drives Tern's own browser blocks. For a standalone browser outside Tern, use another browser automation tool.

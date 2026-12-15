@@ -65,7 +65,7 @@ Only when the user asked to see it:
 
 - `tern open [--split right|down|--tab|--preview] [--wait] PATH[:LINE[:COL]]` opens files beside the calling block. With `--wait` it returns when they close: 0 saved or clean, 1 discarded changes.
 - `tern focus NAME/ID` brings a block to its window. `tern move`, `tern pip`, and `tern dock` rearrange blocks. See `references/panes.md`.
-- `tern browser '{"op":"open","owner":ID,"url":"URL"}'` floats a page over block ID. Add `"show": false` for a page the user does not watch.
+- `tern browser '{"op":"open","owner":ID,"profile":"agent","url":"URL"}'` floats a page over block ID. Add `"show": false` for a page the user does not watch.
 
 ## Public entrypoint
 
@@ -80,6 +80,6 @@ uv run --script <skill-dir>/scripts/cli.py probe [--timeout SECONDS]
 | Need | Read | When |
 | --- | --- | --- |
 | Every session, pane, wait, capture, layout, and event command | `references/panes.md` | Scripting beyond the two recipes above, or reading `--json` shapes |
-| Browser blocks | `references/browser.md` | Opening, reading, clicking, evaluating, or capturing a page with `tern browser` |
+| Browser blocks | `references/browser.md` | Before opening or driving a page, choosing a profile, or managing browser extensions |
 | Agents in Tern | `references/agents.md` | Starting or reading a coding agent, ACP chats, OSC 7501 status, or `?` questions |
 | Remote hosts, settings, plugins, manual map | `references/hosts-and-config.md` | Another machine, file transfer, configuration, plugins, `tern restart`, or finding a manual page |

@@ -22,7 +22,7 @@ Tern is closed source, updates itself, and its manual can disagree with its beha
 | `new tab` without `--cwd` starts in the caller's directory | Run and collect | Create a tab from another directory and read `cwd` in `tern ls --json` |
 | `tern events` carries no command start or finish events | Rules, `panes.md` Event stream | `timeout 6 tern events` while a probe block runs a command, then list the `event` kinds |
 | `browser open` needs a numeric `owner`, `eval` takes `function`, and `events` pages with `after` | `browser.md` | Parked page (`"show": false`) on a disposable session, then send each op |
-| `browser open` uses the `"agent"` data store by default | `browser.md` | `tern docs reference/api-window`, section "Browser cx" |
+| Settings can override the browser store when `profile` is absent | `browser.md` | `tern docs reference/api-window`, section "Browser cx", and `tern docs guide/blocks` for profiles and extensions |
 | The ACP hook catches `command claude`, and `tern plain claude` escapes | `agents.md` | In a disposable session, type each and read `tern process BLOCK --json` `foreground.argv` |
 | ACP chats get `CLAUDE_CODE_EXECUTABLE` and `CODEX_PATH` set to the typed command on `PATH` | `agents.md` | Start each chat in a disposable session, then read the adapter process environment (`ps eww PID` on macOS) and its child command |
 | Claude ACP adapter minimum Claude Code version | `agents.md` | `claude-cli.d.ts` in the bundled `claude-agent-acp` package under Tern's `agents/claude` directory |
