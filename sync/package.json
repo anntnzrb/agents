@@ -20,7 +20,7 @@
   },
   "scripts": {
     "sync": "bun run src/main.ts",
-    "test": "bun test --parallel=3 --max-concurrency=4",
+    "test": "bun test --parallel=3 --path-ignore-patterns='test/integration/**' && bun test --max-concurrency=4 ./test/integration",
     "typecheck": "tsc --project tsconfig.json --noEmit",
     "effect:diagnostics": "effect-tsgo diagnostics --project tsconfig.json",
     "lint": "effect-tsgo oxlint --type-aware --deny-warnings --report-unused-disable-directives",
