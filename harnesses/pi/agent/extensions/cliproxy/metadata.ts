@@ -1,15 +1,11 @@
-export interface ThinkingLevelMap {
-	[key: string]: string | null | undefined;
-}
+import type { ProviderModelConfig } from "@earendil-works/pi-coding-agent";
 
-export interface MetadataValue {
-	compat?: unknown;
-	thinkingLevelMap?: ThinkingLevelMap;
-}
+export type ChatModelConfig = Extract<ProviderModelConfig, { type?: "chat" }>;
+export type ModelMetadata = Pick<ChatModelConfig, "compat" | "thinkingLevelMap">;
 
 export interface BuiltinMetadataEntry {
 	provider: string;
-	metadata: MetadataValue;
+	metadata: ModelMetadata;
 }
 
 /**
@@ -21,10 +17,10 @@ export interface BuiltinMetadataEntry {
  * `/`-joined suffixes. When several shipped providers publish the same
  * suffix, the provider named in the gateway id wins.
  */
-export function findBuiltinMetadata<TEntry extends BuiltinMetadataEntry>(
-	index: Map<string, TEntry[]>,
+export function findBuiltinMetadata(
+	index: ReadonlyMap<string, BuiltinMetadataEntry[]>,
 	id: string,
-): TEntry["metadata"] | undefined {
+): ModelMetadata | undefined {
 	const parts = id.split("/");
 	const providers = new Set(parts);
 	for (let start = 0; start < parts.length; start += 1) {

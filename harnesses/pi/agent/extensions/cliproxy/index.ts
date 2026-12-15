@@ -3,14 +3,17 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { getBuiltinModels, getBuiltinProviders } from "@earendil-works/pi-ai/providers/all";
-import type { ExtensionAPI, ExtensionContext, ProviderModelConfig } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { markTransientStreamError } from "./retry.js";
 import {
 	findBuiltinMetadata,
 	findStaticCatalogModel,
 	STATIC_CATALOG_MODELS,
 	stripQualifier,
+	type BuiltinMetadataEntry,
 	type CatalogModel,
+	type ChatModelConfig,
+	type ModelMetadata,
 	type ReasoningOption,
 } from "./metadata.js";
 
@@ -77,19 +80,10 @@ interface CatalogCache {
 
 let memoryCatalog: CatalogCache | undefined;
 let lastKnown: ChatModelConfig[] = [];
-let builtinIndex: Map<string, BuiltinMetadata[]> | undefined;
+let builtinIndex: Map<string, BuiltinMetadataEntry[]> | undefined;
 let lastCatalogAttempt = -Infinity;
 let fallbackModels = new Set<string>();
 const missingListings = new Map<string, number>();
-
-// Pi does not export the chat members of the ProviderModelConfig union.
-type ChatModelConfig = Extract<ProviderModelConfig, { type?: "chat" }>;
-type ModelMetadata = Pick<ChatModelConfig, "compat" | "thinkingLevelMap">;
-
-interface BuiltinMetadata {
-	provider: string;
-	metadata: ModelMetadata;
-}
 
 /**
  * Index pi's shipped catalog by model id. The gateway serves the same upstream models under
@@ -98,10 +92,10 @@ interface BuiltinMetadata {
  * Only `openai-completions` models qualify: this provider speaks that protocol to the gateway, so
  * metadata authored for another protocol describes a request shape this provider never sends.
  */
-function builtinMetadataIndex(): Map<string, BuiltinMetadata[]> {
+function builtinMetadataIndex(): Map<string, BuiltinMetadataEntry[]> {
 	if (builtinIndex) return builtinIndex;
-	const index = new Map<string, BuiltinMetadata[]>();
-	const add = (key: string, entry: BuiltinMetadata): void => {
+	const index = new Map<string, BuiltinMetadataEntry[]>();
+	const add = (key: string, entry: BuiltinMetadataEntry): void => {
 		const entries = index.get(key);
 		if (entries) entries.push(entry);
 		else index.set(key, [entry]);
