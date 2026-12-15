@@ -64,22 +64,15 @@ export function fileScore(
   return score;
 }
 
-function occurrences(haystack: string, needle: string): number {
-  let count = 0;
-  for (let at = haystack.indexOf(needle); at !== -1; at = haystack.indexOf(needle, at + needle.length)) count++;
-  return count;
-}
-
 /** A run of whole source lines, 1-based inclusive. */
 export interface Passage {
   start: number;
   end: number;
   text: string;
-  score: number;
 }
 
-/** Cut `text` into contiguous whole-line windows of at most `bytes` (one long line is clipped). */
-export function windows(text: string, bytes: number, words: readonly string[], weights: readonly number[]): Passage[] {
+/** Split overlong lines without losing text or changing their line number. */
+export function windows(text: string, bytes: number): Passage[] {
   const lines = text.split("\n");
   if (lines.at(-1) === "") lines.pop();
   const out: Passage[] = [];
@@ -96,8 +89,7 @@ export function windows(text: string, bytes: number, words: readonly string[], w
         for (const character of line) {
           const length = Buffer.byteLength(character);
           if (size + length > bytes && chunk) {
-            const lower = chunk.toLowerCase();
-            out.push({ start: end + 1, end: end + 1, text: chunk, score: words.reduce((sum, word, k) => sum + weights[k]! * Math.log1p(occurrences(lower, word)), 0) });
+            out.push({ start: end + 1, end: end + 1, text: chunk });
             chunk = "";
             size = 0;
           }
@@ -112,28 +104,10 @@ export function windows(text: string, bytes: number, words: readonly string[], w
       body += `${line}\n`;
       end++;
     }
-    const lower = body.toLowerCase();
-    let score = 0;
-    words.forEach((word, k) => {
-      score += weights[k]! * Math.log1p(occurrences(lower, word));
-    });
-    out.push({ start: start + 1, end, text: body, score });
+    out.push({ start: start + 1, end, text: body });
     start = end;
   }
   return out;
-}
-
-/** The lexically strongest windows (evenly spread when none match), in file order. */
-export function selectWindows(passages: readonly Passage[], limit: number): Passage[] {
-  if (passages.length <= limit) return [...passages];
-  let kept: Passage[];
-  if (passages.every((passage) => passage.score === 0)) {
-    const step = (passages.length - 1) / Math.max(limit - 1, 1);
-    kept = [...new Set(Array.from({ length: limit }, (_, k) => Math.round(k * step)))].map((i) => passages[i]!);
-  } else {
-    kept = [...passages].sort((a, b) => b.score - a.score || a.start - b.start).slice(0, limit);
-  }
-  return kept.sort((a, b) => a.start - b.start);
 }
 
 const SKIP_NAMES = new Set([

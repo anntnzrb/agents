@@ -1,13 +1,13 @@
 import { afterEach, expect, test } from "bun:test";
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import type { ClassifierApi, ClassifierContext, ClassifierModel, ClassifierResult } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { report, resolveClassifier, search, searchBatch } from "./index.ts";
-import { eligible, keywords, selectWindows, windows } from "./search.ts";
+import { report, resolveClassifier, searchBatch } from "./index.ts";
+import { eligible, keywords, windows } from "./search.ts";
 
 const directories: string[] = [];
 afterEach(async () => {
@@ -18,10 +18,10 @@ const run = promisify(execFile);
 const exec: ExtensionAPI["exec"] = async (command, args, options) => {
   try {
     const { stdout, stderr } = await run(command, args, { cwd: options?.cwd, signal: options?.signal });
-    return { stdout, stderr, code: 0, killed: false };
+    return { stdout, stderr, code: 0, killed: false, truncated: false };
   } catch (error) {
     const e = error as { stdout?: string; stderr?: string; code?: number };
-    return { stdout: e.stdout ?? "", stderr: e.stderr ?? "", code: typeof e.code === "number" ? e.code : 1, killed: false };
+    return { stdout: e.stdout ?? "", stderr: e.stderr ?? "", code: typeof e.code === "number" ? e.code : 1, killed: false, truncated: false };
   }
 };
 
@@ -83,14 +83,18 @@ test("eligible skips lockfiles, build output, binaries, and secrets", () => {
   }
 });
 
-test("windows cover every line once and selection keeps file order", () => {
+test("windows cover every line once and verified hits keep file order", async () => {
   const text = Array.from({ length: 50 }, (_, i) => (i === 40 ? "retry here" : `line ${i}`)).join("\n");
-  const passages = windows(text, 64, ["retry"], [1]);
+  const passages = windows(text, 64);
   expect(passages[0]!.start).toBe(1);
   expect(passages.at(-1)!.end).toBe(50);
   passages.slice(1).forEach((p, i) => expect(p.start).toBe(passages[i]!.end + 1));
-  const kept = selectWindows(passages, 3);
-  expect(kept.some((p) => p.text.includes("retry here"))).toBe(true);
+  const cwd = await workspace({ "large.ts": text.replaceAll("line ", "x".repeat(400) + "line ") });
+  const { registry: fake } = registry(() => 0.9);
+  const { results } = await searchBatch({ exec, registry: fake, model: MODELS[0]!, cwd, searches: [{ query: "retry" }] });
+  const kept = results[0]!.hits;
+  expect(kept.length).toBeGreaterThan(6);
+  expect(kept.some((p) => p.text?.includes("retry here"))).toBe(true);
   expect(kept.map((p) => p.start)).toEqual([...kept.map((p) => p.start)].sort((a, b) => a - b));
 });
 
@@ -103,11 +107,12 @@ test("search reports only verified ranges with the configured model and sums usa
   });
   const { calls, registry: fake } = registry((state, id) => {
     if (!state.passages) return 0.5;
-    return (state.passages as Record<string, string>)[id]!.includes("2 ** attempt") ? 0.92 : 0.1;
+    return (state.passages as Record<string, string>)[id.replace(/^0_/, "")]!.includes("2 ** attempt") ? 0.92 : 0.1;
   });
-  const { hits, usage } = await search({ exec, registry: fake, model: MODELS[0]!, cwd, query: "exponential retry backoff", signal });
+  const { results, usage } = await searchBatch({ exec, registry: fake, model: MODELS[0]!, cwd, searches: [{ query: "exponential retry backoff" }], signal });
+  const { hits } = results[0]!;
   expect(new Set(calls)).toEqual(new Set(["acme/judge/v1"]));
-  expect(hits).toEqual([{ path: "src/retry.ts", start: 1, end: 3, p: 0.92, snippet: "export function scheduleRetry(attempt: number) {" }]);
+  expect(hits).toEqual([{ path: "src/retry.ts", start: 1, end: 3, p: 0.92, text: await readFile(join(cwd, "src/retry.ts"), "utf8"), snippet: "export function scheduleRetry(attempt: number) {" }]);
   expect(usage.cost.total).toBeCloseTo(0.01 * calls.length);
   expect(report("q", hits)).toBe("src/retry.ts:1-3  0.92  export function scheduleRetry(attempt: number) {");
   expect(report("q", [])).toStartWith('No verified hits for "q"');
@@ -116,19 +121,20 @@ test("search reports only verified ranges with the configured model and sums usa
 test("search fails on the first classifier error instead of returning partial results", async () => {
   const cwd = await workspace({ "a.ts": "retry" });
   const { registry: fake } = registry(() => 1);
-  expect(search({ exec, registry: fake, model: MODELS[1]!, cwd, query: "retry", signal })).rejects.toThrow("acme/broken failed: 402 funds");
+  await expect(searchBatch({ exec, registry: fake, model: MODELS[1]!, cwd, searches: [{ query: "retry" }], signal })).rejects.toThrow("acme/broken failed: 402 funds");
 });
 
 test("search scopes to path and reports paths relative to cwd", async () => {
   const cwd = await workspace({ "pkg/a/retry.ts": "retry()\n", "pkg/b/retry.ts": "retry()\n" });
   const { registry: fake } = registry(() => 0.8);
-  const { hits } = await search({ exec, registry: fake, model: MODELS[0]!, cwd, query: "retry", path: "pkg/a", signal });
+  const { results } = await searchBatch({ exec, registry: fake, model: MODELS[0]!, cwd, searches: [{ query: "retry", path: "pkg/a" }], signal });
+  const { hits } = results[0]!;
   expect(hits.map((h) => h.path)).toEqual(["pkg/a/retry.ts"]);
 });
 
 test("long lines preserve evidence after the old clipping boundary", () => {
   const text = "x".repeat(4000) + " late evidence 🚀";
-  const passages = windows(text, 2500, ["evidence"], [1]);
+  const passages = windows(text, 2500);
   expect(passages.map((p) => p.text.trimEnd()).join("")).toBe(text);
   expect(passages.some((p) => p.text.includes("late evidence"))).toBe(true);
   expect(passages.every((p) => p.start === 1 && p.end === 1)).toBe(true);
@@ -173,6 +179,43 @@ test("identical queries in different scopes stay isolated, including an empty sc
   expect(result.coverage.exhaustive).toBe(true);
 });
 
+test("same-scope queries keep distinct scores and input indexes, even for repeated requests", async () => {
+  const cwd = await workspace({ "a.ts": "retry cleanup" });
+  const request = { query: "retry" };
+  const { calls, registry: fake } = registry((_, id) => id === "1_k000" ? 0.1 : 0.9);
+  const result = await searchBatch({ exec, registry: fake, model: MODELS[0]!, cwd,
+    searches: [request, { query: "cleanup", path: "." }, request] });
+  expect(calls).toHaveLength(1);
+  expect(result.results.map(r => r.hits.map(h => h.p))).toEqual([[0.9], [], [0.9]]);
+  const rows = (await readFile(result.artifact, "utf8")).trim().split("\n").map(line => JSON.parse(line));
+  expect(rows.slice(0, -1).map(row => [row.search, row.p])).toEqual([[0, 0.9], [1, 0.1], [2, 0.9]]);
+  expect(rows.at(-1)).toEqual({ type: "coverage", exhaustive: true });
+});
+
+test("overlapping scopes share a file without mixing their judgments", async () => {
+  const cwd = await workspace({ "src/shared.ts": "retry cleanup" });
+  const { registry: fake } = registry(state => state.file === "shared.ts" ? 0.8 : 0.6);
+  const result = await searchBatch({ exec, registry: fake, model: MODELS[0]!, cwd,
+    searches: [{ query: "retry" }, { query: "cleanup", path: "src" }] });
+  expect(result.coverage.filesRead).toBe(1);
+  expect(result.results.map(r => r.hits.map(h => [h.path, h.p]))).toEqual([
+    [["src/shared.ts", 0.6]], [["src/shared.ts", 0.8]],
+  ]);
+});
+
+test("a failed classifier batch leaves earlier judgments and incomplete coverage", async () => {
+  const cwd = await workspace({ "large.ts": "x".repeat(2500 * 7) });
+  const { registry: fake } = registry(state => Object.keys(state.passages ?? {}).length === 6 ? 0.7 : NaN);
+  const error = await searchBatch({ exec, registry: fake, model: MODELS[0]!, cwd, searches: [{ query: "retry" }] })
+    .then(() => undefined, (cause: unknown) => cause);
+  if (!(error instanceof Error)) throw new Error("Expected an invalid classifier answer");
+  expect(error.message).toContain("invalid classifier answer");
+  const artifact = error.message.split("; partial scores: ")[1]!;
+  const rows = (await readFile(artifact, "utf8")).trim().split("\n").map(line => JSON.parse(line));
+  expect(rows.slice(0, -1).map(row => row.p)).toEqual(Array(6).fill(0.7));
+  expect(rows.at(-1)).toEqual({ type: "coverage", exhaustive: false });
+});
+
 test("batch cancellation stops before classification and classifier failures reject the batch", async () => {
   const cwd = await workspace({ "a.ts": "retry" });
   const { calls, registry: fake } = registry(() => 0.8);
@@ -212,8 +255,7 @@ test("search covers files and passages beyond every former shortlist and retains
   expect(result.coverage.filesRead).toBe(100);
   expect(result.coverage.exhaustive).toBe(true);
   expect(result.results[0]!.hits.some((hit) => hit.path === "099.ts" && hit.end === 4001)).toBe(true);
-  const records = (await import("node:fs/promises")).readFile;
-  const scores = (await records(result.artifact, "utf8")).trim().split("\n").map((line) => JSON.parse(line));
+  const scores = (await readFile(result.artifact, "utf8")).trim().split("\n").map((line) => JSON.parse(line));
   expect(scores.some((score) => score.p === 0.1)).toBe(true);
   expect(scores.some((score) => score.path === "099.ts" && score.p === 0.95)).toBe(true);
 });
