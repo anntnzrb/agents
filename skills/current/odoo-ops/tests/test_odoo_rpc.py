@@ -10,7 +10,8 @@ import threading
 import unittest
 import urllib.error
 from pathlib import Path
-from typing import override
+from socketserver import TCPServer
+from typing import final, override
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -329,11 +330,22 @@ class TestOdooJsonRpc(unittest.TestCase):
         assert "Odoo RPC server error (code 200)" in str(exc_info.value)
 
 
+@final
+class LoopbackServer(http.server.HTTPServer):
+    """Skip HTTPServer's reverse DNS lookup, which can stall for 35 seconds."""
+
+    @override
+    def server_bind(self) -> None:
+        TCPServer.server_bind(self)
+        self.server_name = "127.0.0.1"
+        self.server_port = self.server_address[1]
+
+
 class _MockHttpServer:
     """Ephemeral HTTP test server running on loopback."""
 
     def __init__(self, handler_cls: type[http.server.BaseHTTPRequestHandler]) -> None:
-        self.server: http.server.HTTPServer = http.server.HTTPServer(
+        self.server: http.server.HTTPServer = LoopbackServer(
             ("127.0.0.1", 0), handler_cls
         )
         self.port: int = self.server.server_port
