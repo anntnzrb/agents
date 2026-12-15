@@ -9,23 +9,28 @@ Pi resolves for hosted extensions. The file has no local type declarations and p
 The asynchronous extension factory reads the last discovered catalog before registering the provider.
 Pi waits for the factory before choosing a model and serving the first RPC catalog request. If the cache
 is missing, invalid, or older than seven days, the factory tries bounded discovery before registration.
-The gateway gets up to five seconds and external metadata up to two seconds from the start of discovery.
+The gateway gets up to ten seconds and external metadata up to two seconds from the start of discovery.
 If metadata is slow, Pi can still register the gateway's models using available metadata. If the gateway
 lookup fails, the built-in fallback registration is available until a later network refresh.
 
 Discovery order during a network-enabled refresh:
 
 1. `GET {baseUrl}/models` lists the gateway's current model ids.
-2. `https://models.dev/api.json` supplies limits, pricing, modalities, and reasoning flags for ids it
-   knows. Lookups try the exact id, the segment after the last `/`, then the same keys with a trailing
+2. The gateway's own model data wins for limits and thinking levels, because the gateway enforces it:
+   - `GET {origin}/v1beta/models` (Gemini format) reports `inputTokenLimit` and `outputTokenLimit`
+     only when the gateway knows them. The OpenAI-format listing omits limits, and the Codex catalog
+     fills unknown context windows from a template, so neither is read for limits.
+   - `GET {baseUrl}/models?client_version=999.0.0` (the Codex catalog) lists each model's
+     `supported_reasoning_levels`. The gateway rejects or clamps any other level, so this list replaces
+3. `https://models.dev/api.json` supplies pricing and modalities, and fills limits and levels the
+   gateway omits, for ids it knows. Lookups try the exact id, the segment after the last `/`, then the same keys with a trailing
    thinking-level qualifier (`-minimal`, `-low`, `-medium`, `-high`, `-xhigh`, `-max`, `-thinking`) removed, so
    `claude-haiku-5-5-high` resolves to the catalog's `claude-haiku-5-5` row. When several catalog rows
    share a key, the row with the widest context window wins.
-3. Known gateway models absent from models.dev (such as `devin/swe-2`) resolve from static catalog
+4. Known gateway models absent from models.dev (such as `devin/swe-2`) resolve from static catalog
    overrides before falling back to metadata-free defaults.
-4. Gateway `context_length` fills a context limit absent from the metadata catalogs or reported as
-   nonpositive. Nonpositive output limits also use the defaults in `index.ts`. Image-model catalog
-   entries often carry zero token limits; those values must not invalidate the entire startup cache.
+5. Nonpositive limits use the defaults in `index.ts`. Image-model catalog entries often carry zero
+   token limits; those values must not invalidate the entire startup cache.
 
 Display names carry the upstream pool in parentheses: multi-segment ids (`<pool>/<vendor>/<model>`)
 use the id's pool segment, while single-segment OAuth-pool ids fall back to the gateway's `owned_by`

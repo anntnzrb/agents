@@ -27,22 +27,37 @@ async function loadProvider(
   return config;
 }
 
+interface Gateway {
+  models: unknown[];
+  /** Gemini-format rows: `{ name, inputTokenLimit?, outputTokenLimit? }`. */
+  limits: unknown[];
+  /** Codex-catalog rows: `{ slug, supported_reasoning_levels }`. */
+  efforts: unknown[];
+  catalog: unknown;
+  up: boolean;
+  status: number;
+  requests: number;
+}
+
 async function withGateway(
-  run: (gateway: { models: unknown[]; catalog: unknown; up: boolean; status: number; requests: number }, cacheFile: string) => Promise<void>,
+  run: (gateway: Gateway, cacheFile: string) => Promise<void>,
 ): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), "cliproxy-catalog-"));
   const previousCacheHome = process.env.XDG_CACHE_HOME;
   const previousOffline = process.env.PI_OFFLINE;
   process.env.XDG_CACHE_HOME = directory;
   delete process.env.PI_OFFLINE;
-  const gateway = { models: [] as unknown[], catalog: {} as unknown, up: true, status: 200, requests: 0 };
+  const gateway: Gateway = { models: [], limits: [], efforts: [], catalog: {}, up: true, status: 200, requests: 0 };
   const network = spyOn(globalThis as { fetch: (url: URL | RequestInfo) => Promise<Response> }, "fetch").mockImplementation(async (url) => {
-    if (String(url).endsWith("/models")) {
-      gateway.requests++;
-      if (!gateway.up) throw new Error("gateway unreachable");
-      return Response.json({ data: gateway.models }, { status: gateway.status });
-    }
-    return Response.json(gateway.catalog);
+    const href = String(url);
+    if (href === "https://models.dev/api.json") return Response.json(gateway.catalog);
+    const listing = !href.endsWith("/v1beta/models") && !href.includes("/models?client_version=");
+    if (listing) gateway.requests++;
+    if (!gateway.up) throw new Error("gateway unreachable");
+    if (href.endsWith("/v1beta/models")) return Response.json({ models: gateway.limits }, { status: gateway.status });
+    if (href.includes("/models?client_version=")) return Response.json({ models: gateway.efforts }, { status: gateway.status });
+    expect(href.endsWith("/models")).toBe(true);
+    return Response.json({ data: gateway.models }, { status: gateway.status });
   });
   try {
     await run(gateway, join(directory, "agents", "cliproxy-models.json"));
@@ -60,14 +75,14 @@ const ids = (models: readonly ProviderModelConfig[]): string[] => models.map((mo
 
 test("first registration discovers the gateway models when the cache is missing or expired", async () => {
   await withGateway(async (gateway, cacheFile) => {
-    gateway.models = [{ id: "pool/vendor/alpha", context_length: 100000 }];
+    gateway.models = [{ id: "pool/vendor/alpha" }];
     const first = await loadProvider("missing-cache");
     expect(ids(first.models ?? [])).toEqual(["pool/vendor/alpha"]);
     expect(gateway.requests).toBe(1);
 
     const cache = JSON.parse(await readFile(cacheFile, "utf8"));
     await writeFile(cacheFile, JSON.stringify({ ...cache, fetchedAt: Date.now() - 8 * 24 * 60 * 60 * 1000 }));
-    gateway.models = [{ id: "pool/vendor/beta", context_length: 100000 }];
+    gateway.models = [{ id: "pool/vendor/beta" }];
     const second = await loadProvider("expired-cache");
     expect(ids(second.models ?? [])).toEqual(["pool/vendor/beta"]);
     expect(gateway.requests).toBe(2);
@@ -229,13 +244,37 @@ test("cached fallback models still warn when offline", async () => {
   });
 });
 
-test("the gateway's context_length fills limits the metadata catalog lacks", async () => {
+test("gateway limits win over the metadata catalog, which fills only what the gateway omits", async () => {
   await withGateway(async (gateway) => {
-    gateway.models = [{ id: "pool/vendor/unknown", context_length: 262144 }, { id: "pool/vendor/bare" }];
+    gateway.catalog = { vendor: { models: {
+      known: { limit: { context: 1000000, output: 128000 } },
+      partial: { limit: { context: 400000, output: 32000 } },
+    } } };
+    gateway.models = [{ id: "pool/vendor/known" }, { id: "partial" }, { id: "pool/vendor/bare" }];
+    gateway.limits = [
+      { name: "models/pool/vendor/known", inputTokenLimit: 262144, outputTokenLimit: 64000 },
+      { name: "models/partial", inputTokenLimit: 200000 },
+      { name: "models/pool/vendor/bare" },
+    ];
     const models = (await (await loadProvider("limits")).refreshModels!(context(true))) as ChatModel[];
     const byId = new Map(models.map((model) => [model.id, model]));
-    expect(byId.get("pool/vendor/unknown")?.contextWindow).toBe(262144);
-    expect(byId.get("pool/vendor/bare")?.contextWindow).toBe(128000);
+    expect(byId.get("pool/vendor/known")).toMatchObject({ contextWindow: 262144, maxTokens: 64000 });
+    expect(byId.get("partial")).toMatchObject({ contextWindow: 200000, maxTokens: 32000 });
+    expect(byId.get("pool/vendor/bare")).toMatchObject({ contextWindow: 128000, maxTokens: 16384 });
+  });
+});
+
+test("the gateway's accepted effort levels decide the thinking levels pi offers", async () => {
+  await withGateway(async (gateway) => {
+    gateway.models = [{ id: "pool/vendor/alpha" }];
+    gateway.limits = [{ name: "models/pool/vendor/alpha", inputTokenLimit: 262144 }];
+    const provider = await loadProvider("partial-discovery");
+    expect(((await provider.refreshModels!(context(true))) as ChatModel[])[0]?.contextWindow).toBe(262144);
+    gateway.models = [{ id: "pool/vendor/alpha" }, { id: "pool/vendor/beta" }];
+    gateway.status = 500;
+    const kept = (await provider.refreshModels!(context(true))) as ChatModel[];
+    expect(ids(kept)).toEqual(["pool/vendor/alpha"]);
+    expect(kept[0]?.contextWindow).toBe(262144);
   });
 });
 
@@ -248,7 +287,8 @@ test("zero catalog limits cannot poison the startup cache for every gateway mode
       version: 2, fetchedAt: Date.now(),
       models: { "image-model": image }, suffixes: { "image-model": image }, stripped: { "image-model": image },
     }));
-    gateway.models = [{ id: "image-model", context_length: 65536 }, { id: "pool/vendor/alpha" }];
+    gateway.models = [{ id: "image-model" }, { id: "pool/vendor/alpha" }];
+    gateway.limits = [{ name: "models/image-model", inputTokenLimit: 65536 }];
     const first = await loadProvider("zero-limits-first");
     const models = await first.refreshModels!(context(true)) as ChatModel[];
     expect(models.find((model) => model.id === "image-model")).toMatchObject({

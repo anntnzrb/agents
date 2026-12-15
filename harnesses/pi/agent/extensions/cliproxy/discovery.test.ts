@@ -23,6 +23,10 @@ test("refreshes missing metadata in a fresh cache, throttles retries, and retain
   let failure = false;
   // Bun's fetch type adds preconnect, which the mock does not need.
   const network = spyOn(globalThis as { fetch: (url: URL | RequestInfo) => Promise<Response> }, "fetch").mockImplementation(async (url) => {
+    // The gateway reports no limits or efforts here, so models.dev supplies them.
+    if (String(url).endsWith("/v1beta/models") || String(url).includes("/models?client_version=")) {
+      return Response.json({ models: [] });
+    }
     if (String(url).endsWith("/models")) {
       return Response.json({ data: ids.map((id) => ({ id, owned_by: "openai" })) });
     }

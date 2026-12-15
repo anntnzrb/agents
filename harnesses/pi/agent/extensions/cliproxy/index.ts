@@ -17,7 +17,13 @@ import {
 // Sync replaces this placeholder with the deployment endpoint.
 const BASE_URL = "${CLIPROXY_CLIENT_BASE_URL}";
 const GATEWAY_ORIGIN = BASE_URL.replace(/\/+$/, "").replace(/\/v1$/, "");
-const GATEWAY_TIMEOUT_MS = 5000;
+// The effort catalog is several megabytes; discovery reads it alongside the listing.
+const GATEWAY_TIMEOUT_MS = 10000;
+// Any version at or above Codex 0.144 makes the gateway list xhigh and max.
+const EFFORT_CATALOG_URL = `${BASE_URL}/models?client_version=999.0.0`;
+// The Gemini-format listing reports a limit only when the gateway knows it; the OpenAI-format
+// listing omits limits and the Codex catalog fills unknown ones from a template.
+const LIMITS_URL = `${GATEWAY_ORIGIN}/v1beta/models`;
 
 // models.dev supplies limits, pricing, and modalities the gateway does not report.
 const CATALOG_URL = "https://models.dev/api.json";
@@ -28,7 +34,7 @@ const MISSING_MODEL_RETRY_MS = 60 * 60 * 1000;
 const CATALOG_VERSION = 2;
 // Pi asks for the model list as soon as it starts; RPC clients such as Paseo read it before
 // discovery can finish. The last discovered catalog is cached so that first read is complete.
-const MODELS_CACHE_VERSION = 2;
+const MODELS_CACHE_VERSION = 3;
 const MODELS_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 // A model absent from this many consecutive listings is dropped; fewer is a transient gap.
 const MISSING_LISTINGS_BEFORE_DROP = 3;
@@ -39,13 +45,19 @@ const FALLBACK_MAX_TOKENS = 16384;
 const THINKING_LEVELS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
 
 interface GatewayModelsResponse {
-	data?: Array<{ id?: unknown; owned_by?: unknown; context_length?: unknown; supported_endpoint_types?: unknown }>;
+	data?: Array<{ id?: unknown; owned_by?: unknown; supported_endpoint_types?: unknown }>;
 }
 interface GatewayModel {
 	id: string;
 	ownedBy?: string;
-	contextLength?: number;
 	anthropic: boolean;
+	limits?: GatewayLimits;
+	/** Effort levels the gateway accepts; it rejects or clamps every other level. */
+	efforts?: string[];
+}
+interface GatewayLimits {
+	context?: number;
+	output?: number;
 }
 interface ModelsCache {
 	version: number;
@@ -307,13 +319,20 @@ function positiveLimit(value: number | undefined): number | undefined {
 	return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
+/**
+ * Build a model from the most authoritative source for each field. The gateway's own limits and
+ * effort levels come first: it enforces its effort list and its limits come from the upstream or
+ * its curated registry. Pi's shipped catalog and models.dev fill only what the gateway omits.
+ */
 function toModel(
-	{ id, ownedBy, contextLength, anthropic }: GatewayModel,
+	{ id, ownedBy, anthropic, limits, efforts }: GatewayModel,
 	catalog: CatalogCache | undefined,
 ): ChatModelConfig {
 	const entry = catalogModel(catalog, id);
 	const inputs = entry?.modalities?.input ?? ["text"];
 	const metadata = builtinMetadata(id);
+	// An empty gateway list means the gateway strips reasoning from every request.
+	const reasoning = efforts ? efforts.length > 0 : (entry?.reasoning ?? true);
 	// Multi-segment gateway ids are <pool>/<vendor>/<model>; the pool
 	// distinguishes upstreams that vend the same model. Single-segment ids
 	// come from OAuth pools, so fall back to the gateway-reported owner.
@@ -332,8 +351,8 @@ function toModel(
 			cacheRead: entry?.cost?.cache_read ?? 0,
 			cacheWrite: entry?.cost?.cache_write ?? 0,
 		},
-		contextWindow: positiveLimit(entry?.limit?.context) ?? contextLength ?? FALLBACK_CONTEXT_WINDOW,
-		maxTokens: positiveLimit(entry?.limit?.output) ?? FALLBACK_MAX_TOKENS,
+		contextWindow: limits?.context ?? positiveLimit(entry?.limit?.context) ?? FALLBACK_CONTEXT_WINDOW,
+		maxTokens: limits?.output ?? positiveLimit(entry?.limit?.output) ?? FALLBACK_MAX_TOKENS,
 		// Claude through Chat Completions loses its thinking text and signatures, which multi-turn
 		// reasoning replay needs. The gateway marks the Claude models /v1/messages serves natively;
 		// Pi's Anthropic transport appends /v1/messages to the origin itself.
@@ -341,40 +360,88 @@ function toModel(
 	};
 }
 
-function gatewayModels(payload: GatewayModelsResponse): GatewayModel[] {
+function gatewayModels(
+	payload: GatewayModelsResponse,
+	limits: Map<string, GatewayLimits>,
+	efforts: Map<string, string[]>,
+): GatewayModel[] {
 	return (payload.data ?? []).flatMap((model) => {
 		if (typeof model.id !== "string" || model.id.length === 0) return [];
-		const contextLength = model.context_length;
 		const endpoints = model.supported_endpoint_types;
 		return [{
 			id: model.id,
 			ownedBy: typeof model.owned_by === "string" && model.owned_by ? model.owned_by : undefined,
-			contextLength: typeof contextLength === "number" && Number.isFinite(contextLength) && contextLength > 0
-				? contextLength : undefined,
 			anthropic: Array.isArray(endpoints) && endpoints.includes("anthropic"),
+			limits: limits.get(model.id),
+			efforts: efforts.get(model.id),
 		}];
 	});
 }
 
+/** Read `{ models: [...] }`; a listing without that array reports nothing. */
+function listedModels(payload: unknown): Record<string, unknown>[] {
+	const models = (payload as { models?: unknown } | null)?.models;
+	return Array.isArray(models)
+		? models.filter((model): model is Record<string, unknown> => typeof model === "object" && model !== null)
+		: [];
+}
+
+function gatewayLimits(payload: unknown): Map<string, GatewayLimits> {
+	const limits = new Map<string, GatewayLimits>();
+	for (const model of listedModels(payload)) {
+		if (typeof model.name !== "string") continue;
+		const context = positiveLimit(model.inputTokenLimit as number | undefined);
+		const output = positiveLimit(model.outputTokenLimit as number | undefined);
+		if (context !== undefined || output !== undefined) {
+			limits.set(model.name.replace(/^models\//, ""), { context, output });
+		}
+	}
+	return limits;
+}
+
+// Work modes such as ultra and persistent are not reasoning levels.
+const EFFORT_LEVELS = new Set(["none", ...THINKING_LEVELS]);
+
+function gatewayEfforts(payload: unknown): Map<string, string[]> {
+	const efforts = new Map<string, string[]>();
+	for (const model of listedModels(payload)) {
+		const levels = model.supported_reasoning_levels;
+		if (typeof model.slug !== "string" || !Array.isArray(levels)) continue;
+		efforts.set(model.slug, levels.flatMap((level) => {
+			const effort = (level as { effort?: unknown } | null)?.effort;
+			return typeof effort === "string" && EFFORT_LEVELS.has(effort) ? [effort] : [];
+		}));
+	}
+	return efforts;
+}
+
+/** Fetch one gateway document; any failure aborts discovery so a partial catalog is never published. */
+async function gatewayJson(url: string, signal: AbortSignal): Promise<unknown> {
+	const response = await fetch(url, { signal });
+	if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+	return response.json();
+}
+
 async function discover(signal: AbortSignal, catalogSignal = signal): Promise<ChatModelConfig[]> {
-	const response = await fetch(`${BASE_URL}/models`, {
-		signal: AbortSignal.any([signal, AbortSignal.timeout(GATEWAY_TIMEOUT_MS)]),
-	});
-	if (!response.ok) return [];
-	const [payload, catalog] = await Promise.all([
-		response.json() as Promise<GatewayModelsResponse>,
+	const gatewaySignal = AbortSignal.any([signal, AbortSignal.timeout(GATEWAY_TIMEOUT_MS)]);
+	const [payload, limits, efforts, catalog] = await Promise.all([
+		gatewayJson(`${BASE_URL}/models`, gatewaySignal) as Promise<GatewayModelsResponse>,
+		gatewayJson(LIMITS_URL, gatewaySignal),
+		gatewayJson(EFFORT_CATALOG_URL, gatewaySignal),
 		loadCatalog(catalogSignal),
 	]);
-	const gateway = gatewayModels(payload);
+	const gateway = gatewayModels(payload, gatewayLimits(limits), gatewayEfforts(efforts));
 	let resolvedCatalog = catalog;
+	const unknownContext = (entry: GatewayModel, source: CatalogCache | undefined): boolean =>
+		entry.limits?.context === undefined && positiveLimit(catalogModel(source, entry.id)?.limit?.context) === undefined;
 	if (
-		gateway.some((entry) => positiveLimit(catalogModel(catalog, entry.id)?.limit?.context) === undefined) &&
+		gateway.some((entry) => unknownContext(entry, catalog)) &&
 		Date.now() - lastCatalogAttempt >= MISSING_MODEL_RETRY_MS
 	) {
 		resolvedCatalog = await loadCatalog(catalogSignal, true);
 	}
 	for (const entry of gateway) {
-		if (positiveLimit(catalogModel(resolvedCatalog, entry.id)?.limit?.context) === undefined && entry.contextLength === undefined) {
+		if (unknownContext(entry, resolvedCatalog)) {
 			fallbackModels.add(entry.id);
 		} else {
 			fallbackModels.delete(entry.id);
