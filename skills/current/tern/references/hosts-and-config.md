@@ -1,6 +1,6 @@
 # Remote hosts, configuration, plugins, and the manual
 
-Read this before working with Tern on another machine, moving files between machines through Tern, reading or changing Tern's configuration, managing plugins, restarting Tern, or looking up a topic in Tern's built-in manual.
+Read this before using remote hosts, transferring files, configuring or restarting Tern, managing plugins, searching the manual, or running scenarios.
 
 ## Contents
 
@@ -84,7 +84,13 @@ tern plugin types DIR            write DIR/tern.d.luau for luau-lsp
 
 ## Manual map
 
-`tern docs search WORD...` finds sections, and `tern docs PAGE` prints one. Add `--pane` only when the user wants to see the manual in Tern. Useful pages:
+Use the installed manual for the current build. The [web manual](https://docs.stencil.so/tern/) can describe a different build.
+
+- `tern docs search WORD... --limit 5 --json` returns ranked hits. An empty array means no match even though the command exits 0.
+- Pass a hit's `path` to `tern docs PAGE` for the full page. An unknown page exits 2. Run `tern docs` to list valid paths.
+- Use `tern docs --pane PAGE` only when the user asks to see the page. It can open a window. Omit `--json` in this mode.
+
+Useful pages:
 
 | Topic | Page |
 | --- | --- |

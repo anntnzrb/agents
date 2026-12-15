@@ -13,8 +13,9 @@ For multiplexers other than Tern, use their own tools. For a browser outside Ter
 ## Preconditions
 
 1. `tern --version` succeeds. After an update, run the probe below before relying on any wait mode.
-2. `tern ls --json` succeeds, which means a Tern daemon runs and a window is reachable. If it fails, tell the user Tern is not running. Never start Tern with bare `tern`, `tern DIR`, or `tern -e`, which open windows.
-3. Target the window with `--window KEY`. Otherwise Tern uses the window holding `$TERN_PANE`, then `$TERN_WINDOW_KEY`, then the first window.
+2. Manual lookups and offscreen scenarios need no live session. Read `references/hosts-and-config.md`. Use plain `tern docs` for lookups because `--pane` can start Tern.
+3. Before scripting live sessions, check `tern ls --json`. If it fails, report the error. Never start Tern with bare `tern`, `tern DIR`, or `tern -e`, which open windows.
+4. For session commands, target the window with `--window KEY`. Otherwise Tern uses the window holding `$TERN_PANE`, then `$TERN_WINDOW_KEY`, then the first window.
 
 The recipes assume macOS or Linux with a POSIX `sh`. On Windows, use the platform shell in their place and treat every behavior here as unverified.
 
