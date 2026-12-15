@@ -4,6 +4,7 @@ __pycache__/
 node_modules/
 bun.lock
 !sync/bun.lock
+!sync/test/fixtures/runtime/bun.lock
 !skills/current/sysdiag/bun.lock
 !harnesses/pi/agent/extensions/bun.lock
 !harnesses/opencode/bun.lock

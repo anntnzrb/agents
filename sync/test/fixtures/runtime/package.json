@@ -1,0 +1,6 @@
+{
+  "name": "runtime-fixture",
+  "dependencies": {
+    "fixture": "file:./src/fixture"
+  }
+}

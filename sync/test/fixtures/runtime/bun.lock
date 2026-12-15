@@ -1,0 +1,15 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "runtime-fixture",
+      "dependencies": {
+        "fixture": "file:./src/fixture",
+      },
+    },
+  },
+  "packages": {
+    "fixture": ["fixture@file:src/fixture", {}],
+  }
+}

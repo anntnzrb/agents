@@ -57,9 +57,7 @@ def test_send_two_ids_and_all_workers(harness: Harness) -> None:
     """Verify send handles explicit id lists and --all."""
     first = harness.start("first recipient")
     second = harness.start("second recipient")
-    for worker_id in (first, second):
-        waited = harness.invoke("wait", worker_id, "--timeout", "5")
-        assert waited.returncode == EXIT_SUCCESS, waited.stderr
+    harness.wait_all(first, second)
 
     sent = harness.invoke("send", first, second, "--prompt", "two targets")
     assert sent.returncode == EXIT_SUCCESS, sent.stderr
@@ -153,9 +151,7 @@ def test_mesh_preamble_lists_sibling_ids(harness: Harness) -> None:
     assert started.returncode == EXIT_SUCCESS, started.stderr
     ids = [str_field(row, "id") for row in started.json_lines()]
     assert ids == ["meshy-low", "meshy-high"]
-    for worker_id in ids:
-        waited = harness.invoke("wait", worker_id, "--timeout", "5")
-        assert waited.returncode == EXIT_SUCCESS, waited.stderr
+    harness.wait_all(*ids)
     low_result = harness.invoke("result", "meshy-low")
     high_result = harness.invoke("result", "meshy-high")
     assert "meshy-high" in low_result.stdout
@@ -182,9 +178,7 @@ def test_worker_to_worker_send_is_framed(harness: Harness) -> None:
         "peer setup",
     )
     assert started.returncode == EXIT_SUCCESS, started.stderr
-    for worker_id in ("peer-low", "peer-high"):
-        waited = harness.invoke("wait", worker_id, "--timeout", "5")
-        assert waited.returncode == EXIT_SUCCESS, waited.stderr
+    harness.wait_all("peer-low", "peer-high")
 
     sent = harness.invoke(
         "send",
@@ -220,9 +214,7 @@ def test_worker_broadcast_all_marks_only_mesh_group(harness: Harness) -> None:
         "broadcast setup",
     )
     assert started.returncode == EXIT_SUCCESS, started.stderr
-    for worker_id in ("wide-low", "wide-high"):
-        waited = harness.invoke("wait", worker_id, "--timeout", "5")
-        assert waited.returncode == EXIT_SUCCESS, waited.stderr
+    harness.wait_all("wide-low", "wide-high")
 
     sent = harness.invoke(
         "send",

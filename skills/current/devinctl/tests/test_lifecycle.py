@@ -9,6 +9,8 @@ import time
 from pathlib import Path
 
 import pytest
+from devinctl import commands
+from devinctl.arguments import Args
 
 from tests.conftest import (
     CLI_PATH,
@@ -165,6 +167,28 @@ def test_crash_fails_with_devin_exited(harness: Harness) -> None:
     status = harness.status(worker_id)
     assert str_field(status, "state") == "failed"
     assert "devin exited" in str_field(status, "error")
+
+
+def test_wait_respects_subsecond_deadline(
+    harness: Harness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A short wait must not sleep past its deadline between status reads."""
+    worker_id = harness.start("SLEEP 5 short wait")
+    _ = wait_for_file_state(harness, worker_id, {"running"}, timeout=5.0)
+    monkeypatch.setenv("DEVINCTL_HOME", str(harness.home))
+    args = Args()
+    args.ids = [worker_id]
+    args.timeout = 0.125
+    elapsed = 0.0
+
+    def advance(seconds: float) -> None:
+        nonlocal elapsed
+        elapsed += seconds
+
+    monkeypatch.setattr(time, "monotonic", lambda: elapsed)
+    monkeypatch.setattr(time, "sleep", advance)
+    assert commands.command_wait(args) == EXIT_WAIT_TIMEOUT
+    assert elapsed == args.timeout
 
 
 def test_wait_timeout_exits_124(harness: Harness) -> None:

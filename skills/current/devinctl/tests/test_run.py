@@ -38,6 +38,7 @@ def test_effort_model_mapping(harness: Harness) -> None:
         ("xhigh", "swe-2-1-xhigh"),
         ("max", "swe-2-1-max"),
     ]
+    worker_ids: list[str] = []
     for effort, model in cases:
         result = harness.invoke(
             "run",
@@ -54,9 +55,8 @@ def test_effort_model_mapping(harness: Harness) -> None:
         rows = result.json_lines()
         assert rows
         assert str_field(rows[0], "model") == model
-        worker_id = str_field(rows[0], "id")
-        waited = harness.invoke("wait", worker_id, "--timeout", "5")
-        assert waited.returncode == EXIT_SUCCESS, waited.stderr
+        worker_ids.append(str_field(rows[0], "id"))
+    harness.wait_all(*worker_ids)
 
 
 def test_unknown_effort_is_usage_error(harness: Harness) -> None:

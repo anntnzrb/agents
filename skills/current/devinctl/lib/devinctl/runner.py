@@ -340,9 +340,11 @@ class Runner:
         raise RunnerExitError(1)
 
     def _loop(self) -> None:
-        """Loop ."""
+        """Drain queued messages immediately before handling the initial inbox."""
+        timeout = 0.0
         while True:
-            self._drain_messages()
+            self._drain_messages(timeout)
+            timeout = INBOX_POLL
             self._process_inbox()
             self._resume_parked_turn()
             self._start_pending_prompt()
@@ -352,10 +354,10 @@ class Runner:
             self._check_owner()
             self._check_idle_linger()
 
-    def _drain_messages(self) -> None:
+    def _drain_messages(self, timeout: float) -> None:
         """Drain messages."""
         try:
-            first = self.messages.get(timeout=INBOX_POLL)
+            first = self.messages.get(timeout=timeout)
         except queue.Empty:
             return
         self._process_message_item(first)

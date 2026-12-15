@@ -338,7 +338,9 @@ class _MockHttpServer:
         )
         self.port: int = self.server.server_port
         self.thread: threading.Thread = threading.Thread(
-            target=self.server.serve_forever, daemon=True
+            target=self.server.serve_forever,
+            kwargs={"poll_interval": 0.01},
+            daemon=True,
         )
 
     def start(self) -> None:
