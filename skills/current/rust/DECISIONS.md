@@ -54,6 +54,12 @@ Preserve the public contract with a focused test before moving ownership. A priv
 - Why: A single uniform repository structure eliminates agent layout debates; directory names strictly match package names.
 - Evidence: matklad *Large Rust Workspaces*; astral-sh/uv and astral-sh/ruff reference repositories; `async`, `ffi`, and `library` tasks in `evals/evals.json`.
 
+### Catch-all layout rejection
+
+- Decision: Governance rejects newly introduced catch-all modules and packages (`utils`, `util`, `utilities`, `helpers`, `helper`, `misc`, `common`, `shared`) as files, directories, inline or declared `mod` items, package names, and library target names. Existing ones, `tests/` and `benches/` support modules, `test_`-prefixed names, and approved escape-hatch paths are exempt. `types-and-apis.md` names the other layout anti-patterns as self-checks, and a `cargo tree` rule keeps I/O out of `-core`.
+- Why: Agents create grab-bag modules by default; they grow without bound and hide where code belongs. No Clippy lint covers module names, so prose alone repeats the correction. Matching whole words keeps concept names such as `commonmark` or `shared_secret` legal, and the base comparison spares existing layouts during retrofits.
+- Evidence: `tests/test_governance.py` catch-all cases against real temporary repositories; adversarial review of rename, nesting, casing, inline module, and library-name bypasses; matklad *Large Rust Workspaces*; Rust book tests/common convention.
+
 ### Required reads routing
 
 - Decision: Structure documentation with Always references, conditional references triggered only by observable task features or diff signals, `references/sources.md` excluded from coding reads, reference files nested at most one level deep, and section indexes on files over 100 lines.

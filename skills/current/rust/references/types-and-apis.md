@@ -2,6 +2,15 @@
 
 Read before changing domain models, signatures, traits, modules, crates, or public documentation. [self-check]
 
+## Section index
+
+- [Encode the domain](#encode-the-domain)
+- [Design the API](#design-the-api)
+- [Traits and collections](#traits-and-collections)
+- [Modules and workspaces](#modules-and-workspaces), including [layout anti-patterns](#layout-anti-patterns)
+- [Macros and diagnostics](#macros-and-diagnostics)
+- [Public documentation](#public-documentation)
+
 ## Encode the domain
 
 - MUST give distinct domain values distinct newtypes with private fields and validating constructors returning `Result<Self, E>`. [self-check]
@@ -78,6 +87,15 @@ Every new project uses one layout, from its first crate. Existing repositories k
 - MUST set internal unpublished workspace crates to `publish = false` and `version = "0.0.0"`. [cargo metadata; self-check]
 - MUST use `foo.rs` with `foo/` submodules, rather than `foo/mod.rs`. [mod_module_files]
 - MUST split modules by responsibility without one-function file sprawl or monolithic files. [self-check]
+
+### Layout anti-patterns
+
+- NEVER add catch-all modules or crates named `utils`, `util`, `utilities`, `helpers`, `helper`, `misc`, `common`, or `shared`, as files, directories, inline `mod` blocks, packages, or library targets. Move each function beside its caller or into the module named for its concept. `tests/` and `benches/` support modules and `test_`-prefixed test utilities are exempt; existing ones may stay during a retrofit. [governance-check]
+- MUST group code by domain concept, keeping a type with its parsing, logic, and errors. NEVER create layer folders such as `models/`, `services/`, `controllers/`, `handlers/`, or `types/`; split by layer only at a real I/O boundary such as `web/` or `storage/`. [self-check]
+- MUST keep a type and its close helpers in one module until the file holds more than one responsibility; do not create one file per type. [self-check]
+- NEVER add `-types`, `-models`, `-utils`, or `-common` crates. A crate exists only for a boundary named above. [governance-check; self-check]
+- MUST define each error enum in the module that owns its operation, not in a crate-wide `errors.rs`. [self-check]
+- MUST keep `lib.rs` to crate documentation, module declarations, and deliberate re-exports. NEVER re-export every item; each item keeps one canonical path. [self-check]
 - Reuse the project task runner. Consider an `xtask` when several commands need the same Rust logic, such as parsing workspace metadata. [self-check]
 - MUST keep features additive, without mutually exclusive or disabling features. [cargo hack check --feature-powerset; self-check]
 - MUST NOT store runtime state in mutable globals. Reserve `LazyLock` and `OnceLock` for truly process-wide immutable values. [self-check]

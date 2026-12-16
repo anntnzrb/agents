@@ -1073,3 +1073,253 @@ def test_doc_string_preserves_following_macro_governance(repository: Path) -> No
     result = check(repository)
     assert result.returncode == 1
     assert "attribute-producing macro outside allowlist" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "src/utils.rs",
+        "src/Helpers.rs",
+        "src/misc.rs",
+        "src/common.rs",
+        "src/shared.rs",
+        "src/utils/mod.rs",
+        "src/utils/strings.rs",
+        "src/net/util.rs",
+        "src/string_utils.rs",
+        "crates/core/src/helpers.rs",
+    ],
+)
+def test_new_catch_all_module_rejected(repository: Path, name: str) -> None:
+    """A new file cannot introduce a grab-bag module, at any depth or casing."""
+    path = repository / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _ = path.write_text("//! Helpers.\n", encoding="utf-8")
+    result = check(repository)
+    assert result.returncode == 1, result.stderr
+    assert "catch-all module added" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "src/matches.rs",
+        "src/commonmark.rs",
+        "src/shared_secret.rs",
+        "src/sharedmem.rs",
+        "src/utility_bill.rs",
+        "tests/common/mod.rs",
+        "tests/it/common.rs",
+        "benches/common/setup.rs",
+        "crates/shared-utils-ish/src/lib.rs",
+        "examples/common.txt",
+    ],
+)
+def test_concept_named_and_test_support_modules_pass(
+    repository: Path, name: str
+) -> None:
+    """Concept names, test support directories, and non-Rust files stay allowed."""
+    path = repository / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _ = path.write_text("//! A concept.\n", encoding="utf-8")
+    result = check(repository)
+    assert "catch-all module added" not in result.stderr
+
+
+def test_existing_catch_all_module_may_change_and_grow(repository: Path) -> None:
+    """Retrofits keep existing layouts: edits and children of old modules pass."""
+    for name in ("src/utils.rs", "src/helpers/mod.rs"):
+        path = repository / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _ = path.write_text("//! Legacy.\n", encoding="utf-8")
+    _ = git(repository, "add", ".")
+    _ = git(repository, "commit", "--quiet", "-m", "legacy layout")
+    with (repository / "src/utils.rs").open("a", encoding="utf-8") as stream:
+        _ = stream.write("// edited\n")
+    _ = (repository / "src/utils").mkdir()
+    _ = (repository / "src/utils/strings.rs").write_text(
+        "//! Strings.\n", encoding="utf-8"
+    )
+    _ = (repository / "src/helpers/paths.rs").write_text(
+        "//! Paths.\n", encoding="utf-8"
+    )
+    result = check(repository)
+    assert result.returncode == 0, result.stderr
+
+
+def test_renamed_catch_all_module_rejected(repository: Path) -> None:
+    """A rename into a grab-bag name counts as a new file under --no-renames."""
+    _ = (repository / "src/paths.rs").write_text("//! Paths.\n", encoding="utf-8")
+    _ = git(repository, "add", ".")
+    _ = git(repository, "commit", "--quiet", "-m", "paths")
+    _ = git(repository, "mv", "src/paths.rs", "src/utils.rs")
+    result = check(repository)
+    assert result.returncode == 1
+    assert "catch-all module added in src/utils.rs" in result.stderr
+
+
+def test_approved_path_may_add_catch_all_module(repository: Path) -> None:
+    """The trusted escape-hatch allowlist can approve a specific path."""
+    _ = (repository / ".gate/escape-hatch-paths").write_text(
+        "src/adapter.rs\nsrc/utils.rs\n", encoding="utf-8"
+    )
+    _ = git(repository, "add", ".")
+    _ = git(repository, "commit", "--quiet", "-m", "approve")
+    _ = (repository / "src/utils.rs").write_text("//! Approved.\n", encoding="utf-8")
+    result = check(repository)
+    assert "catch-all module added" not in result.stderr
+
+
+@pytest.mark.parametrize(
+    "package", ["utils", "example-utils", "example_helpers", "example-common", "misc"]
+)
+def test_new_catch_all_package_rejected(repository: Path, package: str) -> None:
+    """A new package cannot be a grab-bag crate."""
+    member = repository / f"crates/{package}/Cargo.toml"
+    member.parent.mkdir(parents=True)
+    _ = member.write_text(
+        f'[package]\nname = "{package}"\n[lints]\nworkspace = true\n',
+        encoding="utf-8",
+    )
+    result = check(repository)
+    assert result.returncode == 1, result.stderr
+    assert f"catch-all package name in crates/{package}/Cargo.toml" in result.stderr
+
+
+@pytest.mark.parametrize("package", ["example-core", "commonmark", "shared-memory"])
+def test_concept_package_names_pass(repository: Path, package: str) -> None:
+    """Package names that merely contain a generic word stay allowed."""
+    member = repository / f"crates/{package}/Cargo.toml"
+    member.parent.mkdir(parents=True)
+    _ = member.write_text(
+        f'[package]\nname = "{package}"\n[lints]\nworkspace = true\n',
+        encoding="utf-8",
+    )
+    result = check(repository)
+    assert result.returncode == 0, result.stderr
+
+
+def test_existing_catch_all_package_may_change(repository: Path) -> None:
+    """An existing grab-bag package keeps its name through unrelated edits."""
+    member = repository / "crates/example-utils/Cargo.toml"
+    member.parent.mkdir(parents=True)
+    _ = member.write_text(
+        '[package]\nname = "example-utils"\n[lints]\nworkspace = true\n',
+        encoding="utf-8",
+    )
+    _ = git(repository, "add", ".")
+    _ = git(repository, "commit", "--quiet", "-m", "legacy package")
+    manifest = (
+        '[package]\nname = "example-utils"\nversion = "0.0.0"',
+        "[lints]\nworkspace = true\n",
+    )
+    _ = member.write_text("\n".join(manifest), encoding="utf-8")
+    result = check(repository)
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    "declaration",
+    [
+        "mod utils { pub fn f() {} }",
+        "pub(crate) mod helpers { }",
+        "mod r#misc { }",
+        "mod string_utilities;",
+    ],
+)
+def test_new_catch_all_module_declaration_rejected(
+    repository: Path, declaration: str
+) -> None:
+    """Inline and declared modules cannot dodge the file-name check."""
+    with (repository / "src/lib.rs").open("a", encoding="utf-8") as stream:
+        _ = stream.write(f"\n{declaration}\n")
+    result = check(repository)
+    assert result.returncode == 1, result.stderr
+    assert "catch-all module declared in src/lib.rs" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "declaration",
+    [
+        "#[cfg(test)]\nmod test_util { }",
+        "// mod utils { }",
+        'const NOTE: &str = "mod utils {}";',
+        "mod matches { }",
+    ],
+)
+def test_test_support_comments_and_concepts_pass(
+    repository: Path, declaration: str
+) -> None:
+    """Test support, comments, literals, and concept names are not catch-alls."""
+    with (repository / "src/lib.rs").open("a", encoding="utf-8") as stream:
+        _ = stream.write(f"\n{declaration}\n")
+    result = check(repository)
+    assert "catch-all module" not in result.stderr
+
+
+def test_existing_inline_catch_all_module_may_change(repository: Path) -> None:
+    """An inline grab-bag module that already existed is a retrofit, not new."""
+    file = repository / "src/lib.rs"
+    with file.open("a", encoding="utf-8") as stream:
+        _ = stream.write("\nmod utils {\n}\n")
+    _ = git(repository, "add", ".")
+    _ = git(repository, "commit", "--quiet", "-m", "legacy inline")
+    _ = file.write_text(
+        file.read_text(encoding="utf-8").replace(
+            "mod utils {\n}", "mod utils {\n    pub fn f() {}\n}"
+        ),
+        encoding="utf-8",
+    )
+    result = check(repository)
+    assert result.returncode == 0, result.stderr
+
+
+def test_new_catch_all_library_name_rejected(repository: Path) -> None:
+    """A concept package cannot rename its library target to a grab bag."""
+    member = repository / "crates/example-core/Cargo.toml"
+    member.parent.mkdir(parents=True)
+    manifest = (
+        '[package]\nname = "example-core"',
+        '[lib]\nname = "utils"',
+        "[lints]\nworkspace = true\n",
+    )
+    _ = member.write_text("\n".join(manifest), encoding="utf-8")
+    result = check(repository)
+    assert result.returncode == 1, result.stderr
+    assert "catch-all lib name in crates/example-core/Cargo.toml" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "name", ["src/utils2.rs", "src/helpers_v2.rs", "src/tests/utils.rs"]
+)
+def test_catch_all_evasions_rejected(repository: Path, name: str) -> None:
+    """Digit suffixes and in-source test directories do not evade the check."""
+    path = repository / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _ = path.write_text("//! Helpers.\n", encoding="utf-8")
+    result = check(repository)
+    assert result.returncode == 1, result.stderr
+    assert "catch-all module added" in result.stderr
+
+
+def test_catch_all_package_directory_rejected(repository: Path) -> None:
+    """A concept package name cannot hide a grab-bag crate directory."""
+    member = repository / "crates/utils/Cargo.toml"
+    member.parent.mkdir(parents=True)
+    _ = member.write_text(
+        '[package]\nname = "concept"\n[lints]\nworkspace = true\n', encoding="utf-8"
+    )
+    result = check(repository)
+    assert result.returncode == 1, result.stderr
+    assert "catch-all package directory in crates/utils/Cargo.toml" in result.stderr
+
+
+def test_macro_generated_catch_all_module_rejected(repository: Path) -> None:
+    """A macro that emits `mod $name` cannot launder a grab-bag module name."""
+    with (repository / "src/lib.rs").open("a", encoding="utf-8") as stream:
+        _ = stream.write(
+            "\nmacro_rules! module { ($n:ident) => { mod $n {} }; }\nmodule!(utils);\n"
+        )
+    result = check(repository)
+    assert result.returncode == 1, result.stderr
+    assert "catch-all module declared in src/lib.rs: utils" in result.stderr
