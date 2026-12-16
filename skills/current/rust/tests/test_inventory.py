@@ -110,7 +110,7 @@ def test_non_inventory_command_has_no_workspace_wrapper(inventory_tools: Path) -
 
 
 def inventory() -> dict[str, bool]:
-    """Read real Nextest 0.9.136 output recorded on Rust 1.99.1."""
+    """Read real Nextest 0.9.154 output recorded on Rust 1.100.1."""
     return PARSE(
         (ROOT / "tests/fixtures/inventory/nextest-base.json").read_text(
             encoding="utf-8"

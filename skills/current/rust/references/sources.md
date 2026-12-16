@@ -87,7 +87,7 @@ Read date: 2026-10-16. Status: read in full.
 - The source redirects to the canonical Clippy master index at https://clippy.rust-lang.org/master/index.html.
 - Deny groups require curated restriction additions; enabling all restriction lints introduces contradictory requirements.
 - `cfg_not_test`, `non_zero_suggestions`, and `ignore_without_reason` reinforce anti-gaming and domain-type policy after pinned-toolchain validation.
-- Master documentation can describe unreleased lints. The installed 1.99.1 lint inventory wins over the research log.
+- Master documentation can describe unreleased lints. The installed 1.100.1 lint inventory wins over the research log.
 - Broad public-enum and union-representation restriction additions are deliberately excluded; policy checks cover the required error and FFI cases.
 
 ### Clippy configuration
@@ -142,10 +142,12 @@ Read date: 2026-10-16. Status: read in full.
 ### Rust releases
 
 URL: https://github.com/rust-lang/rust/blob/master/RELEASES.md
-Read date: 2026-10-16. Status: read in full.
+Read date: 2026-12-16. Status: read in full through 1.100.1.
 
-- Release coverage in the reading log spans the relevant stable history through 1.99.1.
-- Rust 1.99.1's release date is 2026-10-15. The 2026-10-13 commit or manifest date is not its release date.
+- Release coverage in the reading log spans the relevant stable history through 1.100.1.
+- Rust 1.100.1's release date is 2026-11-27. The 2026-11-25 commit or manifest date is not its release date.
+- Rust 1.100 stabilized the never type, custom allocators, `str::trim_prefix` and `trim_suffix`, and `core::mem::DropGuard`, made `Infallible` an alias of `!`, and changed Cargo's intermediate build directory layout; tools locate artifacts through Cargo's JSON messages.
+- Cargo 1.100 added `[lints.cargo]` with a warn-by-default `cargo::unused_dependencies`. It skips `[dev-dependencies]` and reports only selected packages, so cargo-machete stays the unused-dependency gate.
 - Return-type notation is not stable in the pinned toolchain.
 - Stabilized `LazyLock`, `core::error::Error`, reasoned expectations, and raw-reference syntax replace older dependencies and unsafe idioms.
 
