@@ -659,7 +659,7 @@ def count_findings(added: list[str], removed: list[str]) -> list[str]:
     errors: list[str] = []
     for pattern, message in [
         (r"#\s*\[\s*(?:tokio::)?test\b", "net loss of #[test] functions"),
-        (r"\bassert(?:_eq|_ne)?!", "net loss of assertions"),
+        (r"\bassert(?:_eq|_ne|_matches)?!", "net loss of assertions"),
     ]:
         if sum(bool(re.search(pattern, line)) for line in removed) > sum(
             bool(re.search(pattern, line)) for line in added

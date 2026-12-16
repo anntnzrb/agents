@@ -1323,3 +1323,20 @@ def test_macro_generated_catch_all_module_rejected(repository: Path) -> None:
     result = check(repository)
     assert result.returncode == 1, result.stderr
     assert "catch-all module declared in src/lib.rs: utils" in result.stderr
+
+
+def test_assert_matches_counts_as_assertion(repository: Path) -> None:
+    """Moving to std's `assert_matches!` keeps the assertion count."""
+    file = repository / "src/lib.rs"
+    _ = file.write_text(
+        '#[test]\nfn check() { assert!(matches!(Some(1), Some(_)), "baseline"); }\n',
+        encoding="utf-8",
+    )
+    _ = git(repository, "add", ".")
+    _ = git(repository, "commit", "--quiet", "-m", "matches baseline")
+    _ = file.write_text(
+        '#[test]\nfn check() { assert_matches!(Some(1), Some(_), "baseline"); }\n',
+        encoding="utf-8",
+    )
+    result = check(repository)
+    assert "net loss of assertions" not in result.stderr, result.stderr
