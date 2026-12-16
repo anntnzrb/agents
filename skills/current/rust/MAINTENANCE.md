@@ -48,6 +48,7 @@ The table names each tool or crate the skill relies on and why. It records no cu
 | cargo-fuzz | Untrusted-input parsers | |
 | kani-verifier | Opt-in bounded proofs | |
 | Verus and vstd | Opt-in deductive proofs | |
+| diesel, diesel-async, diesel_migrations, diesel_cli | Default database access, migrations, and schema generation | |
 | loom | Custom synchronization | |
 | proptest | Parsers and invariants | |
 | bolero | Optional unified fuzz/property/proof harness | |
@@ -85,6 +86,7 @@ Verify each tool against upstream updates:
 - `cargo-nextest`: Verify `list --message-format json` shape: re-record `tests/fixtures/inventory/nextest-base.json` and rerun `tests/test_inventory.py`.
 - `cargo-machete`: Verify unused-dependency detection behavior across workspace manifests.
 - `zizmor`: Verify workflow linting against the complete workflow.
+- Diesel: Read `CHANGELOG.md` for renamed or removed DSL items, SQLite connection settings, and the accepted `libsqlite3-sys` range, then update `references/database.md`.
 - Kani: Read `CHANGELOG.md`, `docs/src/soundness.md`, and `kani_metadata/src/unstable.rs` for stabilized or removed `-Z` features and new soundness caveats, then update `references/formal-verification.md`.
 - Verus: Read the guide's `tcb.md`, `cargo_verus.md`, `erasure.md`, and `features.md`, and `rust_verify/src/config.rs` for `--no-cheating` scope changes, then update `references/formal-verification.md`.
 - GitHub Actions: Resolve release tags to full commit SHAs using the upstream GitHub API or `git ls-remote`, keep the tag comment, and run `zizmor` on `assets/ci.yml`.

@@ -6,6 +6,7 @@ Read before adding or updating crates, changing features, building a public libr
 
 - MUST inspect the exact version in `Cargo.lock` and read that version's docs or source before using its API. Test behavior changes as well as signature changes. [cargo check; self-check]
 - MUST justify each new crate: the standard library is inadequate, the crate is maintained, and its adoption and risk fit the task. [self-check]
+- MUST choose Diesel for relational database access, following [database.md](database.md). [self-check]
 - MUST prefer `std::sync::LazyLock` or `OnceLock` to `lazy_static` or `once_cell`, and `std::io::IsTerminal` to `atty`, in direct dependencies. Transitive use by maintained crates is acceptable. [cargo-deny std-replacements]
 - MUST use `default-features = false` and enable only needed features. Human-owned cargo-deny policy can additionally enforce default-feature and workspace-dependency constraints. [cargo-deny where configured; self-check]
 - MUST declare shared dependencies once under `[workspace.dependencies]` and inherit with `workspace = true` in members. [cargo metadata; self-check]

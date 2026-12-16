@@ -242,6 +242,19 @@ Read date: 2026-12-16. Status: user documentation under `docs/src`, `CHANGELOG.m
 - Contracts, loop contracts, stubbing, quantifiers, concrete playback, and autoharness are `-Z` unstable features (`kani_metadata/src/unstable.rs`). Symbolic-bound quantifiers need an SMT solver such as Z3.
 - `cargo install --locked kani-verifier` then `cargo kani setup` installs a pinned nightly under `~/.kani`, separate from the project toolchain. `#[kani::should_panic]` exists but conflicts with the zero-panic policy, and governance already rejects it.
 
+### Diesel
+
+URL: https://github.com/diesel-rs/diesel at commit 07ae7f46c14180bf90a840b236cf43c9c70b4afc (`diesel` 2.4.1, `diesel-async` 0.10.1)
+Read date: 2026-12-16. Status: README, `CHANGELOG.md` through 2.4.0, crate docs and feature flags in `diesel/src/lib.rs`, `sql_query` and `dsl::sql` docs, SQLite connection configuration and transactions, `diesel_migrations`, `diesel-async` README and `SyncConnectionWrapper`, Diesel CLI arguments and default `diesel.toml`, and print-schema snapshots read.
+
+- The `table!` schema lets the query DSL reject wrong columns, types, joins, and backend-specific SQL at compile time; `print-schema` generates it, and `--locked-schema` fails CI when a migration would change it.
+- `#[derive(Selectable)]` with `check_for_backend` checks model fields against the schema and shortens type errors (`diesel/src/lib.rs`).
+- `sql_query` and `dsl::sql` accept arbitrary SQL text; values stay safe only through `.bind::<SqlType, _>()`.
+- `diesel-async` moved into the Diesel repository and serves SQLite through `SyncConnectionWrapper`. Executing `BEGIN` as SQL text marks a connection broken for pools.
+- `embed_migrations!` ships migrations in the binary, and each migration runs in its own transaction unless `metadata.toml` sets `run_in_transaction = false`.
+- SQLite connections expose `immediate_transaction`, `set_foreign_keys_enabled`, `set_recommended_security_limits`, `set_defensive`, and WAL and busy-timeout configuration; `libsqlite3-sys` support extends to 0.41 in the unreleased changelog.
+- The `table!` expansion carries its own `allow` attributes for generated items, so the generated module may trip strict workspace lints.
+
 ### Verus
 
 URL: https://github.com/verus-lang/verus at commit 6e62e815b857ca4f1749e0bdad1b3af997f6ce33 (release 0.2026.12.13.c2ee748, `vstd` 0.0.0-2026-12-13-1030)

@@ -30,6 +30,12 @@ Maintainer reference. Each entry states the current decision, why it holds, and 
 - Why: Both tools let a proof pass vacuously or under hidden assumptions: over-constrained `kani::assume`, insufficient unwinding, disabled checks, `assume`, `external_body`, or a weakened specification. Verus' own LLM guidance reports that agents take these shortcuts when proofs get hard. A conditional reference keeps the always-loaded reads short.
 - Evidence: Kani `docs/src/soundness.md`, `verification-results.md`, and `faq.md`; Verus guide `tcb.md`, `verus-guarantees.md`, `erasure.md`, and `llmforverusproof.md`; revisions recorded in `references/sources.md`.
 
+### Diesel as the database default
+
+- Decision: Route relational database work through a conditional `references/database.md` that makes Diesel, with `diesel-async` for async code and `diesel_migrations` for schema changes, the default. Raw SQL stays a bound, commented escape hatch, and `format!`-built SQL is forbidden.
+- Why: Agents misspell columns and drift from the schema in SQL strings that compile and fail at runtime. Diesel moves those failures to compile time. SQLx is more downloaded but keeps SQL as text and needs a database or cached metadata at build time; SeaORM builds queries at runtime.
+- Evidence: Diesel README, crate docs, CLI, and migrations sources at the revision recorded in `references/sources.md`; crates.io download and dependency data read on 2026-12-16.
+
 ### Exact toolchain pin
 
 - Decision: Require an exact toolchain pin in `assets/rust-toolchain.toml`, treating the asset value as an example that repository maintainers configure.

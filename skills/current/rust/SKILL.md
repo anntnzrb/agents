@@ -24,6 +24,7 @@ MUST read every `Always` row in full before writing or reviewing code. MUST read
 | Soundness and foreign interfaces | [references/unsafe-and-ffi.md](references/unsafe-and-ffi.md) | Task or diff touches `unsafe`, `extern`, raw pointers, `#[repr]`, or FFI |
 | Scheduling and synchronization | [references/concurrency-and-async.md](references/concurrency-and-async.md) | Task or diff touches `async`, threads, locks, atomics, channels, or an async runtime |
 | Untrusted data and secrets | [references/security.md](references/security.md) | Code reads files, network, environment, arguments, or deserializes external input, or runs subprocesses |
+| SQL databases and ORM | [references/database.md](references/database.md) | Code talks to SQLite, PostgreSQL, MySQL, or MariaDB, or the diff touches Diesel, sqlx, rusqlite, SeaORM, or SQL text |
 | Cargo and supply chain | [references/dependencies.md](references/dependencies.md) | Diff changes dependencies, features, or publishing settings in a `Cargo.toml` |
 | Behavior-preserving ports | [references/porting.md](references/porting.md) | Task ports, translates, or rewrites code from another language into Rust |
 | Measured optimization | [references/performance.md](references/performance.md) | A benchmark or profile motivates the change |
@@ -68,6 +69,7 @@ MUST read every `Always` row in full before writing or reviewing code. MUST read
 - MUST NOT edit gate files without the user's request, delete or ignore tests, reduce assertions, or bypass hooks with `--no-verify`. [governance-check; repository rulesets; self-check]
 - MUST parse untrusted input into validated types at boundaries. Core logic receives those types. [self-check]
 - MUST verify APIs against locked-version documentation, including behavior changes that still compile. [cargo check; self-check]
+- MUST use Diesel's query DSL for relational database access. NEVER build SQL with `format!` or string concatenation; raw SQL is a bound, commented escape hatch (database.md). [self-check]
 
 ## Small examples
 
