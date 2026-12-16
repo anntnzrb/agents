@@ -28,6 +28,7 @@ Tern is closed source, updates itself, and its manual can disagree with its beha
 | The ACP hook catches `command claude`, and `tern plain claude` escapes | `agents.md` | In a disposable session, type each and read `tern process BLOCK --json` `foreground.argv` |
 | ACP chats get `CLAUDE_CODE_EXECUTABLE` and `CODEX_PATH` set to the typed command on `PATH` | `agents.md` | Put disposable `claude` and `codex` stubs first on the pane's `PATH`. Have each record its own path and only the named variable. Check `type -P` before testing the hook. |
 | Claude ACP adapter minimum Claude Code version | `agents.md` | `claude-cli.d.ts` in the bundled `claude-agent-acp` package under Tern's `agents/claude` directory |
+| `remote host-key` is read-only and reports legacy keys during the rotation, and old keys are refused from 2027-01-07 | `hosts-and-config.md` Remote hosts | `tern docs guide/remote`, sections "Serving this machine" and the host key rotation after it |
 | `?` lines and `tern ask QUESTION` go to omp | Rules, `agents.md` | `tern docs guides/shell`, section "Asking omp with `?`", without sending a question |
 
 ## Probe implementation
