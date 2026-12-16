@@ -157,8 +157,23 @@ STATUS: dict[str, Callable[[Json, list[str]], int]] = {
 }
 
 
+def help_page(argv: list[str]) -> int:
+    """Answer help or a manual listing; only `--help` adds the shared paragraph."""
+    words = [a for a in argv if a != "--help"]
+    print(f"usage: tern {' '.join(words)}")
+    print("  tern dev-usage line")
+    if "--help" in argv:
+        print("\nEvery command works on one window's sessions.")
+    return 0
+
+
 def dispatch(state: Json, argv: list[str]) -> int:
     """Answer one command line, printing JSON for the commands that do."""
+    if argv == ["docs", "--json"]:
+        print(json.dumps([{"path": "guide/remote", "title": "Remote"}]))
+        return 0
+    if "--help" in argv or argv[0] in {"help", "docs"}:
+        return help_page(argv)
     if handler := STATUS.get(argv[0]):
         return handler(state, argv)
     answer = PRINTING[argv[0]](state, argv)

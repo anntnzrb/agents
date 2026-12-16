@@ -83,4 +83,5 @@ uv run --script <skill-dir>/scripts/cli.py probe [--timeout SECONDS]
 | Every session, pane, wait, capture, layout, and event command | `references/panes.md` | Scripting beyond the two recipes above, or reading `--json` shapes |
 | Browser blocks | `references/browser.md` | Before opening or driving a page, choosing a profile, or managing browser extensions |
 | Agents in Tern | `references/agents.md` | Starting or reading a coding agent, ACP chats, OSC 7501 status, or `?` questions |
+| Updating this skill | `MAINTENANCE.md` | The user says Tern updated or asks to refresh this skill, or the probe reports drift |
 | Hosts, settings, plugins, manual, sources and scenarios | `references/hosts-and-config.md` | Another machine, file transfer, configuration, plugins, themes, profiling, `tern restart`, manual searches, Tern's source or issue tracker, filing a bug, `tern shot`, or `tern ctl` |

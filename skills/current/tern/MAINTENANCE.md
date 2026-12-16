@@ -37,17 +37,26 @@ Tern is closed source, updates itself, and its manual can disagree with its beha
 
 `scripts/cli.py` resolves Tern from `TERN_CLI` (a shell-quoted command line, used by the tests), then `TERN_EXE` (set by Tern in its panes), then `tern` on `PATH`. The documented expectations are constants in that file: `EXIT_CODE`, `HIDDEN_SIZE`, and `OSC_PROMPTS`. The default shell's prompt wait depends on the user's prompt, so it is reported without an expectation. `prompt_wait_usable` reports that observation because agents act on it.
 
+`surface` runs only read-only help commands. It prints `tern help`, each scripting command's `--help` without the shared boilerplate, the `tern help dev` usage lines, the manual page list, and a hash of every manual page. It creates no session. Add a new command to `SURFACE_COMMANDS` when you document it.
+
 The tests replace Tern with `tests/fakes/fake_tern.py`, which needs no running Tern.
 
 ## Update procedure
 
-1. Run `tern --version` and `uv run --script <skill-dir>/scripts/cli.py probe`.
-2. For each drifted check, confirm the new behavior by hand in a disposable session and read the matching `tern docs` page.
-3. Re-verify every fact in the table that the probe does not cover.
-4. Update the skill text and the constants in `scripts/cli.py` together, then the fake if its responses no longer match real output.
-5. Diff the manual for new commands: `tern help`, `tern remote --help`, and `tern browser --help` against the commands named in `references/`, and `tern docs` against the manual map in `references/hosts-and-config.md`.
-6. Record the verified build and environment only here. Mention a version in agent instructions only when it changes what to do.
-7. Run the checks below, then the probe against the real Tern.
+A request such as "Tern updated" is enough to start this procedure. Run it to completion without further prompts. Stop only for a step that needs the user, such as one the `SKILL.md` Rules reserve for them. Run all commands from the agents repository checkout.
+
+1. Run `tern --version`. If it matches the build in [Rule](#rule-verify-never-carry-forward) and the snapshot, report "already current" and stop.
+2. Run `uv run --script skills/current/tern/scripts/cli.py surface > /tmp/tern-surface.md`. Compare it with `diff -u skills/current/tern/references/surface-snapshot-*.md /tmp/tern-surface.md`. Every changed help line, new or removed command, flag, or manual page, and changed page hash is a lead.
+3. Run `uv run --script skills/current/tern/scripts/cli.py probe`. Each drifted check is a lead.
+4. Resolve each lead. Read the changed `tern docs` pages and help text. Confirm any behavior an agent would act on in a disposable `tern new session` that you kill afterwards. Then edit the files that state it:
+   - New capability an agent needs: add it to the routed reference. Add it to `SKILL.md` only when it changes a rule or the core recipe.
+   - Changed behavior: rewrite the statement and its row in the fact table.
+   - Removed command, flag, or page, or a stale claim: delete it from the skill, the manual map, and the fact table.
+   - Probe drift: update the constant in `scripts/cli.py`, the fake in `tests/fakes/` when real output changed shape, and the prose together.
+5. Re-verify every fact in the table that the probe does not cover, including the rows that point to GitHub. Do not carry a fact forward because its page did not change.
+6. Search the trackers for the new build. Run `gh issue list -R stencil-hq/tern-sdk --state all --search "VERSION"` with the version from `tern --version`. A reported regression in a documented behavior is a lead.
+7. Save the new snapshot as `skills/current/tern/references/surface-snapshot-YYYY-MM-DD.md` and delete the previous one. Update the verified build in [Rule](#rule-verify-never-carry-forward). Mention a version in agent instructions only when it changes what to do.
+8. Run the checks below, then the probe again. Both must pass. Report each lead and how you resolved it: added, rewritten, deleted, or verified unchanged.
 
 ## Checks
 

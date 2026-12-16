@@ -135,6 +135,34 @@ def test_failure_mid_probe_still_kills_the_session(fake: Fake) -> None:
     assert fake.recorded()["killed"] != []
 
 
+def test_surface_is_read_only_markdown(fake: Fake) -> None:
+    """`surface` records help text without touching sessions or boilerplate."""
+    result = subprocess.run(
+        [sys.executable, str(CLI), "surface"],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={
+            "PATH": "",
+            "TERN_CLI": shlex.join([sys.executable, str(FAKE)]),
+            "FAKE_TERN_STATE": str(fake.state),
+        },
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "## tern wait --help" in result.stdout
+    assert "usage: tern wait" in result.stdout
+    assert "tern 9.9.9 (abc1234)" in result.stdout
+    assert "Every command works on one window" not in result.stdout
+    assert " guide/remote\n" in result.stdout
+    read_only = [
+        call
+        for call in fake.calls()
+        if call[-1] == "--help" or call[0] in {"help", "docs", "--version"}
+    ]
+    assert read_only == fake.calls()
+
+
 def test_missing_tern_exits_127(tmp_path: Path) -> None:
     """No `TERN_CLI`, `TERN_EXE`, or `tern` on `PATH` is a missing tool."""
     result = subprocess.run(
