@@ -30,11 +30,8 @@ output is fenced as untrusted data, with terminal escape sequences and control b
 - `kill`: requires an ID; sends SIGTERM to the process group, then SIGKILL once the group exits or
   after three seconds.
 - `wait`: blocks without inference until the named job, or any unconsumed job, settles. Optional
-  `timeout` is in seconds, default 30, at most 120; on timeout it returns each job's runtime and
-  output size so the agent can re-judge it. It returns early when a user message is queued
-  (steering or follow-up); the jobs keep running. Pi exposes only whether a message is pending, not
-  its kind, and a follow-up stays hidden from the agent until the turn ends, so the result tells the
-  agent to end its turn rather than wait again. Cancellation does not consume a result.
+  `timeout` is in seconds, default 30, at most 270, just under a five-minute prompt cache lifetime;
+  on timeout it returns each job's runtime and output size so the agent can re-judge it, and tells
   an agent with nothing else to do to end its turn. It returns early when a steering message is
   queued; the jobs keep running. A follow-up does not end a wait: Pi holds it until the run settles,
   so waking for it would end every later wait at once. Pi exposes only whether any message is

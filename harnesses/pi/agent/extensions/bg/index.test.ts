@@ -238,6 +238,16 @@ test("a counted steer without a pending message does not end a wait", async () =
   expect(h.text(await h.jobs("wait", id))).toContain("drained");
 });
 test("a wait timeout tells an agent with nothing left to end its turn", async () => {
+  const h = load(); const id = h.id(await h.bash("exec sleep 20", true));
+  const text = h.text(await h.jobs("wait", id, { timeout: 0.05 }));
+  expect(text).toContain("timed out");
+  expect(text).toMatch(/end your turn/i);
+  await h.jobs("kill", id);
+});
+test("wait accepts timeouts up to 270 seconds", () => {
+  const { tools } = load();
+  expect(tools.get("jobs")!.parameters).toMatchObject({ properties: { timeout: { maximum: 270 } } });
+});
 // perl prints its own PID after leaving the job's process group; the pipe stays open on its stdout.
 const daemon = `perl -e 'use POSIX; setsid(); print "daemon $$\\n"; sleep 30' & sleep 0.2; echo shell-done`;
 // The daemon escapes every ownership boundary by design, so tests reap it by its unique command line.

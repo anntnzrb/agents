@@ -223,7 +223,7 @@ export default function bg(pi: ExtensionAPI) {
       "Bash commands still running after a few seconds move to the background and report their result automatically when they exit; use jobs list or jobs output to judge a running job and jobs kill to stop one that is slow, stuck, or no longer needed.",
       "Use jobs wait only when the next step needs a job result and no other work remains; it returns after 30 seconds by default with progress to re-judge, and early when the user sends a message.",
     ],
-    parameters: Type.Object({ action: StringEnum(["list", "output", "kill", "wait"] as const), id: Type.Optional(Type.String()), offset: Type.Optional(Type.Integer({ minimum: 0 })), timeout: Type.Optional(Type.Number({ minimum: 0, maximum: 120, description: "Seconds; default 30." })) }),
+    parameters: Type.Object({ action: StringEnum(["list", "output", "kill", "wait"] as const), id: Type.Optional(Type.String()), offset: Type.Optional(Type.Integer({ minimum: 0 })), timeout: Type.Optional(Type.Number({ minimum: 0, maximum: 270, description: "Seconds; default 30." })) }),
     async execute(_id, args, signal, _onUpdate, ctx) {
       if (signal?.aborted) throw new Error("aborted");
       const visible = [...jobs.values()].filter(j => j.background);
@@ -273,7 +273,7 @@ export default function bg(pi: ExtensionAPI) {
         if (settled === "message") return textResult("Stopped waiting: a steering message is queued and arrives after this result. If none appears, a queued follow-up arrives only when your turn ends: end your turn; do not call jobs wait again. Jobs continue running; results are delivered automatically.");
         if (!settled) {
           const states = await Promise.all(watched.map(async j => `${j.id}: ${status(j)}, ${await progress(j)}`));
-          return textResult(`Wait timed out; jobs continue running.\n${states.join("\n")}\nJudge whether each is progressing as it should; stop a stuck or wasteful one with jobs kill.`);
+          return textResult(`Wait timed out; jobs continue running.\n${states.join("\n")}\nJudge whether each is progressing as it should; stop a stuck or wasteful one with jobs kill. Nothing else left? End your turn: results and messages start your next one.`);
         }
         const result = await report(settled);
         if (signal?.aborted) throw new Error("aborted");
