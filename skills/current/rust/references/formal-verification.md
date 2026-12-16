@@ -19,7 +19,7 @@ Read when the task asks for proofs, or the repository contains `cfg(kani)`, `kan
 | Unsafe code paths that need a symbolic check across all inputs | Kani, plus Miri for aliasing |
 | Concrete counterexamples to turn into regression tests | Kani |
 | Properties for unbounded inputs, loop and type invariants, state machines, and optimized versus reference equivalence | Verus |
-| Data races and interleavings | loom; neither prover |
+| Data races and interleavings | loom, not either prover |
 
 - MUST default to Kani for bounded checks and escalate to Verus only when a bound cannot carry the claim. The tools are complementary; a project may use both. [self-check]
 - MUST keep Kani harnesses and Verus proofs on separate functions or modules unless a fixture in the project shows both tools accept the same item. [self-check]
@@ -29,7 +29,7 @@ Read when the task asks for proofs, or the repository contains `cfg(kani)`, `kan
 
 - MUST obtain a project decision before adding Kani or Verus to a repository that lacks them. Without one, report candidate targets and the property each would prove, and stop. [self-check]
 - MUST have a human declare `cfg(kani)` or `cfg(verus_only)` in the human-owned `unexpected_cfgs` check-cfg list and add any proof CI job. Report the needed change instead of editing lint tables. [unexpected_cfgs; governance-check]
-- MUST keep the prover toolchains out of `rust-toolchain.toml`. Kani installs its own pinned nightly; Verus requires the Rust version its release pins. [self-check]
+- MUST keep the prover toolchains out of `rust-toolchain.toml`. Kani installs its own pinned nightly. Verus requires the Rust version its release pins. [self-check]
 - MUST pin exact prover versions: `cargo install --locked kani-verifier --version <X>` then `cargo kani setup`, and a Verus release whose `vstd` version matches exactly. [Kani; cargo-verus]
 
 ## Specifications
@@ -45,7 +45,7 @@ Read when the task asks for proofs, or the repository contains `cfg(kani)`, `kan
 - MUST give each harness that reaches a loop an explicit `#[kani::unwind(N)]`. N is the maximum iteration count plus one. NEVER pass `--no-unwinding-checks`; a result holds only when every unwinding assertion passes. [Kani]
 - MUST state each bound in the harness name or doc comment and report it as a limit of the claim. Check more than one bound when the code branches on size. [self-check]
 - MUST guard every `kani::assume`, `kani::any_where`, and bounded input with a `kani::cover!` that is `SATISFIED`. Treat `UNREACHABLE` assertions and unsatisfied covers as vacuous until explained. Use `cargo kani --coverage -Z source-coverage` to find over-constrained harnesses. [Kani]
-- NEVER use `#[kani::should_panic]`; the zero-panic policy applies to proof harnesses. [governance-check]
+- NEVER use `#[kani::should_panic]`. The zero-panic policy applies to proof harnesses. [governance-check]
 - NEVER pass `--no-default-checks`, `--no-memory-safety-checks`, `--no-overflow-checks`, `--no-undefined-function-checks`, `--prove-safety-only`, or `-Z restrict-vtable` in proof runs. They narrow the checked property or are unsound. [Kani; self-check]
 - MUST treat `-Z` features (function and loop contracts, stubbing, quantifiers, concrete playback, autoharness) as unstable. Use them only when the project already enables them, and treat every `#[kani::stub]` as an assumption to report. Run quantifiers with symbolic bounds under `#[kani::solver(z3)]`. [Kani]
 - MUST convert each failing counterexample into an ordinary deterministic regression test with the concrete values. `-Z concrete-playback --concrete-playback=print` prints them. [Kani; cargo test]
@@ -53,15 +53,15 @@ Read when the task asks for proofs, or the repository contains `cfg(kani)`, `kan
 
 ## Verus
 
-- MUST know that Verus verifies only code inside `verus!` or annotated with `#[verus_spec]` or `#[verus_verify]`; everything else is unchecked. Prefer `#[verus_spec]` on existing executable functions to keep native Rust syntax, and `verus!` for spec and proof functions. [Verus]
+- Verus verifies only code inside `verus!` or annotated with `#[verus_spec]` or `#[verus_verify]`. Everything else is unchecked. SHOULD use `#[verus_spec]` on existing executable functions to keep native Rust syntax, and `verus!` for spec and proof functions. [Verus]
 - MUST run proofs with `--no-cheating` forwarded to the selected crates only: `cargo verus verify --fwd-verus-args-to roots -- --no-cheating`. It rejects `assume`, `admit`, `external_body`, and `assume_specification` outside `#[verus::trusted]` code and rejects flags that skip checks. The default forwards Verus arguments to every verified crate, including dependencies such as `vstd`. [Verus]
-- MUST run the full `cargo verus verify` before reporting; `cargo verus focus` skips re-verifying dependencies. [Verus]
+- MUST run the full `cargo verus verify` before reporting. `cargo verus focus` skips re-verifying dependencies. [Verus]
 - MUST confine trusted assumptions to small modules marked `#[verus::trusted]` and list each one in the report. NEVER add `#[verus::trusted]`, `external_body`, or `assume_specification` to make a proof pass. [Verus; self-check]
 - MUST guard only `use` statements and configuration attributes with `cfg(verus_only)`. Conditional executable code lets verified and compiled behavior diverge. [Verus; self-check]
 - MUST NOT enable the `vstd` `allow_panic` feature. `vstd` then requires every panic to be provably unreachable, matching the zero-panic policy. [Verus]
 - MUST run with `-V check-api-safety` when public APIs that unverified callers use carry `requires` clauses. Prefer `ensures P ==> Q` or a checked wrapper over preconditions on public items. [Verus]
 - MUST keep verification fast: split proofs, use `assert ... by`, and fix triggers before raising `--rlimit`. NEVER set `--rlimit` high or infinite to force a slow proof through. [Verus; self-check]
-- MUST check feature support before choosing Verus: async, I/O, user `Drop`, `Debug`, function pointers, `Pin`, and standard-library locks are unsupported, and `vstd` specs target the Verus-pinned Rust version. [Verus]
+- MUST check feature support before choosing Verus. Verus does not support async, I/O, user `Drop`, `Debug`, function pointers, `Pin`, or standard-library locks. `vstd` specs target the Rust version that Verus pins. [Verus]
 
 ## Report
 
