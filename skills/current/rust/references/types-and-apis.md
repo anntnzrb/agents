@@ -80,6 +80,7 @@ Every new project uses one layout, from its first crate. Existing repositories k
 - MUST use the root manifest shape of tests/fixtures/good; the root holds no `[package]`. [cargo metadata; self-check]
 - MUST put each crate in flat `crates/<package-name>/`, so the directory name equals the package name. [cargo metadata; self-check]
 - MUST keep domain logic and parsing in sans-I/O `<project>-core` with `#![forbid(unsafe_code)]`. Generic I/O utilities accept `Read` or `Write` rather than a concrete file. [unsafe_code; self-check]
+- MUST check that `cargo tree --locked -e normal -p <project>-core` lists no async runtime, HTTP client, database driver, or platform binding, and that the core never calls `std::fs`, `std::net`, `std::process`, or `std::env`. [cargo tree; self-check]
 - MUST keep `src/main.rs` thin: parse input, call libraries, and map results to exit codes. Logic in a binary target is unreachable from integration tests and doctests. [self-check]
 - MUST confine unsafe to `<project>-ffi`, plus `<project>-sys` raw declarations when no maintained bindings exist. Every other crate uses `#![forbid(unsafe_code)]`. [unsafe_code; governance-check]
 - MUST add a crate only for a real boundary: a binary beside the core, FFI, or a second entry point. A library-only project is one crate, `crates/<project>/`, held to the core rules. [self-check]
