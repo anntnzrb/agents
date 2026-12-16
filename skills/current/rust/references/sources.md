@@ -397,7 +397,7 @@ Choose an example by the failure it prevents. Follow each link to the reviewed r
 ### rust-lang/rust-analyzer
 
 URL: https://github.com/rust-lang/rust-analyzer
-Inspected: 2026-10-17 at commit 70e0c46be740a471bcc95f2be290f4bbfdcffd87.
+Inspected: 2026-12-16 at commit db130ae0da07ba15026514812b6110f71eeb2b2b. `xtask/src/tidy.rs` unchanged since 2026-10-17.
 
 - Never add `#[should_panic]` tests; non-test code does not panic, so tests assert `Result` and `Option` values.
 - Add check-mode tests for generated code that fail when generated output is stale.
@@ -406,7 +406,7 @@ Inspected: 2026-10-17 at commit 70e0c46be740a471bcc95f2be290f4bbfdcffd87.
 ### astral-sh/uv
 
 URL: https://github.com/astral-sh/uv
-Inspected: 2026-10-17 at commit 00c97356501aafa781b287d38feffe17f0dfa71f.
+Inspected: 2026-12-16 at commit bd7d9e230dc8ebb521262766f2d1ed43cdf8d476. Lint tables and `.cargo/deny.toml` unchanged; `clippy.toml` added project identifiers only.
 
 - Include the path in file-system errors through `fs-err` or explicit context.
 - Redact credentials in URLs and secrets in `Debug`, `Display`, and logs.
@@ -415,7 +415,7 @@ Inspected: 2026-10-17 at commit 00c97356501aafa781b287d38feffe17f0dfa71f.
 ### astral-sh/ruff
 
 URL: https://github.com/astral-sh/ruff
-Inspected: 2026-10-17 at commit 8d122c1fd2b8f16d494ff8a8f8ee6f264bba7ceb.
+Inspected: 2026-12-16 at commit c5c13cf103163f2a53aaa161e23717678a09f10b. Added `[workspace.lints.cargo]` allowing `redundant_homepage` for PyPI metadata; `clippy.toml` and `.cargo/deny.toml` changed project-specific entries only.
 
 - Include the path in file-system errors through `fs-err` or explicit context.
 - Redact credentials in URLs and secrets in `Debug`, `Display`, and logs.
@@ -424,7 +424,7 @@ Inspected: 2026-10-17 at commit 8d122c1fd2b8f16d494ff8a8f8ee6f264bba7ceb.
 ### tokio-rs/tokio
 
 URL: https://github.com/tokio-rs/tokio
-Inspected: 2026-10-17 at commit cdd9dae3aa5056e23dc4d5bc4f852ab8fbf27aff.
+Inspected: 2026-12-16 at commit c0187b1b035d88c25f42d1fc3e60011791ad8196. Miri flags unchanged since 2026-10-17.
 
 - Run Miri with `-Zmiri-disable-isolation -Zmiri-strict-provenance` and exclude tests calling foreign code with `#[cfg_attr(miri, ignore = "<reason>")]`.
 - Assert intended `!Send` or `!Sync` contracts at compile time, for example with static assertions.
@@ -433,7 +433,7 @@ Inspected: 2026-10-17 at commit cdd9dae3aa5056e23dc4d5bc4f852ab8fbf27aff.
 ### rustls/rustls
 
 URL: https://github.com/rustls/rustls
-Inspected: 2026-10-17 at commit bb2165fa87ef23fb7d12a28c086f078b4f5d412a.
+Inspected: 2026-12-16 at commit 8f38b3d3af9c68af3edef58678f1d9086b597594. The `danger` APIs remain explicitly named.
 
 - Put options and constructors that weaken verification behind an explicitly named `dangerous` API.
 - Require callers to opt into verification bypasses explicitly at each call site rather than providing silent fallbacks.
@@ -441,7 +441,7 @@ Inspected: 2026-10-17 at commit bb2165fa87ef23fb7d12a28c086f078b4f5d412a.
 ### BurntSushi/ripgrep
 
 URL: https://github.com/BurntSushi/ripgrep
-Inspected: 2026-10-17 at commit 3fce3b5bb0236da2df6d99672afb8a719642eca7.
+Inspected: 2026-12-16 at commit 3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f. `crates/core/main.rs` still treats `BrokenPipe` as success.
 
 - Treat `io::ErrorKind::BrokenPipe` on standard output as success in command-line binaries.
 - Confine `anyhow` error handling to application entrypoints, keeping library APIs strictly on concrete typed errors.
