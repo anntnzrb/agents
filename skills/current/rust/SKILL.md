@@ -69,7 +69,7 @@ MUST read every `Always` row in full before writing or reviewing code. MUST read
 - MUST NOT edit gate files without the user's request, delete or ignore tests, reduce assertions, or bypass hooks with `--no-verify`. [governance-check; repository rulesets; self-check]
 - MUST parse untrusted input into validated types at boundaries. Core logic receives those types. [self-check]
 - MUST verify APIs against locked-version documentation, including behavior changes that still compile. [cargo check; self-check]
-- MUST use Diesel's query DSL for relational database access. NEVER build SQL with `format!` or string concatenation; raw SQL is a bound, commented escape hatch (database.md). [self-check]
+- MUST use Diesel's query DSL for relational database access. NEVER build SQL with `format!` or string concatenation. Raw SQL is a bound, commented escape hatch (database.md). [self-check]
 
 ## Small examples
 
