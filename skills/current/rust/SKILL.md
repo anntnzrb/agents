@@ -27,6 +27,7 @@ MUST read every `Always` row in full before writing or reviewing code. MUST read
 | Cargo and supply chain | [references/dependencies.md](references/dependencies.md) | Diff changes dependencies, features, or publishing settings in a `Cargo.toml` |
 | Behavior-preserving ports | [references/porting.md](references/porting.md) | Task ports, translates, or rewrites code from another language into Rust |
 | Measured optimization | [references/performance.md](references/performance.md) | A benchmark or profile motivates the change |
+| Kani and Verus proofs | [references/formal-verification.md](references/formal-verification.md) | Task asks for proofs, or the repository contains `cfg(kani)`, `kani::`, `verus!`, `#[verus_spec]`, `vstd`, or Kani or Verus package metadata |
 | Reading evidence and policy overrides | [references/sources.md](references/sources.md) | Only to check provenance or resolve conflicting guidance; not a coding read |
 | Gate templates | [assets/](assets/) | Creating a Rust project, or the user asks to install, copy, or scaffold gates |
 

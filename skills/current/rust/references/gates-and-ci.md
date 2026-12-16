@@ -148,14 +148,12 @@ The agent audits and fixes Rust code. Protected configuration changes only when 
 | Miri | Any pure-Rust unsafe path Miri can execute | `cargo +nightly miri test` |
 | loom | Custom synchronization or atomics | `RUSTFLAGS="--cfg loom" cargo test --release` against loom-specific tests |
 | Kani | Small critical arithmetic, parsers, or unsafe structures need bounded proofs | `cargo kani`, or `cargo kani --tests` for harnesses using dev-dependencies |
-| Verus or Creusot | Project explicitly funds full functional correctness proofs | Project-specific proof command |
+| Verus | Unbounded functional correctness, invariants, or reference equivalence | `cargo verus verify --fwd-verus-args-to roots -- --no-cheating` |
 | cargo-fuzz | Untrusted-input parsers | `cargo +nightly fuzz run <target> -- -max_total_time=300` |
 | Sanitizers | Native C or C++ linked through FFI | `RUSTFLAGS="-Zsanitizer=address" cargo +nightly test` on a supported configured target |
 | ThreadSanitizer | Native races require runtime instrumentation | Project-configured nightly TSan command |
 
-- MUST use Miri for executable unsafe paths and loom for custom synchronization. Kani and full proof systems require a project decision. [Miri; loom; self-check]
-- MUST gate Kani harnesses under `#[cfg(kani)]`, declare the custom cfg through human-owned `unexpected_cfgs` configuration, and provide explicit `#[kani::unwind(N)]` loop bounds. [Kani; cargo check; self-check]
-- MUST examine Kani assumptions and unwind bounds for vacuous or incomplete proofs. Use concrete counterexamples to add regression tests. [Kani; cargo test; self-check]
+- MUST use Miri for executable unsafe paths and loom for custom synchronization. Kani and Verus require a project decision; follow [formal-verification.md](formal-verification.md) for both. [Miri; loom; self-check]
 - MUST keep model-checking and sanitizer flags local to their verification jobs. These flags are not permission to override normal gates. [CI; self-check]
 - MUST have a human configure optional library MSRV and semver jobs, feature powersets, no-std target builds, coverage floors, scheduled fuzzing, and runner hardening when relevant. [CI; self-check]
 - MUST treat coverage as a floor alongside mutation results. NEVER trade surviving mutants for a higher coverage number. [cargo llvm-cov; cargo-mutants]

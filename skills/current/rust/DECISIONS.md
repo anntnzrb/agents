@@ -24,6 +24,12 @@ Maintainer reference. Each entry states the current decision, why it holds, and 
 - Why: The threat is an agent weakening its own judge to get green, not a user-requested installation. A human-only rule made agents refuse explicit scaffold requests, even when the skill author gave the instruction.
 - Evidence: Agent transcripts that refused to copy assets into a new workspace; `assets/governance-check.py` still rejects gate-file changes in the reviewed diff, so the installation commit becomes the trusted base.
 
+### Kani by default, Verus by escalation
+
+- Decision: Route proof work through a conditional `references/formal-verification.md`. Kani is the default for bounded checks, Verus is the escalation for unbounded properties, and both may coexist on separate items. Adoption stays a project decision; agents report candidates without one. Proof runs keep every default check, use `--no-cheating` for Verus, and reject `#[kani::should_panic]`.
+- Why: Both tools let a proof pass vacuously or under hidden assumptions: over-constrained `kani::assume`, insufficient unwinding, disabled checks, `assume`, `external_body`, or a weakened specification. Verus' own LLM guidance reports that agents take these shortcuts when proofs get hard. A conditional reference keeps the always-loaded reads short.
+- Evidence: Kani `docs/src/soundness.md`, `verification-results.md`, and `faq.md`; Verus guide `tcb.md`, `verus-guarantees.md`, `erasure.md`, and `llmforverusproof.md`; revisions recorded in `references/sources.md`.
+
 ### Exact toolchain pin
 
 - Decision: Require an exact toolchain pin in `assets/rust-toolchain.toml`, treating the asset value as an example that repository maintainers configure.

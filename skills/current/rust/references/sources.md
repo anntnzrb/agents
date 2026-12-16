@@ -232,13 +232,28 @@ Read date: 2026-10-16. Status: read in full.
 
 ### Kani
 
-URL: https://github.com/model-checking/kani
-Read date: 2026-10-16. Status: read in full.
+URL: https://github.com/model-checking/kani at commit 43434091158fb9abbcd9ab218bd9b048098b5996 (release 0.68.0)
+Read date: 2026-12-16. Status: user documentation under `docs/src`, `CHANGELOG.md`, `AGENTS.md`, and the driver argument and unstable-feature definitions read.
 
-- Bounded proof harnesses complement tests for small critical logic.
-- `#[cfg(kani)]` separates proofs from normal builds, and custom cfg declarations require compatible human-owned lint configuration.
-- Explicit unwind bounds and reviewed assumptions prevent incomplete or vacuous verification claims.
-- Harnesses using dev-dependencies run through `cargo kani --tests`, and concrete counterexamples can become regression tests.
+- Bounded proof harnesses complement tests for small critical logic. Results hold only when every unwinding assertion passes (`docs/src/soundness.md`).
+- `#[cfg(kani)]` separates proofs from normal builds, including harnesses under `tests/`, and `cfg(kani)` needs a check-cfg declaration (`docs/src/usage.md`).
+- `SUCCESS` can be vacuous; `UNREACHABLE` checks and unsatisfiable or unreachable `kani::cover` results expose over-constrained harnesses, and source coverage finds them (`docs/src/verification-results.md`, `docs/src/faq.md`).
+- Kani does not check aliasing, data races, or invalid values by default, analyzes concurrent code as sequential, and treats `--restrict-vtable` as a known soundness issue, so Miri and loom remain required.
+- Contracts, loop contracts, stubbing, quantifiers, concrete playback, and autoharness are `-Z` unstable features (`kani_metadata/src/unstable.rs`). Symbolic-bound quantifiers need an SMT solver such as Z3.
+- `cargo install --locked kani-verifier` then `cargo kani setup` installs a pinned nightly under `~/.kani`, separate from the project toolchain. `#[kani::should_panic]` exists but conflicts with the zero-panic policy, and governance already rejects it.
+
+### Verus
+
+URL: https://github.com/verus-lang/verus at commit 6e62e815b857ca4f1749e0bdad1b3af997f6ce33 (release 0.2026.12.13.c2ee748, `vstd` 0.0.0-2026-12-13-1030)
+Read date: 2026-12-16. Status: README, INSTALL, CONTRIBUTING, the guide chapters on guarantees, trusted code, project setup, erasure, attribute syntax, feature support, integers, overflow, debugging, and LLM use, plus `rust_verify` configuration and `cargo-verus` sources read.
+
+- Verus checks only code inside `verus!` or under `#[verus_spec]` and `#[verus_verify]`, and the guarantee is only as strong as the specification (`verus-guarantees.md`).
+- `--no-cheating` rejects `assume`, `admit`, `external_body`, and `assume_specification` outside `#[verus::trusted]` code, and rejects flags that skip checks (`tcb.md`, `rust_verify/src/config.rs`).
+- `cfg(verus_only)` may guard only imports and configuration attributes; conditional executable code verifies one behavior and compiles another (`erasure.md`).
+- `vstd` requires panics to be provably unreachable unless the `allow_panic` feature is enabled (`vstd/pervasive.rs`).
+- `cargo verus` forwards arguments after `--` to all verified crates by default and to roots with `--fwd-verus-args-to roots`; `focus` skips dependency re-verification (`cargo_verus.md`, `cargo-verus/src/cli.rs`).
+- Verus pins its own Rust release, `vstd` versions must match the Verus release exactly, and async, I/O, user `Drop`, `Debug`, function pointers, `Pin`, and standard-library locks are unsupported (`features.md`).
+- Verus' own LLM guidance requires a cheat checker because agents add assumptions, change specifications, or raise resource limits to force proofs (`llmforverusproof.md`).
 
 ## Books and essays
 
