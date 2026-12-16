@@ -84,6 +84,12 @@ export default function bg(pi: ExtensionAPI) {
   let shutdown: Promise<void> | undefined;
   let starting = 0;
   let reaper: ChildProcess | undefined;
+  // Steering typed since the current turn began. Pi reports only whether any message is pending, and a
+  // follow-up stays parked until the run settles, so waking a wait for one would end every later wait.
+  let steers = 0;
+  pi.on("input", event => { if (event.streamingBehavior === "steer") steers++; });
+  // Pi folds queued steering into the next turn, so a count from before it is spent.
+  pi.on("turn_start", () => { steers = 0; });
   // Tags every job so the reaper also finds processes that left the job's group.
   const owner = `${process.pid}-${Date.now().toString(36)}`;
   const settings = () => {
@@ -260,10 +266,11 @@ export default function bg(pi: ExtensionAPI) {
       watched.forEach(j => { j.watchers++; });
       try {
         let poll: ReturnType<typeof setInterval> | undefined;
-        const message = new Promise<"message">(resolve => { poll = setInterval(() => { if (ctx.hasPendingMessages?.()) resolve("message"); }, 200); });
+        const message = new Promise<"message">(resolve => { poll = setInterval(() => { if (steers > 0 && ctx.hasPendingMessages?.()) resolve("message"); }, 200); });
         const settled = await race(Promise.race([...watched.map(j => j.done.then(() => j)), message]), (args.timeout ?? 30) * 1000, signal).finally(() => clearInterval(poll));
-        // Pi reports steering and follow-ups alike; a follow-up stays hidden until the turn ends.
-        if (settled === "message") return textResult("Stopped waiting: a user message is queued. If it does not appear after this result, it is a follow-up that arrives only when your turn ends: finish your current step and end your turn; do not call jobs wait again. Jobs continue running; results are delivered automatically.");
+        // The steer arrives right after this result. Should the count ever misjudge a follow-up as a steer,
+        // the fallback sentence keeps the agent from waiting again on a message it cannot see yet.
+        if (settled === "message") return textResult("Stopped waiting: a steering message is queued and arrives after this result. If none appears, a queued follow-up arrives only when your turn ends: end your turn; do not call jobs wait again. Jobs continue running; results are delivered automatically.");
         if (!settled) {
           const states = await Promise.all(watched.map(async j => `${j.id}: ${status(j)}, ${await progress(j)}`));
           return textResult(`Wait timed out; jobs continue running.\n${states.join("\n")}\nJudge whether each is progressing as it should; stop a stuck or wasteful one with jobs kill.`);

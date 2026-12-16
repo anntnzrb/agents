@@ -35,6 +35,13 @@ output is fenced as untrusted data, with terminal escape sequences and control b
   (steering or follow-up); the jobs keep running. Pi exposes only whether a message is pending, not
   its kind, and a follow-up stays hidden from the agent until the turn ends, so the result tells the
   agent to end its turn rather than wait again. Cancellation does not consume a result.
+  an agent with nothing else to do to end its turn. It returns early when a steering message is
+  queued; the jobs keep running. A follow-up does not end a wait: Pi holds it until the run settles,
+  so waking for it would end every later wait at once. Pi exposes only whether any message is
+  pending, so the extension counts steering from the `input` event's `streamingBehavior` and
+  resets the count at each `turn_start`, when Pi folds queued steering into the turn. A wait ends
+  early only while that count is positive and a message is pending. Cancellation does not consume a
+  result.
 
 Each result reaches the agent once: a result returned by `wait`, or a job stopped with `kill`, is
 not also delivered automatically, and `wait` on an already delivered job returns a short notice

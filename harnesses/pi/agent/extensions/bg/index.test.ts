@@ -22,11 +22,11 @@ function load(settings: Record<string, unknown> | null = {}, mode = "rpc", hasUI
   const tools = new Map<string, ToolDefinition>();
   const messages: Array<{ content: string; options: unknown }> = [];
   let shutdown = async () => {};
-  const handlers = new Map<string, () => unknown>();
+  const handlers = new Map<string, (event?: unknown) => unknown>();
   bg({
     getSettings: () => (settings === null ? {} : { bg: { thresholdMs: 40, maxJobMs: 5000, ...settings } }),
     registerTool: (tool: ToolDefinition) => tools.set(tool.name, tool),
-    on: (name: string, callback: () => Promise<void>) => { handlers.set(name, callback); if (name === "session_shutdown") shutdown = callback; },
+    on: (name: string, callback: (event?: unknown) => Promise<void>) => { handlers.set(name, callback); if (name === "session_shutdown") shutdown = callback; },
     sendMessage: (message: { content: string }, options: unknown) => messages.push({ content: message.content, options }),
   } as unknown as ExtensionAPI);
   cleanups.push(() => shutdown());
@@ -37,8 +37,10 @@ function load(settings: Record<string, unknown> | null = {}, mode = "rpc", hasUI
   const jobs = (action: string, id?: string, extra = {}, signal?: AbortSignal) => run("jobs", { action, id, ...extra }, signal);
   const text = (r: Awaited<ReturnType<typeof run>>) => r.content.map(c => c.type === "text" ? c.text : "").join("");
   const id = (r: Awaited<ReturnType<typeof run>>) => text(r).match(/bg-\d+/)![0];
-  const emit = async (name: string) => { await handlers.get(name)?.(); };
-  return { tools, run, bash, jobs, text, id, messages, emit, pending, shutdown: () => shutdown() };
+  const emit = async (name: string, event: unknown = { type: name }) => { await handlers.get(name)?.(event); };
+  // Queues a user message as Pi does: the input event names its delivery, then the queue holds it.
+  const queue = async (streamingBehavior: "steer" | "followUp") => { await emit("input", { type: "input", text: "hi", source: "interactive", streamingBehavior }); pending.value = true; };
+  return { tools, run, bash, jobs, text, id, messages, emit, queue, pending, shutdown: () => shutdown() };
 }
 
 test("jobs exposes actions as a provider-compatible string enum", () => {
@@ -210,17 +212,32 @@ test("a job stopped with jobs kill is not delivered", async () => {
   await h.jobs("kill", id); await pause(1500);
   expect(h.messages).toHaveLength(0);
 });
-test("wait returns as soon as a user message is queued", async () => {
+test("wait returns as soon as a steering message is queued", async () => {
   const h = load(); const id = h.id(await h.bash("exec sleep 20", true));
-  const start = Date.now(); setTimeout(() => { h.pending.value = true; }, 300);
+  const start = Date.now(); setTimeout(() => { void h.queue("steer"); }, 300);
   const text = h.text(await h.jobs("wait", id));
   expect(Date.now() - start).toBeLessThan(2000);
-  // A follow-up stays hidden until the turn ends, so the result must say to end it, not to wait again.
-  expect(text).toContain("queued");
-  expect(text).toContain("end your turn");
-  expect(text).toContain("do not call jobs wait again");
+  expect(text).toContain("steering message");
   await h.jobs("kill", id);
 });
+test("a queued follow-up does not end a wait, so it arrives when the turn ends", async () => {
+  const h = load(); const id = h.id(await h.bash("sleep 0.6; echo done", true));
+  await h.queue("followUp");
+  expect(h.text(await h.jobs("wait", id))).toContain("done");
+});
+test("a steer counted before the current turn no longer ends a wait", async () => {
+  const h = load(); await h.queue("steer");
+  // Pi delivers queued steering into the next turn; a follow-up still pending must not inherit the wake.
+  await h.emit("turn_start");
+  const id = h.id(await h.bash("sleep 0.6; echo later", true));
+  expect(h.text(await h.jobs("wait", id))).toContain("later");
+});
+test("a counted steer without a pending message does not end a wait", async () => {
+  const h = load(); await h.queue("steer"); h.pending.value = false;
+  const id = h.id(await h.bash("sleep 0.6; echo drained", true));
+  expect(h.text(await h.jobs("wait", id))).toContain("drained");
+});
+test("a wait timeout tells an agent with nothing left to end its turn", async () => {
 // perl prints its own PID after leaving the job's process group; the pipe stays open on its stdout.
 const daemon = `perl -e 'use POSIX; setsid(); print "daemon $$\\n"; sleep 30' & sleep 0.2; echo shell-done`;
 // The daemon escapes every ownership boundary by design, so tests reap it by its unique command line.
