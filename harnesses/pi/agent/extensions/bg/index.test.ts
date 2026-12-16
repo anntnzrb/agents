@@ -213,8 +213,12 @@ test("a job stopped with jobs kill is not delivered", async () => {
 test("wait returns as soon as a user message is queued", async () => {
   const h = load(); const id = h.id(await h.bash("exec sleep 20", true));
   const start = Date.now(); setTimeout(() => { h.pending.value = true; }, 300);
-  expect(h.text(await h.jobs("wait", id))).toContain("new user message");
+  const text = h.text(await h.jobs("wait", id));
   expect(Date.now() - start).toBeLessThan(2000);
+  // A follow-up stays hidden until the turn ends, so the result must say to end it, not to wait again.
+  expect(text).toContain("queued");
+  expect(text).toContain("end your turn");
+  expect(text).toContain("do not call jobs wait again");
   await h.jobs("kill", id);
 });
 // perl prints its own PID after leaving the job's process group; the pipe stays open on its stdout.

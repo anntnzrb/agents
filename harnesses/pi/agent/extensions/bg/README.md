@@ -32,7 +32,9 @@ output is fenced as untrusted data, with terminal escape sequences and control b
 - `wait`: blocks without inference until the named job, or any unconsumed job, settles. Optional
   `timeout` is in seconds, default 30, at most 120; on timeout it returns each job's runtime and
   output size so the agent can re-judge it. It returns early when a user message is queued
-  (steering or follow-up); the jobs keep running. Cancellation does not consume a result.
+  (steering or follow-up); the jobs keep running. Pi exposes only whether a message is pending, not
+  its kind, and a follow-up stays hidden from the agent until the turn ends, so the result tells the
+  agent to end its turn rather than wait again. Cancellation does not consume a result.
 
 Each result reaches the agent once: a result returned by `wait`, or a job stopped with `kill`, is
 not also delivered automatically, and `wait` on an already delivered job returns a short notice

@@ -262,7 +262,8 @@ export default function bg(pi: ExtensionAPI) {
         let poll: ReturnType<typeof setInterval> | undefined;
         const message = new Promise<"message">(resolve => { poll = setInterval(() => { if (ctx.hasPendingMessages?.()) resolve("message"); }, 200); });
         const settled = await race(Promise.race([...watched.map(j => j.done.then(() => j)), message]), (args.timeout ?? 30) * 1000, signal).finally(() => clearInterval(poll));
-        if (settled === "message") return textResult("Stopped waiting: a new user message is queued. Jobs continue running; results are delivered automatically.");
+        // Pi reports steering and follow-ups alike; a follow-up stays hidden until the turn ends.
+        if (settled === "message") return textResult("Stopped waiting: a user message is queued. If it does not appear after this result, it is a follow-up that arrives only when your turn ends: finish your current step and end your turn; do not call jobs wait again. Jobs continue running; results are delivered automatically.");
         if (!settled) {
           const states = await Promise.all(watched.map(async j => `${j.id}: ${status(j)}, ${await progress(j)}`));
           return textResult(`Wait timed out; jobs continue running.\n${states.join("\n")}\nJudge whether each is progressing as it should; stop a stuck or wasteful one with jobs kill.`);
