@@ -14,6 +14,7 @@ Read this before starting, scripting, or reading a coding agent inside Tern, whe
 ## Agent blocks and ACP chats
 
 - An agent block runs a coding agent as a native chat. Tern's default agent is omp. The user's Settings › Agents › Default can name another.
+- omp is open source and its issue tracker is separate. A bug in an omp chat can belong to either product. See `references/hosts-and-config.md`, section "Sources and issues".
 - With Settings › Agents › ACP chats › Open agent commands as ACP chats on, a line typed in a new Tern shell that runs `claude`, `codex`, `copilot`, or `agy` interactively opens that agent as an ACP chat instead of its own terminal interface. Its flags still apply: a session to resume, a first prompt, model, effort, mode, permission flags, and extra directories.
 - The shell hook rewrites the line at Enter. It catches aliases, `VAR=value` and `env` prefixes, simple wrapper functions, absolute paths, and `command claude` (observed). `command` does not bypass ACP.
 - Non-interactive forms run the agent's own CLI: `claude -p`, `codex exec`, `--help`, `--version`.

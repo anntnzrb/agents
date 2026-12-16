@@ -10,6 +10,7 @@ Read this before using remote hosts, transferring files, configuring or restarti
 - [Plugins](#plugins)
 - [Restart and the daemon](#restart-and-the-daemon)
 - [Manual map](#manual-map)
+- [Sources and issues](#sources-and-issues)
 - [Developer tooling](#developer-tooling)
 
 ## Remote hosts
@@ -117,6 +118,30 @@ Useful pages:
 | Native views from terminal programs | `protocol/index`, `protocol/sdks` |
 | Program status reports (OSC 7501) | `scripts/terminal` |
 | Security and trust | `concepts/security` |
+
+## Sources and issues
+
+Tern itself is closed source. The app, its session daemon, and the remote service ship as one binary, and Stencil publishes no source for them. Never search GitHub or code indexes for Tern internals. Answer from `tern COMMAND --help`, the installed manual, and live behavior.
+
+[`stencil-hq/tern-sdk`](https://github.com/stencil-hq/tern-sdk) is the only public Tern repository. It holds the MIT-licensed Surface Protocol SDKs (Rust, Python, Go, TypeScript), the example plugins under `plugins/examples/`, and `plugins/tern.d.luau`. Its commits arrive as automated syncs from Stencil. For the `tern.d.luau` that matches the installed build, run `tern plugin types DIR`.
+
+Issues for the app go to that repository's issue tracker:
+
+- Search before filing: `gh issue list -R stencil-hq/tern-sdk --state all --search "WORDS"`. Closed issues show which build fixed a problem.
+- Titles follow `[app][PLATFORM] VERSION: summary` (`macOS`, `Linux`, `Windows`, `iOS`, `Android`) or `[app][feature] summary`.
+- Include `tern --version`, the platform, steps to reproduce, and the log of the process that misbehaved. `tern docs guide/troubleshooting` lists the log folders. Remove paths, hostnames, and tokens that are not needed.
+- Filing an issue or comment publishes under the user's account. Draft it, and file it only when the user asks.
+
+Stencil also builds omp, Tern's default agent, whose open-source repository is [`can1357/oh-my-pi`](https://github.com/can1357/oh-my-pi). Reports land on both trackers whichever product is at fault: Tern's rendering, browser, and daemon problems appear in omp's tracker, and omp TUI problems appear in tern-sdk. For agent blocks, `?` questions, `tern ask`, OSC 7501, or the omp composer, search both before you conclude anything or draft a report:
+
+```text
+gh issue list -R stencil-hq/tern-sdk --state all --search "WORDS"
+gh issue list -R can1357/oh-my-pi --state all --search "tern WORDS"
+```
+
+File against the product whose code is at fault. If a problem reproduces with omp in another terminal, it belongs to omp. If it only appears in Tern's native chat, panes, or daemon, it belongs to Tern. omp's source can answer questions about its own behavior. It does not explain Tern internals.
+
+The opt-in crash reporter is under Settings › Advanced › Diagnostics. Stencil's contact address is help@stencil.so.
 
 ## Developer tooling
 

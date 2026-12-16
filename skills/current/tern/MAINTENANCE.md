@@ -4,7 +4,7 @@ Maintainer procedure, not loaded by `SKILL.md`. Run it when Tern updates to a ne
 
 ## Rule: verify, never carry forward
 
-Tern is closed source, updates itself, and its manual can disagree with its behavior. Verified against `tern 0.9.57 (ea7da3f)` on macOS with bash and the installed manual. Re-verify each fact from a live probe or the installed `tern docs` before changing the skill. Do not assume a fact carries over to a new build.
+Tern is closed source, updates itself, and its manual can disagree with its behavior. Verified against `tern 0.9.58 (c20453c)` on macOS with bash and the installed manual. Re-verify each fact from a live probe or the installed `tern docs` before changing the skill. Do not assume a fact carries over to a new build.
 
 ## Facts to re-verify
 
@@ -29,6 +29,8 @@ Tern is closed source, updates itself, and its manual can disagree with its beha
 | ACP chats get `CLAUDE_CODE_EXECUTABLE` and `CODEX_PATH` set to the typed command on `PATH` | `agents.md` | Put disposable `claude` and `codex` stubs first on the pane's `PATH`. Have each record its own path and only the named variable. Check `type -P` before testing the hook. |
 | Claude ACP adapter minimum Claude Code version | `agents.md` | `claude-cli.d.ts` in the bundled `claude-agent-acp` package under Tern's `agents/claude` directory |
 | `remote host-key` is read-only and reports legacy keys during the rotation, and old keys are refused from 2027-01-07 | `hosts-and-config.md` Remote hosts | `tern docs guide/remote`, sections "Serving this machine" and the host key rotation after it |
+| Tern's source is unpublished, `stencil-hq/tern-sdk` is the only public repository, and app issues go to its tracker under `[app]` titles | `hosts-and-config.md` Sources and issues | `gh api orgs/stencil-hq/repos -q '.[].full_name'`, `gh issue list -R stencil-hq/tern-sdk --limit 20`, and `tern docs index`, section "The SDK". If an app source repository or a different tracker appears, rewrite that section |
+| Tern and omp reports cross trackers | `hosts-and-config.md` Sources and issues | `gh issue list -R can1357/oh-my-pi --state all --search tern` and `gh issue list -R stencil-hq/tern-sdk --state all --search omp` both return the other product's issues |
 | `?` lines and `tern ask QUESTION` go to omp | Rules, `agents.md` | `tern docs guides/shell`, section "Asking omp with `?`", without sending a question |
 
 ## Probe implementation
