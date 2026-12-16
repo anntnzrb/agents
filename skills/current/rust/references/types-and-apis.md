@@ -7,6 +7,7 @@ Read before changing domain models, signatures, traits, modules, crates, or publ
 - [Encode the domain](#encode-the-domain)
 - [Design the API](#design-the-api)
 - [Traits and collections](#traits-and-collections)
+- [Modern idioms](#modern-idioms)
 - [Modules and workspaces](#modules-and-workspaces), including [layout anti-patterns](#layout-anti-patterns)
 - [Macros and diagnostics](#macros-and-diagnostics)
 - [Public documentation](#public-documentation)
@@ -59,6 +60,35 @@ Read before changing domain models, signatures, traits, modules, crates, or publ
 - SHOULD accept `impl RangeBounds<T>` for range-taking APIs when it improves caller ergonomics. [self-check]
 - MUST pre-size collections when their size is known, using fallible reservation where allocation failure is part of the contract. [self-check]
 - MUST sort hash collection output or use `BTreeMap` or `IndexMap` when order affects output, serialization, or tests. `HashMap` and `HashSet` remain valid for unordered lookup. [iter_over_hash_type; self-check]
+
+## Modern idioms
+
+Use the pinned toolchain's standard library and language before a crate or a hand-written equivalent. Check a feature's stabilization version against the pin before using it.
+
+| Write | Instead of |
+| --- | --- |
+| Let chains: `if let Some(x) = a && x > 0` (1.88) and `if let` guards on match arms (1.95) | Nested `if let` blocks or a separate `match` |
+| `let ... else` | `match` with a diverging arm that only unwraps |
+| `assert_matches!(value, Pattern, "message")` (1.96) | `assert!(matches!(...))` or the `matches` crate |
+| `cfg_select!` (1.95) | The `cfg-if` crate |
+| `core::mem::DropGuard` (1.100) | The `scopeguard` crate or a one-off guard type |
+| `std::fs::File::lock` and `try_lock` (1.89) | `fs2` or `fd-lock` |
+| `std::io::pipe` (1.87) | `os_pipe` |
+| `std::env::home_dir` (fixed in 1.87) | The `home` or `dirs` crate for the home directory alone |
+| `std::thread::available_parallelism` | `num_cpus` |
+| `LazyLock`, `OnceLock`, and `LazyCell` | `lazy_static` or `once_cell` |
+| Async closures and `AsyncFn` bounds (1.85) | Closures returning `async` blocks with boxed futures |
+| `async fn` in traits, with `trait_variant` when callers need `Send` | The `async-trait` crate |
+| `impl Trait + use<'a>` precise capturing (1.82) | Lifetime-capture workaround traits |
+| Trait object upcasting to a supertrait (1.86) | Hand-written `as_super` methods |
+| `Option::is_none_or`, `Option::take_if`, `Vec::pop_if`, `Vec::extract_if`, and `get_disjoint_mut` | Hand-written loops or index juggling |
+| `str::split_at_checked`, `strip_prefix`, and `trim_prefix` (1.100) | Byte-index slicing |
+| `Duration::from_mins` and `from_hours` (1.91) | Multiplying seconds by hand |
+| `!` for impossible values and `Result<T, !>` (1.100) | Hand-written uninhabited enums |
+
+- MUST use the standard-library replacement for a crate that `[bans.std-replacements]` flags in workspace dependencies. Keep the crate only when its API covers a case the standard library does not, and report that case. [cargo-deny; self-check]
+- MUST let Clippy's modernization lints drive rewrites, such as `manual_let_else`, `uninlined_format_args`, `manual_div_ceil`, `manual_midpoint`, `manual_abs_diff`, `manual_is_multiple_of`, `io_other_error`, `non_std_lazy_statics`, `legacy_numeric_constants`, and `manual_pop_if`. The pinned toolchain enables them through the denied groups. [clippy]
+- MUST NOT use `strict_*` integer methods (1.91) in non-test code. They panic on overflow, so the zero-panic policy requires `checked_*` with a typed error. [self-check]
 
 ## Modules and workspaces
 

@@ -140,9 +140,15 @@ Preserve the public contract with a focused test before moving ownership. A priv
 
 ### Scoped standard library replacements in supply-chain checks
 
-- Decision: Avoid global bans on `once_cell` or `lazy_static` in `assets/deny.toml`, scoping `[bans.std-replacements]` to workspace dependencies.
-- Why: Blanket ecosystem bans reject popular, actively maintained third-party dependencies like `tracing` that rely on those crates transitively.
-- Evidence: `async` task in `evals/evals.json` (tracing dependency); cargo-deny probe.
+- Decision: Avoid global bans on `once_cell` or `lazy_static` in `assets/deny.toml`, scoping `[bans.std-replacements]` to workspace dependencies. Leave `ignore-rust-version` at its default.
+- Why: Blanket ecosystem bans reject popular, actively maintained third-party dependencies like `tracing` that rely on those crates transitively. A workspace crate without `rust-version` already triggers the check, because cargo-deny treats a missing version as satisfying every stabilization.
+- Evidence: `async` task in `evals/evals.json` (tracing dependency); cargo-deny probe; a cargo-deny 0.22.3 probe on Rust 1.100.1 rejected direct `cfg-if` and `scopeguard` dependencies with the bundled configuration, with and without `ignore-rust-version = "workspace"`.
+
+### Modern idioms table
+
+- Decision: `types-and-apis.md` lists standard-library and language features from Rust 1.80 to 1.100 that replace crates or hand-written code, with the stabilizing version for each. Clippy's modernization lints and cargo-deny's `std-replacements` enforce the parts they can; the table covers the rest.
+- Why: Agents default to the idioms and crates of their training data, such as `cfg-if`, `scopeguard`, `async-trait`, and nested `if let`, even when the pinned toolchain has a direct replacement.
+- Evidence: Rust `RELEASES.md` 1.80 to 1.100.1; `rust-lang/std-replacement-data`; Clippy lint declarations at the revision recorded in `references/sources.md`.
 
 ### License check bypass for internal crates
 
