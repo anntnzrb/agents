@@ -31,6 +31,8 @@ def baseline(tmp_path_factory: pytest.TempPathFactory) -> Path:
         ("user.name", "Test"),
         ("user.email", "test@example.invalid"),
         ("commit.gpgsign", "false"),
+        # Detached auto-maintenance would race the per-test copy of .git.
+        ("maintenance.auto", "false"),
     ):
         _ = git(tmp_path, "config", key, value)
     for name, content in {
