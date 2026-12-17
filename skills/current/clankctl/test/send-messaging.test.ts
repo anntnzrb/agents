@@ -36,6 +36,23 @@ describe("send and messaging", () => {
     expect(result.stdout).toContain("ECHO: second task")
   })
 
+  test("wait after waking send never returns the previous finished state", () => {
+    // The sender's owner write must not count as the runner picking up the prompt.
+    const h = harness()
+    const workerId = h.start("turn 0", { env: { CLANKCTL_OWNER_PID: String(process.pid) } })
+    h.waitAll(workerId)
+    for (let turn = 1; turn <= 4; turn++) {
+      const sent = h.invoke("send", workerId, "--prompt", `turn ${turn}`, {
+        env: { CLANKCTL_OWNER_PID: "1" },
+      })
+      expect(strField(sent.jsonLines()[0] ?? {}, "outcome")).toBe("woken")
+      h.invoke("adopt", workerId)
+      const waited = h.invoke("wait", workerId, "--timeout", "5")
+      expect(waited.jsonLines()[0]).toMatchObject({ state: "idle", turns: turn + 1 })
+      expect(h.invoke("result", workerId).stdout).toContain(`ECHO: turn ${turn}`)
+    }
+  }, 30_000)
+
   test("send during running turn is steered", () => {
     const h = harness()
     const workerId = h.start("SLEEP 1 base work")

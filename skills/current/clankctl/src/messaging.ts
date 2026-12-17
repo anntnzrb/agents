@@ -75,6 +75,17 @@ export const queuePrompt = (id: string, prompt: string, label = "prompt") =>
     catch: (error) => fail("runtime", `cannot write ${label}: ${error}`, 1, id),
   })
 
+// A timestamp check would accept our own owner write as the pickup, letting `wait` see the old
+// finished state; require the runner to leave that state or finish another turn instead.
+const waitForPickup = (id: string, state: string, turns: number) =>
+  Effect.sync(() => {
+    const current = loadStatusOnly(id)
+    return current === undefined || current.state !== state || current.turns > turns
+  }).pipe(
+    Effect.repeat({ schedule: Schedule.spaced(RESPAWN_POLL * 1000), until: (picked) => picked }),
+    Effect.timeoutOption(RESPAWN_SYNC_TIMEOUT * 1000),
+  )
+
 export const deliverPrompt = Effect.fn("deliverPrompt")(function* (id: string, prompt: string) {
   const status = loadStatusOnly(id)
   if (!status) return yield* fail("runtime", "worker state is unreadable", 1, id)
@@ -84,7 +95,7 @@ export const deliverPrompt = Effect.fn("deliverPrompt")(function* (id: string, p
   const respawn =
     !runnerStarting(status) && (state === "closed" || state === "suspended" || !pidAlive(status.runner_pid))
   if (respawn) yield* reviveRunner(id)
-  else if (state === "idle" || state === "failed") yield* waitForRunnerWrite(id, nowSeconds())
+  else if (state === "idle" || state === "failed") yield* waitForPickup(id, state, status.turns)
   return state === "running" ? "injected" : respawn ? "revived" : "woken"
 })
 

@@ -360,5 +360,8 @@ export const bindWorkerOwner = (id: string): Effect.Effect<boolean, never, Spawn
     const loaded = loadWorkerStatus(id)
     if (loaded === undefined) return false
     const owner = yield* currentOwner
+    const previous = loaded[1].owner
+    // The runner also writes status.json; skip the read-modify-write when nothing changes.
+    if (previous?.pid === owner.pid && previous.start === owner.start) return true
     return tryWriteStatus(workerRunDir(id), { ...loaded[1], owner }) !== undefined
   })
