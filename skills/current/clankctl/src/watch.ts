@@ -3,12 +3,20 @@ import { join } from "node:path"
 import { Clock, Effect } from "effect"
 
 import type { Args } from "./args.ts"
-import { toolEvents } from "./backends/devin/acp.ts"
+import { backendFor } from "./backends/index.ts"
 import { TERMINAL_STATES, WATCH_QUIET_FIRST, WATCH_QUIET_REPEAT } from "./domain/constants.ts"
 import { EventRecord } from "./domain/records.ts"
 import { readMessages } from "./messaging.ts"
 import { emit, fail } from "./output.ts"
-import { fileLines, loadStatusOnly, readLastTurn, workerExists, workerIds, workerRunDir } from "./store.ts"
+import {
+  fileLines,
+  loadStatusOnly,
+  loadWorkerStatus,
+  readLastTurn,
+  workerExists,
+  workerIds,
+  workerRunDir,
+} from "./store.ts"
 
 interface Snapshot {
   state: string | undefined
@@ -17,7 +25,10 @@ interface Snapshot {
   quietNext: number
 }
 
-const toolsFor = (id: string) => toolEvents(fileLines(join(workerRunDir(id), "events.jsonl")))
+const toolsFor = (id: string) => {
+  const meta = loadWorkerStatus(id)?.[0]
+  return meta ? backendFor(meta.backend).toolEvents(fileLines(join(workerRunDir(id), "events.jsonl"))) : []
+}
 
 const snapshot = (id: string): Snapshot => {
   const status = loadStatusOnly(id)

@@ -3,17 +3,17 @@ import { constants } from "node:os"
 import { type Cause, Console, Effect, Fiber, Option, Queue, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
-import { CLOSE_TIMEOUT } from "../../domain/constants.ts"
-import { type AcpMessage, decodeAcpMessage, encodeAcpMessage } from "./acp.ts"
+import { CLOSE_TIMEOUT } from "./domain/constants.ts"
 
-export type Inbound = { readonly _tag: "message"; readonly message: AcpMessage } | { readonly _tag: "eof" }
+export type Inbound<M> = { readonly _tag: "message"; readonly message: M } | { readonly _tag: "eof" }
 
-export interface AcpConnection {
+/** A backend agent child speaking newline-delimited JSON on stdin and stdout. */
+export interface AgentConnection<M> {
   readonly pid: number
-  /** Inbound ACP messages in arrival order, followed by one `eof` when stdout closes. */
-  readonly inbound: Queue.Dequeue<Inbound>
+  /** Inbound messages in arrival order, followed by one `eof` when stdout closes. */
+  readonly inbound: Queue.Dequeue<Inbound<M>>
   /** Queue one outbound message; returns false once stdin is closed or broken. */
-  readonly send: (message: AcpMessage) => Effect.Effect<boolean>
+  readonly send: (message: M) => Effect.Effect<boolean>
   readonly closeStdin: Effect.Effect<void>
   /** The exit code once the child exited (negative signal number when signaled). */
   readonly exitCode: () => number | undefined
@@ -21,8 +21,10 @@ export interface AcpConnection {
   readonly kill: Effect.Effect<void>
 }
 
-export interface AcpLaunch {
+export interface AgentLaunch<M> {
   readonly command: ReadonlyArray<string>
+  readonly decode: (line: string) => M | undefined
+  readonly encode: (message: M) => string
   readonly cwd: string
   readonly env: Record<string, string>
   /** File descriptor that receives the child's stderr, or "ignore". */
@@ -33,9 +35,9 @@ export interface AcpLaunch {
 
 const signalCode = (signal: string): number => -(Reflect.get(constants.signals, signal) ?? 1)
 
-/** Start `devin acp`, with a reader fiber feeding `inbound` and a writer fiber draining outbound lines. */
-export const openAcp = Effect.fnUntraced(function* (launch: AcpLaunch) {
-  const [executable = "devin", ...args] = launch.command
+/** Start the agent, with a reader fiber feeding `inbound` and a writer fiber draining outbound lines. */
+export const openAgent = Effect.fnUntraced(function* <M>(launch: AgentLaunch<M>) {
+  const [executable = "", ...args] = launch.command
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const handle = yield* spawner.spawn(
     ChildProcess.make(executable, args, {
@@ -49,7 +51,7 @@ export const openAcp = Effect.fnUntraced(function* (launch: AcpLaunch) {
       forceKillAfter: "3 seconds",
     }),
   )
-  const inbound = yield* Queue.unbounded<Inbound>()
+  const inbound = yield* Queue.unbounded<Inbound<M>>()
   const outbound = yield* Queue.unbounded<string, Cause.Done>()
   let writable = true
   let exitCode: number | undefined
@@ -58,7 +60,7 @@ export const openAcp = Effect.fnUntraced(function* (launch: AcpLaunch) {
     Stream.decodeText(),
     Stream.splitLines,
     Stream.runForEach((line) => {
-      const message = decodeAcpMessage(line)
+      const message = launch.decode(line)
       if (message !== undefined) return Queue.offer(inbound, { _tag: "message", message })
       return launch.logSkipped
         ? Console.error(`clankctl runner: skipped non-JSON line: ${line.trimEnd()}`)
@@ -91,13 +93,13 @@ export const openAcp = Effect.fnUntraced(function* (launch: AcpLaunch) {
     Effect.forkScoped,
   )
 
-  const connection: AcpConnection = {
+  const connection: AgentConnection<M> = {
     pid: Number(handle.pid),
     inbound,
     send: (message) =>
       Effect.suspend(() =>
         writable && exitCode === undefined
-          ? Queue.offer(outbound, encodeAcpMessage(message))
+          ? Queue.offer(outbound, launch.encode(message))
           : Effect.succeed(false),
       ),
     closeStdin: Effect.asVoid(Queue.end(outbound)),
@@ -109,7 +111,7 @@ export const openAcp = Effect.fnUntraced(function* (launch: AcpLaunch) {
   return connection
 })
 
-const shutdown = Effect.fnUntraced(function* (connection: AcpConnection) {
+const shutdown = Effect.fnUntraced(function* <M>(connection: AgentConnection<M>) {
   yield* connection.closeStdin
   const result = yield* Effect.timeoutOption(connection.awaitExit, CLOSE_TIMEOUT * 1000)
   if (Option.isNone(result)) yield* connection.kill

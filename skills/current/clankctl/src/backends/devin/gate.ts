@@ -1,15 +1,14 @@
 // Devin model gate, rate-limit classification, and executable resolution.
 import type { ModelConfig } from "../../domain/records.ts"
+import { shellSplit } from "../../shell.ts"
+import { type Classified, resolveCommand, TRANSIENT_PATTERN } from "../types.ts"
 import type { SessionConfigOption } from "./acp.ts"
 
 export const ALLOWED_MODEL_PATTERN = /^swe-2-1(-(low|medium|high|xhigh|max))?$/
 const SUBAGENT_MODEL_PATTERN = /^swe-2-1(-[a-z]+)?$/
 export const RATE_LIMIT_PATTERN = /rate limit/i
 export const RATE_RESET_PATTERN = /reset in (\d+) minute/i
-export const TRANSIENT_PATTERN =
-  /unavailable|connection|timed out|timeout|reset by peer|broken pipe|502|503|504/i
 export const DEFAULT_RATE_RESET_MINUTES = 3
-export const MAX_PARKS = 5
 export const GATE_MODEL = "swe-2-1-medium"
 export const gateSettings = (effort: string) =>
   [
@@ -19,63 +18,9 @@ export const gateSettings = (effort: string) =>
   ] as const
 const STRIPPED_ENV = ["DEVIN_MODEL", "DEVIN_REFUSAL_FALLBACK", "DEVIN_PROCESS_MODEL"]
 
-/** Split a command string with POSIX shell-word rules: quotes, backslash escapes, and blanks. */
-export const shellSplit = (text: string): Array<string> => {
-  const words: Array<string> = []
-  let current = ""
-  let inWord = false
-  let quote: "'" | '"' | undefined
-  for (let index = 0; index < text.length; index += 1) {
-    const char = text[index] ?? ""
-    if (quote === "'") {
-      if (char === "'") quote = undefined
-      else current += char
-      continue
-    }
-    if (quote === '"') {
-      if (char === '"') quote = undefined
-      else if (char === "\\" && index + 1 < text.length && '\\"$`\n'.includes(text[index + 1] ?? "")) {
-        index += 1
-        if (text[index] !== "\n") current += text[index] ?? ""
-      } else current += char
-      continue
-    }
-    if (char === "'" || char === '"') {
-      quote = char
-      inWord = true
-    } else if (char === "\\") {
-      index += 1
-      if (index < text.length && text[index] !== "\n") current += text[index] ?? ""
-      inWord = true
-    } else if (/\s/.test(char)) {
-      if (inWord) words.push(current)
-      current = ""
-      inWord = false
-    } else {
-      current += char
-      inWord = true
-    }
-  }
-  if (quote !== undefined) throw new Error("No closing quotation")
-  if (inWord) words.push(current)
-  return words
-}
-
-export const devinCommandParts = (): Array<string> => {
-  const configured = process.env["CLANKCTL_DEVIN"]
-  return configured ? shellSplit(configured) : ["devin"]
-}
-
-/** Return the configured Devin command when its executable resolves on PATH. */
-export const devinCommand = (): Array<string> | undefined => {
-  const command = devinCommandParts()
-  const executable = command[0]
-  if (executable === undefined || Bun.which(executable) === null) return undefined
-  return command
-}
-
-export const devinExecutablePath = (command: ReadonlyArray<string>): string | null =>
-  command[0] === undefined ? null : Bun.which(command[0])
+/** The configured Devin command (`CLANKCTL_DEVIN`, shell-quoted) when its executable resolves on PATH. */
+export const devinCommand = (): Array<string> | undefined =>
+  resolveCommand(process.env["CLANKCTL_DEVIN"], "devin", shellSplit)
 
 export const acpArguments = (model: string): Array<string> => [
   "acp",
@@ -126,4 +71,13 @@ export const validateConfigOptions = (
 export const subagentModelAllowed = (model: string): boolean => {
   const lowered = model.toLowerCase()
   return SUBAGENT_MODEL_PATTERN.test(model) && !lowered.includes("priority") && !lowered.includes("lightning")
+}
+
+export const classify = (error: string): Classified | undefined => {
+  if (RATE_LIMIT_PATTERN.test(error))
+    return {
+      _tag: "rate",
+      resetSeconds: Number(RATE_RESET_PATTERN.exec(error)?.[1] ?? DEFAULT_RATE_RESET_MINUTES) * 60,
+    }
+  return TRANSIENT_PATTERN.test(error) ? { _tag: "transient" } : undefined
 }

@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { Clock, Effect } from "effect"
 
 import type { Args } from "./args.ts"
-import { inspectActiveTurn, projection, usageInt } from "./backends/devin/acp.ts"
+import { backendFor } from "./backends/index.ts"
 import { INBOX_POLL, TERMINAL_STATES, WAIT_INITIAL_POLL, WAIT_POLL } from "./domain/constants.ts"
 import {
   type EffortStats,
@@ -121,9 +121,16 @@ const readCompleteLines = (path: string, offset: number) => {
   }
 }
 
+const usageInt = (usage: unknown, key: string): number => {
+  const value: unknown = typeof usage === "object" && usage !== null ? Reflect.get(usage, key) : undefined
+  return typeof value === "number" && Number.isInteger(value) ? value : 0
+}
+
 export const commandTail = Effect.fn("commandTail")(function* (args: Args) {
   const id = args.worker_id
-  yield* requireWorkers([id])
+  const loaded = loadWorkerStatus(id)
+  if (!loaded) return yield* unknownWorker(id)
+  const { projection } = backendFor(loaded[0].backend)
   const path = join(workerRunDir(id), "events.jsonl")
   let offset = 0
   let lastData: number | undefined
@@ -151,6 +158,7 @@ export const commandInspect = Effect.fn("commandInspect")(function* (args: Args)
   const loaded = loadWorkerStatus(id)
   if (!loaded) return yield* unknownWorker(id)
   const [meta, status] = loaded
+  const { inspectActiveTurn, projection } = backendFor(meta.backend)
   const dir = workerRunDir(id)
   const lines = fileLines(join(dir, "events.jsonl"))
   const last = readLastTurn(id)

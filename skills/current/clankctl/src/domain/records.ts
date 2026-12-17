@@ -1,6 +1,6 @@
 import { Effect, Option, Schema } from "effect"
 
-import { EFFORT_MODELS, EFFORTS } from "./constants.ts"
+import { BACKENDS, EFFORTS, MODEL_PATTERN } from "./constants.ts"
 
 const NullableString = Schema.NullOr(Schema.String)
 const NullableNumber = Schema.NullOr(Schema.Finite)
@@ -21,7 +21,7 @@ export const ModelConfig = Schema.Struct({
   model: NullableString.pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   thought_level: NullableString.pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   speed: NullableString.pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
-}).annotate({ description: "Verified Devin session model configuration." })
+}).annotate({ description: "Model configuration the backend reported for the session." })
 export type ModelConfig = typeof ModelConfig.Type
 
 export const OwnerInfo = Schema.Struct({
@@ -31,18 +31,18 @@ export const OwnerInfo = Schema.Struct({
 }).annotate({ description: "Process identity of the harness that owns a worker." })
 export type OwnerInfo = typeof OwnerInfo.Type
 
-export const DevinInfo = Schema.Struct({
+export const AgentProcess = Schema.Struct({
   pid: Schema.Int,
   start: Schema.String,
-}).annotate({ description: "Process identity of the Devin ACP child." })
-export type DevinInfo = typeof DevinInfo.Type
+}).annotate({ description: "Process identity of the backend agent child." })
+export type AgentProcess = typeof AgentProcess.Type
 
 export const SubagentInfo = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
   model: Schema.String,
   state: Schema.String,
-}).annotate({ description: "Observed Devin subagent lifecycle state." })
+}).annotate({ description: "Observed backend subagent lifecycle state." })
 export type SubagentInfo = typeof SubagentInfo.Type
 
 export const TokenCounts = Schema.Struct({
@@ -67,7 +67,7 @@ const WorkerStatusSchema = Schema.Struct({
   model_config: ModelConfig.pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
   updated_at: Schema.Finite.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
   owner: Schema.NullOr(OwnerInfo).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
-  devin: Schema.NullOr(DevinInfo).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  agent: Schema.NullOr(AgentProcess).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   resume_prompts: Schema.Array(Schema.String).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   subagents: Schema.Array(SubagentInfo).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   effort: Schema.String.pipe(Schema.withDecodingDefaultKey(Effect.succeed("xhigh"))),
@@ -96,9 +96,9 @@ export const decodeWorkerStatus = (text: string, id: string): WorkerStatus =>
 
 const WorkerMetaSchema = Schema.Struct({
   id: Schema.String,
-  backend: Schema.Literal("devin"),
+  backend: Schema.Literals(BACKENDS),
   effort: Schema.Literals(EFFORTS),
-  model: Schema.Literals(Object.values(EFFORT_MODELS)),
+  model: Schema.NullOr(Schema.String.check(Schema.isPattern(MODEL_PATTERN))),
   cwd: Schema.String,
   created_at: Schema.Finite,
   timeout: Schema.Finite,
@@ -165,7 +165,7 @@ export type EffortStats = typeof EffortStats.Type
 export const ConfigOptionInfo = Schema.Struct({
   current: NullableString,
   values: Schema.Array(Schema.String),
-}).annotate({ description: "Current and allowed values of one Devin config option." })
+}).annotate({ description: "Current and allowed values of one backend config option." })
 export type ConfigOptionInfo = typeof ConfigOptionInfo.Type
 
 export const GateInfo = Schema.Struct({
@@ -237,9 +237,9 @@ export type EventRecord = typeof EventRecord.Type
 export const WorkerRecord = Schema.Struct({
   type: Schema.tag("worker"),
   id: Schema.String,
-  backend: Schema.Literal("devin"),
+  backend: Schema.Literals(BACKENDS),
   effort: Schema.String,
-  model: Schema.String,
+  model: NullableString,
   dir: Schema.String,
 }).annotate({ description: "Stdout record for one launched worker." })
 export type WorkerRecord = typeof WorkerRecord.Type
@@ -252,7 +252,7 @@ export const ThrottleRecord = Schema.Struct({
 const statusFields = {
   id: Schema.String,
   state: Schema.optionalKey(Schema.String),
-  backend: Schema.optionalKey(Schema.Literal("devin")),
+  backend: Schema.optionalKey(Schema.Literals(BACKENDS)),
   session_id: Schema.optionalKey(NullableString),
   runner_pid: Schema.optionalKey(NullableInt),
   runner_start: Schema.optionalKey(NullableString),
@@ -270,7 +270,7 @@ const statusFields = {
   idle_for: Schema.optionalKey(NullableNumber),
   updated_at: Schema.optionalKey(Schema.Finite),
   owner: Schema.optionalKey(Schema.NullOr(OwnerInfo)),
-  devin: Schema.optionalKey(Schema.NullOr(DevinInfo)),
+  agent: Schema.optionalKey(Schema.NullOr(AgentProcess)),
   pending_prompts: Schema.optionalKey(Schema.Int),
   subagents: Schema.optionalKey(Schema.Array(SubagentInfo)),
   access: Schema.optionalKey(Schema.String),
@@ -342,15 +342,16 @@ export const StatsRecord = Schema.Struct({
 
 export const DoctorRecord = Schema.Struct({
   type: Schema.tag("doctor"),
-  devin_version: Schema.String,
-  devin_path: NullableString,
+  backend: Schema.Literals(BACKENDS),
+  version: Schema.String,
+  path: NullableString,
   auth_ok: Schema.Boolean,
   config_options: Schema.Record(Schema.String, ConfigOptionInfo),
   gate: GateInfo,
   efforts: Schema.Array(Schema.String),
   home: Schema.String,
   max_active: Schema.Int,
-}).annotate({ description: "Stdout record describing the live Devin setup." })
+}).annotate({ description: "Stdout record describing one backend's live setup." })
 
 export const ErrorRecord = Schema.Struct({
   type: Schema.tag("error"),

@@ -1,4 +1,10 @@
-import { DEFAULT_EFFORT, DEFAULT_IDLE_TIMEOUT, DEFAULT_RUN_TIMEOUT } from "./domain/constants.ts"
+import {
+  type Backend,
+  DEFAULT_BACKEND,
+  DEFAULT_EFFORT,
+  DEFAULT_IDLE_TIMEOUT,
+  DEFAULT_RUN_TIMEOUT,
+} from "./domain/constants.ts"
 
 export interface Args {
   command: keyof typeof import("./main.ts").commands
@@ -26,6 +32,8 @@ export interface Args {
   fields: string | undefined
   output_format: string
   effort: string
+  backend: Backend
+  model: string | undefined
   access: string
   talk: string
   mesh: boolean
@@ -61,6 +69,8 @@ export const argumentsFor = (command: Args["command"], input: Partial<Args>): Ar
   fields: undefined,
   output_format: "json",
   effort: DEFAULT_EFFORT,
+  backend: DEFAULT_BACKEND,
+  model: undefined,
   access: "write",
   talk: "parent",
   mesh: false,

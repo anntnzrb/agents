@@ -2,16 +2,16 @@ import { BunRuntime, BunServices } from "@effect/platform-bun"
 import { Cause, Effect, Exit, Schema } from "effect"
 
 import type { Args } from "./args.ts"
-import { doctor } from "./backends/devin/doctor.ts"
-import { runRunner } from "./backends/devin/runner.ts"
+import { backendFor } from "./backends/index.ts"
 import { parse } from "./cli.ts"
 import * as control from "./control.ts"
-import { SCHEMA_VERSION } from "./domain/constants.ts"
-import { OUTPUT_RECORDS, SchemaRecord } from "./domain/records.ts"
+import { EFFORTS, SCHEMA_VERSION } from "./domain/constants.ts"
+import { DoctorRecord, OUTPUT_RECORDS, SchemaRecord } from "./domain/records.ts"
 import * as observe from "./observe.ts"
 import { CommandFailure, emit, emitError, fail } from "./output.ts"
 import { callerWorkerId, reapWorkers } from "./procs.ts"
-import { validWorkerId } from "./store.ts"
+import { runRunner } from "./runner.ts"
+import { home, maxActive, validWorkerId } from "./store.ts"
 
 const schema = () => {
   const records = Object.fromEntries(
@@ -22,6 +22,23 @@ const schema = () => {
   )
   return emit(SchemaRecord, { type: "schema", version: SCHEMA_VERSION, records }).pipe(Effect.as(0))
 }
+
+const doctor = Effect.fnUntraced(function* (args: Args) {
+  const backend = backendFor(args.backend)
+  const command = backend.command()
+  if (command === undefined) return yield* fail("agent_missing", `${backend.label} executable not found`, 127)
+  const report = yield* backend.doctor(command, args.full)
+  yield* emit(DoctorRecord, {
+    type: "doctor",
+    backend: backend.name,
+    ...report,
+    efforts: EFFORTS,
+    home: home(),
+    max_active: maxActive(),
+  })
+  if (!report.gate.ok) return yield* fail("gate", report.gate.error || "backend gate failed", 1)
+  return 0
+})
 
 export const commands = {
   run: control.commandRun,
@@ -42,7 +59,7 @@ export const commands = {
   result: observe.commandResult,
   tail: observe.commandTail,
   logs: observe.commandLogs,
-  doctor: (args: Args) => doctor(args.full),
+  doctor,
   schema,
 }
 const workerCommands = new Set(["run", "send", "messages", "status", "inspect", "tail", "result", "schema"])

@@ -1,17 +1,13 @@
 export const SCHEMA_VERSION = 1
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const
 export type Effort = (typeof EFFORTS)[number]
-export const EFFORT_MODELS: Readonly<Record<Effort, string>> = {
-  low: "swe-2-1-low",
-  medium: "swe-2-1-medium",
-  high: "swe-2-1-high",
-  xhigh: "swe-2-1-xhigh",
-  max: "swe-2-1-max",
-}
 export const DEFAULT_EFFORT: Effort = "xhigh"
-export const BACKENDS = ["devin"] as const
+export const BACKENDS = ["devin", "pi"] as const
+export type Backend = (typeof BACKENDS)[number]
+export const DEFAULT_BACKEND: Backend = "devin"
 export const ACCESS_MODES = ["write", "read"] as const
 export const TALK_POLICIES = ["none", "parent", "mesh"] as const
+export const MODEL_PATTERN = /^[\w.@:/+-]{1,200}$/
 export const NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/
 export const TERMINAL_STATES: ReadonlySet<string> = new Set(["idle", "failed", "closed", "suspended"])
 export const LIVE_STATES: ReadonlySet<string> = new Set(["pending", "running", "parked"])

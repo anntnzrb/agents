@@ -333,7 +333,7 @@ describe("lifecycle", () => {
       })
       const running = waitForFileState(h, workerId, ["running"], 5_000)
       const runnerPid = intField(running, "runner_pid")
-      const devinPid = intField(objectField(running, "devin"), "pid")
+      const devinPid = intField(objectField(running, "agent"), "pid")
       owner.kill("SIGKILL")
       await owner.exited
       const suspended = waitForFileState(h, workerId, ["suspended"], 10_000)
@@ -361,7 +361,7 @@ describe("lifecycle", () => {
     const workerId = h.start("SLEEP 0.5 ECHOALL reap me")
     const running = waitForFileState(h, workerId, ["running"], 5_000)
     const runnerPid = intField(running, "runner_pid")
-    const devinPid = intField(objectField(running, "devin"), "pid")
+    const devinPid = intField(objectField(running, "agent"), "pid")
     process.kill(runnerPid, "SIGKILL")
     waitForPidDeath(runnerPid, 3_000)
 
@@ -382,7 +382,7 @@ describe("lifecycle", () => {
     const h = harness()
     const workerId = h.start("SLEEP 0.5 leak check")
     const running = waitForFileState(h, workerId, ["running"], 5_000)
-    const fakePid = intField(objectField(running, "devin"), "pid")
+    const fakePid = intField(objectField(running, "agent"), "pid")
     const waited = h.invoke("wait", workerId, "--timeout", "5")
     expect(waited.exitCode, waited.stderr).toBe(EXIT_SUCCESS)
     h.closeAll()

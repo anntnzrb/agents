@@ -12,9 +12,10 @@ export type JsonObject = { [key: string]: Json }
 export const SKILL_DIR = resolve(import.meta.dir, "..", "..")
 export const MAIN_PATH = join(SKILL_DIR, "src", "main.ts")
 export const FAKE_DEVIN_PATH = join(SKILL_DIR, "test", "fakes", "fake-devin.ts")
+export const FAKE_PI_PATH = join(SKILL_DIR, "test", "fakes", "fake-pi.ts")
 export const EXIT_SUCCESS = 0
 export const EXIT_USAGE = 2
-export const EXIT_DEVIN_MISSING = 127
+export const EXIT_AGENT_MISSING = 127
 export const EXIT_WAIT_TIMEOUT = 124
 export const EXPECTED_FANOUT_COUNT = 2
 export const EXPECTED_SESSION_NEW_COUNT = 1
@@ -39,6 +40,13 @@ const SCRUBBED_ENV = [
   "DEVIN_REFUSAL_FALLBACK",
   "DEVIN_MODEL",
   "DEVIN_PROCESS_MODEL",
+  "CLANKCTL_PI",
+  "FAKE_PI_STATE",
+  "PI_SESSION_ID",
+  "PI_SESSION_FILE",
+  "PI_PROVIDER",
+  "PI_MODEL",
+  "PI_REASONING_LEVEL",
 ] as const
 
 /** Every stdout record carrying a `type`, across all tests in this process. */
@@ -167,6 +175,8 @@ export class Harness {
     env["CLANKCTL_HOME"] = this.home
     env["FAKE_DEVIN_STATE"] = this.fakeState
     env["CLANKCTL_DEVIN"] = [process.execPath, FAKE_DEVIN_PATH].map(shellQuote).join(" ")
+    env["CLANKCTL_PI"] = [process.execPath, FAKE_PI_PATH].map(shellQuote).join(" ")
+    env["FAKE_PI_STATE"] = join(this.tmpPath, "fake-pi-state")
     this.env = env
   }
 

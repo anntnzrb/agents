@@ -5,6 +5,7 @@ import { argumentsFor, type Args } from "./args.ts"
 import {
   ACCESS_MODES,
   BACKENDS,
+  DEFAULT_BACKEND,
   DEFAULT_IDLE_TIMEOUT,
   DEFAULT_RUN_TIMEOUT,
   DEFAULT_WAIT_TIMEOUT,
@@ -47,7 +48,8 @@ export const parse = <R>(
         "run",
         {
           ...prompt,
-          backend: Flag.Literals("backend", BACKENDS).pipe(Flag.withDefault("devin")),
+          backend: Flag.Literals("backend", BACKENDS).pipe(Flag.withDefault(DEFAULT_BACKEND)),
+          model: text("model"),
           efforts: effort.pipe(
             Flag.atLeast(0),
             Flag.map((values) => (values.length ? [...values] : undefined)),
@@ -111,7 +113,14 @@ export const parse = <R>(
         { to: text("to"), from_worker: text("from"), since: optional(Flag.Finite("since")), follow },
         handle("messages"),
       ),
-      Command.make("doctor", { full: boolean("full") }, handle("doctor")),
+      Command.make(
+        "doctor",
+        {
+          full: boolean("full"),
+          backend: Flag.Literals("backend", BACKENDS).pipe(Flag.withDefault(DEFAULT_BACKEND)),
+        },
+        handle("doctor"),
+      ),
       Command.make("schema", {}, handle("schema")),
     ]),
   )

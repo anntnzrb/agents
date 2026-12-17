@@ -307,7 +307,7 @@ export const publicStatus = (meta: WorkerMeta, status: WorkerStatus): StatusReco
     idle_for: status.last_event_at === null ? null : now - status.last_event_at,
     updated_at: status.updated_at,
     owner: status.owner,
-    devin: status.devin,
+    agent: status.agent,
     pending_prompts: status.resume_prompts.length,
     subagents: status.subagents,
     access: status.access,

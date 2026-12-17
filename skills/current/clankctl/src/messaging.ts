@@ -65,7 +65,7 @@ export const reviveRunner = Effect.fn("reviveRunner")(function* (id: string) {
   const started = yield* spawnRunner(id).pipe(
     Effect.mapError((error) => fail("runtime", `cannot start runner: ${error}`, 1, id)),
   )
-  if (!started) return yield* fail("devin_missing", "Devin executable not found", 127, id)
+  if (!started) return yield* fail("agent_missing", "agent executable not found", 127, id)
   yield* waitForRunnerWrite(id, since)
 })
 

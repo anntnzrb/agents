@@ -164,7 +164,8 @@ describe("cockpit", () => {
     expect(objectField(row, "gate")["ok"]).toBe(true)
     const thought = objectField(objectField(row, "config_options"), "thought_level")
     expect(new Set(listField(thought, "values"))).toEqual(new Set(["low", "medium", "high", "xhigh", "max"]))
-    expect(strField(row, "devin_version")).toContain("devin 3000.17.16")
+    expect(strField(row, "backend")).toBe("devin")
+    expect(strField(row, "version")).toContain("devin 3000.17.16")
   })
 
   test("doctor lists only gate allowed models unless full", () => {

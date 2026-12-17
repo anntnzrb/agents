@@ -9,18 +9,14 @@ import {
   type ToolInfo,
   Usage,
 } from "../../domain/records.ts"
+import { stripPreamble } from "../types.ts"
 
-export const HEADLESS_PREFIX =
-  "Headless worker: no human will answer questions. Make reasonable assumptions, " +
-  "finish the task, and end with a short report of what you changed and how you " +
-  "verified it."
 export const NO_SUBAGENT_LINE = "Do not call run_subagent; do the work yourself."
 export const initializeParams = {
   protocolVersion: 1,
   clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
 }
 
-const NullableString = Schema.NullOr(Schema.String)
 const optionalNullable = <S extends Schema.Constraint>(schema: S) => Schema.optionalKey(Schema.NullOr(schema))
 
 export const RpcError = Schema.Struct({
@@ -235,16 +231,6 @@ export const usageScalars = (usage: Usage): Record<string, JsonScalar> => {
 export const configOptions = (value: unknown): ReadonlyArray<SessionConfigOption> | undefined =>
   sessionResult(value)?.configOptions ?? undefined
 
-export const cleanObservedPrompt = (text: string): string => {
-  if (!text.startsWith(HEADLESS_PREFIX)) return text
-  const rest = text.slice(HEADLESS_PREFIX.length)
-  if (rest.startsWith("\nAccess:")) {
-    const separator = rest.indexOf("\n\n")
-    if (separator !== -1) return rest.slice(separator + 2)
-  }
-  return rest.replace(/^\n+/, "")
-}
-
 // Recovery only needs the envelope and prompt parts, even if other event fields are corrupt.
 const recoveryEvent = converter(
   Schema.fromJsonString(
@@ -283,7 +269,7 @@ export const unfinishedPromptsFromEvents = (lines: ReadonlyArray<string>): Array
     if (event.dir === "out" && method === "session/prompt") {
       const text = promptTextFromParams(params)
       if (text !== undefined) {
-        const clean = cleanObservedPrompt(text)
+        const clean = stripPreamble(text)
         activeIds.set(id, clean)
         activePrompts.push(clean)
       }
@@ -360,7 +346,7 @@ export const inspectActiveTurn = (lines: ReadonlyArray<string>): ActiveTurnInfo 
         replay.startedAt = event.ts
         replay.openTurn = true
       }
-      const clean = cleanObservedPrompt(text)
+      const clean = stripPreamble(text)
       replay.activeIds.set(requestId, clean)
       replay.prompts.push(clean)
       continue
@@ -400,5 +386,3 @@ export const toolEvents = (lines: ReadonlyArray<string>): Array<string> =>
     if (update === undefined || update.sessionUpdate !== "tool_call" || isSubagentUpdate(update)) return []
     return [toolTitle(update) ?? "Tool"]
   })
-
-export const nullableString = NullableString

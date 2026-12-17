@@ -1,21 +1,27 @@
 import { Effect, FileSystem, Option, Queue } from "effect"
 
-import { DEFAULT_EFFORT, EFFORT_MODELS, EFFORTS, HANDSHAKE_TIMEOUT } from "../../domain/constants.ts"
-import { DoctorRecord, type ConfigOptionInfo } from "../../domain/records.ts"
+import { openAgent } from "../../agent-process.ts"
+import { DEFAULT_EFFORT, HANDSHAKE_TIMEOUT } from "../../domain/constants.ts"
+import type { ConfigOptionInfo } from "../../domain/records.ts"
 import { capture } from "../../host.ts"
-import { emit, fail } from "../../output.ts"
-import { home, maxActive } from "../../store.ts"
-import { configOptions, hasError, initializeParams, sessionResult, type SessionConfigOption } from "./acp.ts"
-import { openAcp } from "./connection.ts"
+import type { DoctorReport } from "../types.ts"
+import {
+  configOptions,
+  decodeAcpMessage,
+  encodeAcpMessage,
+  hasError,
+  initializeParams,
+  sessionResult,
+  type SessionConfigOption,
+} from "./acp.ts"
 import {
   acpArguments,
   ALLOWED_MODEL_PATTERN,
-  devinCommand,
-  devinExecutablePath,
   gateSettings,
   sanitizedEnvironment,
   validateConfigOptions,
 } from "./gate.ts"
+import { EFFORT_MODELS } from "./models.ts"
 
 const summary = (options: ReadonlyArray<SessionConfigOption>, full: boolean) => {
   const output: Record<string, ConfigOptionInfo> = {}
@@ -38,8 +44,10 @@ const probe = Effect.fn("devin.probe")(
   function* (command: ReadonlyArray<string>) {
     const fs = yield* FileSystem.FileSystem
     const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "clankctl-doctor-" })
-    const connection = yield* openAcp({
+    const connection = yield* openAgent({
       command: [...command, ...acpArguments(EFFORT_MODELS[DEFAULT_EFFORT])],
+      decode: decodeAcpMessage,
+      encode: encodeAcpMessage,
       cwd,
       env: sanitizedEnvironment(),
       stderr: "ignore",
@@ -81,25 +89,18 @@ const probe = Effect.fn("devin.probe")(
   Effect.catch((error) => Effect.succeed(outcome(`cannot start devin: ${error.message}`))),
 )
 
-export const doctor = Effect.fn("devin.doctor")(function* (full: boolean) {
-  const command = devinCommand()
-  if (command === undefined || command[0] === undefined)
-    return yield* fail("devin_missing", "Devin executable not found", 127)
+/** Probe the installed Devin CLI: version, login, and the model gate on a throwaway session. */
+export const doctor = Effect.fn("devin.doctor")(function* (command: ReadonlyArray<string>, full: boolean) {
+  const [executable = "devin", ...prefix] = command
   const options = { timeoutMs: 10000, env: sanitizedEnvironment() }
-  const version = yield* capture(command[0], [...command.slice(1), "--version"], options)
-  const auth = yield* capture(command[0], [...command.slice(1), "auth", "status"], options)
+  const version = yield* capture(executable, [...prefix, "--version"], options)
+  const auth = yield* capture(executable, [...prefix, "auth", "status"], options)
   const result = yield* probe(command)
-  yield* emit(DoctorRecord, {
-    type: "doctor",
-    devin_version: (version?.stdout || version?.stderr || "").trim().split(/\r?\n/)[0] ?? "",
-    devin_path: devinExecutablePath(command),
+  return {
+    version: (version?.stdout || version?.stderr || "").trim().split(/\r?\n/)[0] ?? "",
+    path: Bun.which(executable),
     auth_ok: auth?.exitCode === 0,
     config_options: summary(result.options, full),
     gate: result.gate,
-    efforts: EFFORTS,
-    home: home(),
-    max_active: maxActive(),
-  })
-  if (!result.gate.ok) return yield* fail("gate", result.gate.error || "model gate failed", 1)
-  return 0
+  } satisfies DoctorReport
 })

@@ -6,15 +6,8 @@ import { join, resolve } from "node:path"
 import { Effect, Result, Schedule } from "effect"
 
 import type { Args } from "./args.ts"
-import { devinCommand } from "./backends/devin/gate.ts"
-import {
-  DEFAULT_EFFORT,
-  EFFORT_MODELS,
-  EFFORTS,
-  INBOX_POLL,
-  RM_CLOSE_TIMEOUT,
-  type Effort,
-} from "./domain/constants.ts"
+import { backendFor } from "./backends/index.ts"
+import { DEFAULT_EFFORT, EFFORTS, INBOX_POLL, RM_CLOSE_TIMEOUT, type Effort } from "./domain/constants.ts"
 import {
   DeliveryRecord,
   MessageRecord,
@@ -49,6 +42,7 @@ import {
   inboxFile,
   isDirectory,
   loadStatusOnly,
+  loadWorkerStatus,
   nowSeconds,
   readLastTurn,
   readPromptArgument,
@@ -60,7 +54,8 @@ import {
 
 const unknownWorker = (id: string) => fail("unknown_worker", `unknown worker id: ${id}`, 2, id)
 const unreadable = (id: string) => fail("runtime", `worker state is unreadable: ${id}`, 1, id)
-const missingDevin = (id?: string) => fail("devin_missing", "Devin executable not found", 127, id)
+const missingAgent = (label: string, id?: string) =>
+  fail("agent_missing", `${label} executable not found`, 127, id)
 
 const meshPreamble = (id: string, ids: string[]) => {
   const peers = ids.filter((peer) => peer !== id).join(", ") || "none"
@@ -96,7 +91,8 @@ export const commandRun = Effect.fn("commandRun")(function* (args: Args) {
     try: () => realpathSync(path),
     catch: (error) => fail("runtime", `cannot resolve cwd: ${error}`, 1),
   })
-  if (!devinCommand()) return yield* missingDevin()
+  const backend = backendFor(args.backend)
+  if (!backend.command()) return yield* missingAgent(backend.label)
   const workers = yield* planRun(args)
   const ids = workers.map(({ id }) => id)
   const caller = callerId ? loadStatusOnly(callerId) : undefined
@@ -107,14 +103,19 @@ export const commandRun = Effect.fn("commandRun")(function* (args: Args) {
     allow_spawn: args.allow_spawn,
     depth: caller ? caller.depth + 1 : workerDepth(),
   }
+  for (const { effort } of workers) {
+    const model = backend.resolveModel(args.model, effort)
+    if (model !== null && typeof model === "object") return yield* fail("usage", model.error, 2)
+  }
   for (const { id, effort } of workers) {
     const body = args.mesh ? `${meshPreamble(id, ids)}\n\n${prompt}` : prompt
+    const model = backend.resolveModel(args.model, effort)
     const worker = yield* createWorker(
       {
         id,
         effort,
-        model: EFFORT_MODELS[effort],
-        backend: "devin",
+        model: typeof model === "string" ? model : null,
+        backend: backend.name,
         cwd,
         created_at: nowSeconds(),
         timeout: args.timeout,
@@ -125,7 +126,7 @@ export const commandRun = Effect.fn("commandRun")(function* (args: Args) {
     ).pipe(
       Effect.mapError((error) => {
         if (error.reason === "exists") return fail("usage", `worker already exists: ${id}`, 2, id)
-        if (error.reason === "devin_missing") return missingDevin(id)
+        if (error.reason === "agent_missing") return missingAgent(backend.label, id)
         return fail("runtime", `cannot create worker: ${error.message}`, 1, id)
       }),
     )
@@ -270,7 +271,11 @@ const resumeOne = Effect.fn("resumeOne")(function* (id: string) {
 export const commandResume = Effect.fn("commandResume")(function* (args: Args) {
   const ids = targetsFor(args, (status) => status.state === "suspended")
   if (!ids.length) return yield* fail("usage", "no resume targets", 2)
-  if (!devinCommand()) return yield* missingDevin()
+  for (const id of ids) {
+    const meta = loadWorkerStatus(id)?.[0]
+    const backend = meta && backendFor(meta.backend)
+    if (backend && !backend.command()) return yield* missingAgent(backend.label, id)
+  }
   const failed = yield* applyTargets(ids, resumeOne)
   if (failed === ids.length) return yield* fail("runtime", "every resume target failed", 1)
   return 0

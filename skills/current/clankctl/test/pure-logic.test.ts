@@ -1,7 +1,8 @@
 // Verify pure logic exposed by the clankctl modules.
 import { describe, expect, test } from "bun:test"
 
-import { EFFORT_MODELS, EFFORTS } from "../src/domain/constants.ts"
+import { EFFORT_MODELS } from "../src/backends/devin/models.ts"
+import { EFFORTS } from "../src/domain/constants.ts"
 import {
   decodeWorkerMeta,
   decodeWorkerStatus,
@@ -27,7 +28,7 @@ describe("pure logic", () => {
     })
   })
 
-  test("persisted launch metadata cannot select an unapproved model", () => {
+  test("persisted launch metadata rejects unknown backends and unsafe model ids", () => {
     const meta = {
       id: "worker",
       backend: "devin",
@@ -39,7 +40,11 @@ describe("pure logic", () => {
       idle_timeout: 2,
     } as const
     expect(decodeWorkerMeta(JSON.stringify(meta))).toEqual(meta)
-    expect(decodeWorkerMeta(JSON.stringify({ ...meta, model: "paid" }))).toBeUndefined()
+    expect(decodeWorkerMeta(JSON.stringify({ ...meta, backend: "pi", model: null }))).toMatchObject({
+      model: null,
+    })
+    expect(decodeWorkerMeta(JSON.stringify({ ...meta, model: "a b; rm -rf /" }))).toBeUndefined()
+    expect(decodeWorkerMeta(JSON.stringify({ ...meta, backend: "codex" }))).toBeUndefined()
   })
 
   test("status record decoding round trip", () => {

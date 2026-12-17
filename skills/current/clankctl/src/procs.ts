@@ -6,8 +6,7 @@ import { fileURLToPath } from "node:url"
 
 import { Clock, Effect, Schema } from "effect"
 
-import { unfinishedPromptsFromEvents } from "./backends/devin/acp.ts"
-import { devinCommand } from "./backends/devin/gate.ts"
+import { backendFor } from "./backends/index.ts"
 import {
   LINUX_STAT_START_INDEX,
   LIVE_STATES,
@@ -188,9 +187,9 @@ const signal = (pid: number, name: NodeJS.Signals): void => {
 export const runnerStarting = (status: WorkerStatus): boolean =>
   status.runner_pid === null && nowSeconds() - status.updated_at < RUNNER_START_GRACE_SECONDS
 
-const suspendDeadWorker = (runDir: string, status: WorkerStatus, error: string): void => {
+const suspendDeadWorker = (runDir: string, meta: WorkerMeta, status: WorkerStatus, error: string): void => {
   const prompts = [
-    ...unfinishedPromptsFromEvents(fileLines(join(runDir, "events.jsonl"))),
+    ...backendFor(meta.backend).unfinishedPrompts(fileLines(join(runDir, "events.jsonl"))),
     ...inboxPrompts(runDir, true),
   ]
   tryWriteStatus(runDir, {
@@ -214,9 +213,9 @@ const reapWorker = (runDir: string): Effect.Effect<void, never, Spawner> =>
       runnerMatches = yield* sameProcess(status.runner_pid, status.runner_start ?? "")
     }
     if (runnerMatches) return
-    const devin = status.devin
-    if (devin !== null && (yield* sameProcess(devin.pid, devin.start))) yield* terminatePid(devin.pid)
-    if (LIVE_STATES.has(status.state)) suspendDeadWorker(runDir, status, "runner exited")
+    const agent = status.agent
+    if (agent !== null && (yield* sameProcess(agent.pid, agent.start))) yield* terminatePid(agent.pid)
+    if (LIVE_STATES.has(status.state)) suspendDeadWorker(runDir, meta, status, "runner exited")
   })
 
 const reapSlots = (): void => {
@@ -237,10 +236,11 @@ export const reapWorkers: Effect.Effect<void, never, Spawner> = Effect.gen(funct
 /** Absolute path of the public entrypoint used to spawn runners and advertised to workers. */
 export const cliEntrypoint = (): string => fileURLToPath(new URL("./main.ts", import.meta.url))
 
-/** Spawn the detached runner for one worker; false when the Devin executable is missing. */
+/** Spawn the detached runner for one worker; false when its backend executable is missing. */
 export const spawnRunner = (id: string): Effect.Effect<boolean, unknown, Spawner> =>
   Effect.gen(function* () {
-    if (devinCommand() === undefined) return false
+    const meta = readMeta(workerRunDir(id))
+    if (meta === undefined || backendFor(meta.backend).command() === undefined) return false
     const runDir = workerRunDir(id)
     mkdirSync(runDir, { recursive: true })
     yield* spawnDetached(process.execPath, [cliEntrypoint(), "_runner", id], join(runDir, "runner.log"))
@@ -259,7 +259,7 @@ export class CreateWorkerError extends Schema.TaggedError<
   CreateWorkerError,
   { readonly brand: unique symbol }
 >()("CreateWorkerError", {
-  reason: Schema.Literals(["exists", "devin_missing", "os"]),
+  reason: Schema.Literals(["exists", "agent_missing", "os"]),
   message: Schema.String,
 }) {}
 
@@ -305,7 +305,7 @@ export const createWorker = (
     const spawned = yield* spawnRunner(meta.id).pipe(
       Effect.mapError((error) => new CreateWorkerError({ reason: "os", message: errorMessage(error) })),
     )
-    if (!spawned) return yield* new CreateWorkerError({ reason: "devin_missing", message: "devin" })
+    if (!spawned) return yield* new CreateWorkerError({ reason: "agent_missing", message: meta.backend })
     return {
       type: "worker",
       id: meta.id,

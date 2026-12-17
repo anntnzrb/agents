@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
 import {
-  EXIT_DEVIN_MISSING,
+  EXIT_AGENT_MISSING,
   EXIT_SUCCESS,
   EXIT_USAGE,
   EXPECTED_FANOUT_COUNT,
@@ -39,7 +39,7 @@ describe("run", () => {
 
   test("unsupported backend is a usage error before worker creation", () => {
     const h = harness()
-    const result = h.invoke("run", "--backend", "pi", "--prompt", "unsupported backend")
+    const result = h.invoke("run", "--backend", "codex", "--prompt", "unsupported backend")
     expect(result.exitCode).toBe(EXIT_USAGE)
     expect(result.jsonLines().at(-1)).toMatchObject({ type: "error", code: "usage" })
     expect(h.workerIds()).toEqual([])
@@ -135,7 +135,7 @@ describe("run", () => {
     const h = harness()
     const missing = join(h.tmpPath, "missing-devin")
     const result = h.invoke("run", "--prompt", "no binary", { env: { CLANKCTL_DEVIN: missing } })
-    expect(result.exitCode).toBe(EXIT_DEVIN_MISSING)
+    expect(result.exitCode).toBe(EXIT_AGENT_MISSING)
   })
 
   test("initial model gate failure sends no prompt", () => {
