@@ -81,6 +81,12 @@ After a harness restart, crash, connection loss, or quota stop: run `status`, th
 ## Access, messaging, and recursion
 
 - `--access write` (default) runs Devin in bypass mode. `--access read` runs plan mode, which removes the Devin subagent tool and tells the worker not to change files. Plan mode is advisory, not a sandbox: point a read-only worker at a throwaway worktree when files must stay untouched.
+- `--talk none|parent|mesh` (default `parent`) limits who a worker may message. `--mesh` implies `mesh` and lists the siblings of that launch in the first prompt. A blocked send returns an error record with code `forbidden`.
+- Inside a worker, only `send`, `messages`, `status`, `inspect`, `tail`, `result`, and `schema` are allowed. A worker spawns workers only with `--allow-spawn`, and nesting stops at depth 2.
+- `send` reports how each message arrived: `injected` into a running turn, `woken` to start a turn on an idle worker, `revived` with a new runner, or `failed`. Worker messages arrive framed as `[message <id> from <sender>]`. `send --all` is a broadcast that workers do not reply to. Read messages to the parent with `messages --to parent` or in `watch`.
+
+## Wait without blocking your harness
+
 Run `wait` or `watch --until-done` through your harness's background tool so you keep working:
 
 - Claude Code: stream `watch --until-done` through `Monitor`, or run `wait` with `Bash` and `run_in_background: true`.
