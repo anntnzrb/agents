@@ -1,0 +1,37 @@
+{
+  "compilerOptions": {
+    "lib": ["ESNext"],
+    "target": "ESNext",
+    "module": "Preserve",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "exactOptionalPropertyTypes": true,
+    "types": ["bun"],
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "diagnostics": true,
+        // effect/cli, the platform services, and the Bun runtime edge carry an upstream
+        // @stability unstable tag in v4; they are the CLI and runtime boundary APIs this
+        // tool is built on and have no stable alternative.
+        "allowedUnstableApis": [
+          "effect/cli",
+          "effect/process",
+          "effect/Stdio",
+          "effect/FileSystem",
+          "@effect/platform-bun/BunServices",
+          "@effect/platform-bun/BunRuntime"
+        ]
+      }
+    ]
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts"]
+}

@@ -1,0 +1,134 @@
+---
+name: clankctl
+description: "Use when delegating parallel coding tasks to headless Devin CLI workers, steering active turns, or recovering interrupted sessions."
+license: AGPL-3.0-or-later
+metadata:
+  author: anntnzrb
+---
+
+# clankctl
+
+Run headless coding-agent CLIs as unattended background workers and control them from another agent. Each worker is a detached runner process that drives one agent session. The parent agent writes the briefs, reads the results, and verifies them.
+
+Backends: `devin` (default and only backend today). A Devin worker drives one `devin acp` session over the Agent Client Protocol and runs only on SWE-2.1 models, which do not consume plan quota, so delegation saves the parent's quota. Every other model in the Devin catalog consumes quota, and the CLI cannot select one.
+
+By default, workers run in bypass permission mode: full tool access, and they never wait for approval or answers.
+
+## Orchestrator mode
+
+When the user invokes this skill, prefer clankctl workers for delegated work for the rest of the session. Your own tokens consume quota, and Devin workers do not. clankctl adds an option; it does not replace your harness's subagents.
+
+- When a task suits delegation, weigh clankctl workers ahead of built-in subagents that run on quota-consuming models. Use a built-in subagent when it fits the task better, for example when it needs tools or context that only your harness provides.
+- Good worker tasks are ones a written brief can carry: codebase exploration, research in files, implementation, tests, builds, log digging, reviews, and second opinions.
+- Keep the judgment yourself: understanding the request, splitting the work, writing briefs, reviewing results, integration, and reporting to the user.
+- Maximize throughput. Launch one worker per independent task, whether that is 1 worker or 32. Your harness's own subagent caps do not apply, because workers run outside the harness.
+- Do not block on workers. Launch them, keep working, and collect results when they finish.
+- Verify each result against the real files or command output before you report it or build on it.
+
+Do not delegate work that depends on the conversation. A worker sees only its brief and the files in its working directory.
+
+## Prerequisites
+
+- `bun` is installed.
+- `devin` is on `PATH` and logged in. Check with `devin auth status`.
+
+## Public entrypoint
+
+```text
+bun run <skill-dir>/src/main.ts <command> [options]
+```
+
+The CLI is built for agents. Every command prints compact JSON lines on stdout, and each line starts with a `type` field, such as `worker`, `status`, `delivery`, `removed`, `event`, or `error`. `schema` prints the JSON Schema of every record type. For plain text, use `result` without `--json` or `status --format tsv`. `tail --raw` prints the underlying event log.
+
+- On a non-zero exit, the last stdout line is `{"type":"error","code":...,"message":...}`. Branch on `code`.
+- To save tokens, pass `--fields` to `status` and `inspect`, or use `status --format tsv` for a table.
+
+## Commands
+
+```text
+run [--backend devin] --cwd <repo> --prompt-file <brief.md>          launch; repeat --effort to fan out; --mesh links siblings
+wait <id>... [--all] [--timeout 600]              block until any (or all) finish; 124 on timeout
+result <id> [--json]                               last finished turn
+status [<id>...] | inspect <id> | watch [<id>...] --until-done | tail <id> --follow | logs <id> | stats
+send <id>... | --all | parent --prompt "<text>"    steer a running turn or start the next one
+set <id> --effort high | cancel <id>... | --all | retry <id> | close <id>... | --all | rm <id>... [--force]
+resume <id>... | --all | adopt <id>... | --all | messages --to parent --follow | doctor [--full] | schema
+```
+
+- `inspect`: the running turn's tools and text so far, queued inbox items, the last turn, and recent events.
+- `watch`: one line per state change, tool call, finished turn, message, or long silence. `--until-done` exits when every watched worker finishes.
+- `set --effort`: changes a worker's effort from its next turn on. The model gate checks the change.
+- `retry`: sends the prompts of the last finished turn again as a new turn.
+- `resume`: continues `suspended` workers in the same session, with the instructions that were pending when they stopped. `adopt`: makes the current harness the owner of workers that are still running.
+- `doctor`: starts a Devin session without a prompt, then reports the Devin version, login status, the model values the gate allows, and the gate result. `--full` adds every option Devin offers.
+
+## Workflow
+
+1. Write a brief that stands alone: the goal, the files the worker owns, the acceptance criteria, the verification command, and the expected report. The runner adds a preamble that tells the worker no human will answer and that it must end with a report. At high efforts, workers research and prototype for a long time; for build tasks, tell the worker to write the deliverable first and then iterate on the checks.
+2. Give each worker that writes files its own git worktree or directory through `--cwd`. In bypass mode a worker can edit files, run commands, and commit in its directory. State in the brief whether the worker may commit.
+3. Launch with `run`. It returns at once with one `worker` line per worker (`id`, `backend`, `effort`, `model`, `dir`). Keep the ids.
+4. Block with `wait`, or poll `status` between other work. `wait` returns when any target finishes; add `--all` for every target.
+5. Read the outcome with `result <id>` and check it against the real files, diffs, or command output.
+6. Continue a worker with `send`. A message sent during a running turn steers that turn; after the turn it starts the next turn in the same session. If the runner has exited, `send` starts a new runner that reloads the session.
+7. Stop the current turn with `cancel`. Shut the worker down with `close`, then delete its state with `rm`.
+
+## Lifetime and recovery
+
+Each worker belongs to the harness process that launched it. The runner checks that owner every few seconds; when the owner exits, the runner cancels the turn, stops the agent, and marks the worker `suspended`. Every command first cleans up without model calls: it stops agent processes whose runner died, frees their concurrency slots, and marks those workers `suspended`.
+
+After a harness restart, crash, connection loss, or quota stop: run `status`, then `resume --all` (or `close` what you no longer need), and `adopt` workers that are still running. Connection errors are retried 3 times with backoff before a worker fails.
+
+## Access, messaging, and recursion
+
+- `--access write` (default) runs Devin in bypass mode. `--access read` runs plan mode, which removes the Devin subagent tool and tells the worker not to change files. Plan mode is advisory, not a sandbox: point a read-only worker at a throwaway worktree when files must stay untouched.
+Run `wait` or `watch --until-done` through your harness's background tool so you keep working:
+
+- Claude Code: stream `watch --until-done` through `Monitor`, or run `wait` with `Bash` and `run_in_background: true`.
+- Codex: start `watch --until-done` in a shell session and read new output with `write_stdin`.
+- oh-my-pi: run `wait` with `bash`; a long command becomes a background job that the `wait` tool blocks on.
+- opencode: run the command with `shell`; past its timeout it moves to the background and a completion notification arrives.
+- pi and harnesses without background commands: call `wait --timeout` below the shell tool's limit and repeat.
+
+## Choose an effort
+
+`--effort` accepts `low`, `medium`, `high`, `xhigh`, or `max` (default `xhigh`) and sets the SWE-2.1 reasoning level. No effort consumes plan quota; a higher effort plans, explores, and verifies more, so it spends more turns and time.
+
+| Task | Effort |
+| --- | --- |
+| Lookups, file searches, listing call sites, running one command | `low` |
+| A change the brief fully specifies: named files, exact behavior, a test command | `medium` |
+| Exploration that traces code, summarizing logs, routine fixes | `high` |
+| Open-ended feature work, multi-file refactors, reviews, debugging | `xhigh` |
+| A task that failed at `xhigh`, or an unusually hard bug | `max` |
+
+- When you cannot judge the complexity, use `xhigh`. Use `max` rarely; it over-explores simple work. Do not use `low` for code changes. A precise brief buys more speed than a lower effort.
+- Watch for workers that run far longer than the task warrants: compare `age` in `status` with the task size and check that `last_tool` keeps changing. Devin emits no events while it generates a long file write, so check the worker's directory before calling it stalled. Each steer makes the worker re-read its context, so do not steer a worker that is writing. Split a large build into workers that own separate files.
+- The runner pins SWE-2.1 at standard speed. If Devin reports any other model or speed, including for a Devin subagent, the worker fails with an error that starts with `model gate`. Set Devin's `agent.subagent_model` setting to a SWE-2.1 model.
+
+## States
+
+| State | Meaning |
+| --- | --- |
+| `pending` | The runner is starting or waits for a concurrency slot. |
+| `running` | A turn is in progress. |
+| `parked` | A rate limit stopped the turn. The worker resumes after `park_until`. |
+| `idle` | The last turn finished. The worker accepts `send`. |
+| `failed` | The last turn ended in an error, a stall, or a timeout. The worker accepts `send`. |
+| `closed` | The runner exited after `close`. |
+| `suspended` | The owning harness exited, or the runner died. Continue with `resume`. |
+
+`wait` treats `idle`, `failed`, `closed`, and `suspended` as finished. `stop_reason: "cancelled"` means `cancel` stopped the turn; `error: "stalled"` means no events for `--idle-timeout` seconds (default 600); `error: "timeout"` means the turn passed `--timeout` seconds (default 3600).
+
+## Limits and state
+
+- Concurrency adapts to rate limits: up to `CLANKCTL_MAX_ACTIVE` turns run at once (default 32), the shared limit halves on a rate limit and grows by one after a quiet period. Launch every task at once; extra workers wait in `pending`. After 5 consecutive rate-limit parks, a worker fails with `rate limited`.
+- Workers load the rules and `AGENTS.md` files that the backend agent is configured to read.
+- `CLANKCTL_HOME` holds all state (default `$XDG_STATE_HOME/clankctl`, then `%LOCALAPPDATA%\clankctl`, then `~/.local/state/clankctl`). Each worker has `runs/<id>/` with `status.json`, `turns.jsonl`, `events.jsonl` (every protocol message), and `runner.log`. `messages.jsonl` logs every `send`.
+- Exit codes: `0` success, `1` runtime error, `2` usage error or unknown id, `124` wait timeout, `127` agent executable missing, `130` interrupted.
+
+## Required follow-up reads
+
+| Need | Read | When |
+| --- | --- | --- |
+| Evidence behind the efforts, the model gate, and the rate limits | `references/model-snapshot-2026-12-12.md` | Before you change effort guidance, the gate, or rate-limit handling, or when Devin behaves differently from this file |
+| Moving to a new SWE model or Devin CLI release | `MAINTENANCE.md` | Devin releases a new SWE model, or `doctor` reports a gate failure on a fresh install |

@@ -85,7 +85,7 @@ Read this file before you change the effort mapping, the model gate, the rate-li
 - Max effort learns to use more tokens and turns to reach the highest scores (Cognition SWE-2.1 announcement).
 - Cognition reported that an earlier model over-explored and overthought simple tasks (Cognition SWE-2 post).
 - The Devin documentation describes reasoning levels only as controlling how much compute the model spends thinking before it responds.
-- Observed during the devinctl build: a `max` worker spent about 16 minutes prototyping one helper function before it wrote its deliverable. An `xhigh` worker on a comparable task started writing sooner.
+- Observed during the original Python runner build: a `max` worker spent about 16 minutes prototyping one helper function before it wrote its deliverable. An `xhigh` worker on a comparable task started writing sooner.
 - Measured on 2026-12-13, one run per effort, so treat it as a signal and not a benchmark. Four workers ran in parallel on the same precise brief in separate worktrees of python-humanize: add a keyword-only `sep` parameter to `intcomma`, add tests, run the suite, commit. A blind grader ran the full suite and 9 hidden tests.
 
   | Effort | Wall time | Tool calls | Hidden tests | Notes |
@@ -112,7 +112,7 @@ Read this file before you change the effort mapping, the model gate, the rate-li
 
 ## Tested end to end
 
-On 2026-12-13, devinctl drove real SWE-2.1 workers against throwaway git worktrees of python-humanize, nine at once with no rate limit:
+On 2026-12-13, the original Python runner drove real SWE-2.1 workers against throwaway git worktrees of python-humanize, nine at once with no rate limit:
 
 | Scenario | Result |
 | --- | --- |

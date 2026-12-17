@@ -6,6 +6,7 @@ bun.lock
 !sync/bun.lock
 !sync/test/fixtures/runtime/bun.lock
 !skills/current/sysdiag/bun.lock
+!skills/current/clankctl/bun.lock
 !harnesses/pi/agent/extensions/bun.lock
 !harnesses/opencode/bun.lock
 package-lock.json

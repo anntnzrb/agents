@@ -324,12 +324,12 @@ def test_plan_emits_balanced_nonempty_shards(
 
 
 def test_plan_starts_slow_suites_on_separate_shards(repo: Path) -> None:
-    for name in ("devinctl", "rust", "echo", "fox", "zulu"):
+    for name in ("clankctl", "rust", "echo", "fox", "zulu"):
         write(repo, f"skills/current/{name}/SKILL.md")
         write(repo, f"skills/current/{name}/scripts/cli.py")
     outputs = workflow_plan_outputs(repo)
     groups = [shard["skills"] for shard in json.loads(outputs["skill-shards"])]
-    assert {"devinctl", "rust"} <= {group[0] for group in groups}
+    assert {"clankctl", "rust"} <= {group[0] for group in groups}
     assert sorted(name for group in groups for name in group) == json.loads(
         outputs["skills"]
     )

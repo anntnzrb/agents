@@ -28,7 +28,7 @@ SKILL_SHARDS = 4
 SKILL_COST = {
     "rust": 10,
     "autommit": 9,
-    "devinctl": 8,
+    "clankctl": 8,
     "odoo-ops": 4,
     "amz-live": 3,
     "ebay-live": 3,
