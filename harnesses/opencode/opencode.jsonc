@@ -1,7 +1,8 @@
 {
   "$schema": "https://opencode.ai/config.json",
 
-  "model": "cliproxy/gpt-6.3-astra",
+  // The root model keeps no #variant; agents carry the reasoning effort.
+  "model": "cliproxy/claude-opus-5-5",
   "warming": true,
 
   "plugins": [
@@ -15,10 +16,6 @@
     "cliproxy": {
       "name": "CLIProxyAPI",
       "package": "@opencode/ai/providers/openai",
-      // The default model selector drops its variant. Explicit session variants override these settings.
-      "models": {
-        "gpt-6.3-astra": { "settings": { "reasoningEffort": "medium" } },
-      },
       "settings": {
         "apiKey": "keyless",
       },
@@ -30,6 +27,7 @@
       "disabled": true,
     },
     "build": {
+      "model": "cliproxy/claude-opus-5-5#medium",
       "description":
         "Implements changes and delegates independent work when parallelism or fresh context helps.",
       "system":
