@@ -14,7 +14,7 @@ export default Plugin.define({
     await ctx.session.hook("context", (event) => {
       const index = event.messages.findLastIndex((message) => message.role === "user");
       const message = event.messages[index];
-      if (!message || message.content.length !== 1) return;
+      if (message?.role !== "user" || message.content.length !== 1) return;
       const part = message.content[0];
       if (part?.type !== "text" || part.text.trim() !== ".") return;
 
