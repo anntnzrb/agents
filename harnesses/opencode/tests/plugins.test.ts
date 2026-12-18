@@ -263,21 +263,24 @@ test("discovery keeps polling after a provider reload dies", async () => {
   }
 });
 
-test("continuation rewrites only the latest text-only dot in model context", async () => {
+test("continuation rewrites every text-only dot in place and leaves the system prompt alone", async () => {
   let hook: (event: any) => void = () => { throw new Error("hook not registered"); };
   await tmap.setup({ session: { hook: async (name: string, callback: typeof hook) => {
     expect(name).toBe("context");
     hook = callback;
   } } } as never);
   const dot = { role: "user", content: [{ type: "text", text: " . " }] };
-  const event = { messages: [dot, { role: "assistant", content: [] }], system: [] };
+  const later = { role: "user", content: [{ type: "text", text: "new task" }] };
+  const event = { messages: [dot, { role: "assistant", content: [] }, later], system: [] };
   hook(event);
-  expect(event.messages[0].content[0].text).toBe("Continue.");
+  // An older dot keeps its rewrite so replayed history stays byte-identical for the prompt cache.
+  expect(event.messages[0].content[0].text).toContain("MUST resume most recent intent");
+  expect(event.messages[2]).toBe(later);
+  expect(event.system).toEqual([]);
   expect(dot.content[0].text).toBe(" . "); // Persisted input is not mutated.
-  expect(event.system).toEqual([expect.objectContaining({ type: "text", text: expect.stringContaining("MUST resume") })]);
   for (const messages of [
     [{ role: "user", content: [{ type: "text", text: "ordinary" }] }],
-    [dot, { role: "user", content: [{ type: "text", text: "new task" }] }],
+    [{ role: "assistant", content: [{ type: "text", text: "." }] }],
     [{ role: "user", content: [...dot.content, { type: "media", mediaType: "image/png", data: "x" }] }],
     [],
   ]) {

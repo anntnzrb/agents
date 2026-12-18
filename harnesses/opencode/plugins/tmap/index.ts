@@ -12,16 +12,14 @@ export default Plugin.define({
   id: "tmap",
   async setup(ctx) {
     await ctx.session.hook("context", (event) => {
-      const index = event.messages.findLastIndex((message) => message.role === "user");
-      const message = event.messages[index];
-      if (message?.role !== "user" || message.content.length !== 1) return;
-      const part = message.content[0];
-      if (part?.type !== "text" || part.text.trim() !== ".") return;
-
-      // Change only model-visible context. Keep the submitted dot in history;
-      // v2 prompt admission has no v1 synthetic/system-message fields.
-      event.messages[index] = { ...message, content: [{ ...part, text: "Continue." }] };
-      event.system.push({ type: "text", text: MANUAL_CONTINUE_PROMPT });
+      // Rewrite every dot, not just the latest, and never touch the system prompt:
+      // replayed context must stay byte-identical or the provider prompt cache misses.
+      event.messages = event.messages.map((message) => {
+        if (message.role !== "user" || message.content.length !== 1) return message;
+        const part = message.content[0];
+        if (part?.type !== "text" || part.text.trim() !== ".") return message;
+        return { ...message, content: [{ ...part, text: MANUAL_CONTINUE_PROMPT }] };
+      });
     });
   },
 });

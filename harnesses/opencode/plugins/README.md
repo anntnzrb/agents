@@ -2,11 +2,12 @@
 
 ## Manual continuation
 
-`tmap/index.ts` uses the OpenCode v2 `context` hook. When the latest user message contains only a single
-period, it changes that message to `Continue.` in model-visible context and adds a system-priority
-notice to resume unfinished work. The notice also applies to tool-driven continuations until another
-user message arrives. Persisted history keeps the original period; v2 does not expose the v1
-synthetic/system fields on prompt admission. Messages with attachments are left unchanged.
+`tmap/index.ts` mirrors oh-my-pi's `.` continue shortcut through the OpenCode v2 `context` hook. Every user
+message that contains only a single period is replaced, in model-visible context only, by oh-my-pi's
+manual-continue directive. Persisted history keeps the period. Every period is rewritten, not only the latest,
+and the system prompt is never changed, so replayed context stays identical and the provider prompt cache
+keeps hitting. Messages with attachments are left unchanged. Unlike oh-my-pi, a period sent during a running
+turn joins it at the next model step instead of interrupting it, and `c` is an ordinary message.
 
 OpenCode discovers every directory under the global `plugins/` directory. Only `cliproxy` is configured
 explicitly, because it takes options. A configured plugin must be a directory; OpenCode drops a configured
