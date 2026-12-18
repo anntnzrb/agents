@@ -1,8 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
 
-  // The root model keeps no #variant; agents carry the reasoning effort.
-  "model": "cliproxy/claude-opus-5-5",
   "warming": true,
 
   "plugins": [
