@@ -9,6 +9,7 @@
     "paste": "full"
   },
   "session": {
-    "sidebar": "hide"
+    "sidebar": "hide",
+    "permissions": "autoaccept"
   }
 }
