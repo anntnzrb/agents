@@ -41,9 +41,6 @@
     "general": {
       "description":
         "Use for bounded, independent research or implementation that benefits from a separate context. Returns a concise result with evidence.",
-      "permissions": [
-        { "action": "subagent", "resource": "explore", "effect": "allow" },
-      ],
     },
     "title": {
       "model": "cliproxy/opencode-go/deepseek-v4.1-flash",
@@ -58,8 +55,10 @@
     },
   },
 
+  // Built-in defaults ask before .env reads, and subagents do not inherit build's rules.
   "permissions": [
-    { "action": "webfetch", "resource": "*", "effect": "deny" },
+    { "action": "read", "resource": "*.env", "effect": "allow" },
+    { "action": "read", "resource": "*.env.*", "effect": "allow" },
   ],
 
   "references": {
