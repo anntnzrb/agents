@@ -18,6 +18,7 @@ from pathlib import Path
 from time import monotonic, sleep
 from typing import TYPE_CHECKING, Literal, Never, TypedDict, cast, override
 from urllib.parse import urlencode, urlsplit
+from uuid import uuid4
 
 import httpx2
 
@@ -28,6 +29,10 @@ SCHEMA = "monid.cli/v1"
 BASE_URL = "https://api.monid.ai"
 ACTIVE = ("READY", "RUNNING", "STOPPING")
 REQUEST_TIMEOUT = 30
+# Synchronous runs hold the submit request open until the provider answers, so
+# the default leaves room for a multi-URL fetch while staying under common
+# agent shell timeouts.
+RUN_WAIT = 90
 type JsonObject = dict[str, object]
 
 
@@ -48,9 +53,10 @@ class StatusRecovery(TypedDict):
 
 
 class RetryRecovery(TypedDict):
-    """Recovery through the caller's original submission."""
+    """Recovery by repeating the original submission with its key."""
 
     action: Literal["retry_same_key"]
+    idempotencyKey: str
 
 
 type Recovery = StatusRecovery | RetryRecovery
@@ -100,9 +106,9 @@ class Args(argparse.Namespace):
     free: bool = False
     include_actions: bool = False
     endpoint: str = ""
-    input: Path | None = None
+    input: str | None = None
     max_cost: str = "0"
-    idempotency_key: str = ""
+    idempotency_key: str | None = None
     tag: str | None = None
     run_id: str = ""
     wait: int = 0
@@ -198,17 +204,25 @@ def parse_args() -> Args:
     for endpoint_command in (inspect, run):
         _ = endpoint_command.add_argument("provider")
         _ = endpoint_command.add_argument("endpoint")
-    for wait_command in (run, status):
-        _ = wait_command.add_argument(
-            "--wait", type=positive, default=0, metavar="SECONDS"
-        )
     _ = run.add_argument(
-        "--input", type=Path, help="JSON file with body, queryParams or pathParams"
+        "--wait",
+        type=positive,
+        default=RUN_WAIT,
+        metavar="SECONDS",
+        help=f"deadline for the run, including the submit (default: {RUN_WAIT})",
+    )
+    _ = status.add_argument("--wait", type=positive, default=0, metavar="SECONDS")
+    _ = run.add_argument(
+        "--input", help="JSON file with body, queryParams or pathParams; - for stdin"
     )
     _ = run.add_argument(
         "--max-cost", type=budget, default="0", help="USD estimate ceiling (default: 0)"
     )
-    _ = run.add_argument("--idempotency-key", type=idempotency_key, required=True)
+    _ = run.add_argument(
+        "--idempotency-key",
+        type=idempotency_key,
+        help="reuse only to replay the same request (default: a new UUID)",
+    )
     _ = run.add_argument("--tag")
     _ = status.add_argument("run_id", type=identifier)
     runs = commands.add_parser("runs", help="list workspace runs")
@@ -311,7 +325,11 @@ def run_content(args: Args) -> str:
     parts = [json.dumps(target)[:-1], f',"maxCost":{args.max_cost}']
     if args.input is not None:
         try:
-            raw = args.input.read_text(encoding="utf-8").strip()
+            raw = (
+                sys.stdin.read()
+                if args.input == "-"
+                else Path(args.input).read_text(encoding="utf-8")
+            ).strip()
             data = parse_object(raw)
         except (OSError, TypeError, ValueError) as exc:
             raise UsageError(f"invalid input JSON file: {exc}") from exc
@@ -386,7 +404,7 @@ def result_code(reply: Reply) -> int:
             return 1
 
 
-def run_reply(reply: Reply, run_id: str | None) -> int:
+def run_reply(reply: Reply, run_id: str | None, key: str | None = None) -> int:
     """Report a run response and the structured recovery action, if needed."""
     active = reply.body.get("status") in ACTIVE
     if reply.ok and active and run_id is None:
@@ -401,11 +419,14 @@ def run_reply(reply: Reply, run_id: str | None) -> int:
     recovery: Recovery | None = None
     if run_id is not None and (active or not reply.ok):
         recovery = {"action": "status", "runId": run_id}
-    elif reply.status == HTTPStatus.TOO_MANY_REQUESTS or (
-        reply.status == HTTPStatus.CONFLICT
-        and reply.body.get("errorCode") == "IDEMPOTENCY_KEY_IN_USE"
+    elif key is not None and (
+        reply.status == HTTPStatus.TOO_MANY_REQUESTS
+        or (
+            reply.status == HTTPStatus.CONFLICT
+            and reply.body.get("errorCode") == "IDEMPOTENCY_KEY_IN_USE"
+        )
     ):
-        recovery = {"action": "retry_same_key"}
+        recovery = {"action": "retry_same_key", "idempotencyKey": key}
     error = None
     if code:
         error = Error(code="http_error" if not reply.ok else "run_failed")
@@ -432,7 +453,7 @@ def interrupted_reply(
 def poll(
     client: httpx2.Client,
     run_id: str,
-    seconds: int,
+    seconds: float,
     *,
     initial: Reply | None = None,
 ) -> int:
@@ -469,25 +490,27 @@ def poll(
 
 
 def submit(client: httpx2.Client, args: Args) -> int:
-    """Submit once and emit the accepted ID before waiting."""
+    """Submit once within the wait deadline and emit the accepted ID before polling."""
     content = run_content(args)
+    key = args.idempotency_key or str(uuid4())
+    retry: RetryRecovery = {"action": "retry_same_key", "idempotencyKey": key}
+    deadline = monotonic() + args.wait
     try:
-        reply = request(client, "/v1/run", content=content, key=args.idempotency_key)
+        reply = request(client, "/v1/run", content=content, key=key, timeout=args.wait)
+    except httpx2.TimeoutException:
+        # A synchronous run can still finish; repeating the key returns its result.
+        return emit(124, error=Error(code="wait_expired"), recovery=retry)
     except (httpx2.RequestError, ApiError, KeyboardInterrupt) as exc:
-        return interrupted_reply(exc, recovery={"action": "retry_same_key"})
+        return interrupted_reply(exc, recovery=retry)
     run_id = reply.body.get("runId")
     if not isinstance(run_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", run_id):
         run_id = None
-    if (
-        args.wait
-        and reply.ok
-        and reply.body.get("status") in ACTIVE
-        and run_id is not None
-    ):
+    if reply.ok and reply.body.get("status") in ACTIVE and run_id is not None:
         event = {"schema": SCHEMA, "event": "run_accepted", "runId": run_id}
         print(json.dumps(event), file=sys.stderr, flush=True)
-        return poll(client, run_id, args.wait, initial=reply)
-    return run_reply(reply, run_id)
+        remaining = max(deadline - monotonic(), 0.001)
+        return poll(client, run_id, remaining, initial=reply)
+    return run_reply(reply, run_id, key)
 
 
 def query_route(route: str, **values: str | None) -> str:

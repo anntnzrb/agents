@@ -49,7 +49,10 @@ class MonidFixture:
         self.url: str = ""
 
     def invoke(
-        self, *args: str, authenticated: bool = True
+        self,
+        *args: str,
+        authenticated: bool = True,
+        stdin: str | None = None,
     ) -> subprocess.CompletedProcess[str]:
         """Run the actual CLI without inheriting workspace credentials."""
         env = {
@@ -61,6 +64,7 @@ class MonidFixture:
         return subprocess.run(
             [sys.executable, str(CLI), *args],
             env=env,
+            input=stdin,
             text=True,
             capture_output=True,
             check=False,
@@ -207,6 +211,45 @@ def test_run_polls_existing_id_and_preserves_provider_output(
     ]
 
 
+def test_run_reads_stdin_and_generates_key(monid: MonidFixture) -> None:
+    """A heredoc input and an omitted key still send an idempotent submission."""
+    monid.responses.append(
+        (
+            200,
+            {
+                "runId": RUN_ID,
+                "status": "COMPLETED",
+                "providerResponse": {"httpStatus": 200},
+            },
+        )
+    )
+    result = monid.invoke(
+        "run",
+        "tinyfish",
+        "/free/search",
+        "--input",
+        "-",
+        stdin='{"queryParams":{"query":"cats"}}\n',
+    )
+    assert result.returncode == 0, result.stderr
+    assert result_json(result)["recovery"] is None
+    [(_, _, _, key, body)] = monid.calls
+    assert key
+    assert json.loads(body)["input"] == {"queryParams": {"query": "cats"}}
+
+
+def test_synchronous_submit_is_bounded_by_wait(monid: MonidFixture) -> None:
+    """A synchronous run holds the POST, so --wait bounds it and the key replays."""
+    monid.responses.append((200, {"runId": RUN_ID, "status": "COMPLETED"}))
+    monid.delays.append(2.5)
+    result = monid.invoke("run", "sft", "/free/x/post", "--wait", "1")
+    assert result.returncode == TIMEOUT_EXIT
+    response = result_json(result)
+    assert response["errorCode"] == "wait_expired"
+    key = monid.calls[0][3]
+    assert response["recovery"] == {"action": "retry_same_key", "idempotencyKey": key}
+
+
 def test_idempotency_key_accepts_printable_ascii_contract(monid: MonidFixture) -> None:
     """Header keys can contain printable punctuation allowed by Monid."""
     monid.responses.append(
@@ -249,7 +292,10 @@ def test_rate_limited_run_surfaces_retry_after_without_retry(
     assert result.returncode == 1
     response = result_json(result)
     assert response["retryAfterSeconds"] == 0
-    assert response["recovery"] == {"action": "retry_same_key"}
+    assert response["recovery"] == {
+        "action": "retry_same_key",
+        "idempotencyKey": RUN_KEY,
+    }
     assert len(monid.calls) == 1
 
 
