@@ -7,13 +7,9 @@ const PROVIDER_ID = Provider.ID.make("cliproxy");
 const GATEWAY_TIMEOUT = "10 seconds";
 const REFRESH_INTERVAL = "5 minutes";
 
-// Gateway ids may carry a thinking-level qualifier the catalog does not use.
 const QUALIFIER_PATTERN = /-(minimal|low|medium|high|xhigh|max|thinking)$/i;
 
-// Default effort ladder for the Responses route (matches upstream
-// Variant.resolve openaiResponses: none/minimal + low/medium/high + xhigh).
-// The cliproxy provider runs @opencode/ai/providers/openai, so variants carry
-// Responses-style settings.
+// Matches upstream Variant.resolve for openaiResponses, the route of @opencode/ai/providers/openai.
 const DEFAULT_EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh"] as const;
 const EFFORTS: ReadonlySet<string> = new Set([...DEFAULT_EFFORTS, "max"]);
 
@@ -26,7 +22,6 @@ interface GatewayModel {
 	id: string;
 	ownedBy: string | undefined;
 	limits: GatewayLimits | undefined;
-	/** Effort levels the gateway accepts; it rejects or clamps every other level. */
 	efforts: readonly string[] | undefined;
 }
 
@@ -35,13 +30,11 @@ class GatewayError extends Schema.TaggedError<GatewayError>()("cliproxy.GatewayE
 	cause: Schema.optional(Schema.Defect()),
 }) {}
 
-// Only the envelope is strict; malformed entries are dropped one by one instead of failing the inventory.
 const GatewayPayload = Schema.Struct({ data: Schema.optional(Schema.Array(Schema.Unknown)) });
 const decodeEntry = Schema.decodeUnknownOption(
 	Schema.Struct({ id: Schema.NonEmptyString, owned_by: Schema.optional(Schema.Unknown) }),
 );
 const decodeNonEmpty = Schema.decodeUnknownOption(Schema.NonEmptyString);
-// The Gemini-format listing and the Codex catalog share a `{ models: [...] }` envelope.
 const ListedPayload = Schema.Struct({ models: Schema.optional(Schema.Array(Schema.Unknown)) });
 const decodeLimits = Schema.decodeUnknownOption(
 	Schema.Struct({
@@ -215,7 +208,6 @@ function fetchDocument<S extends Schema.Top>(url: string, schema: S) {
 	);
 }
 
-// Any failed document fails the whole fetch, so a partial inventory is never published.
 const fetchInventory = Effect.fn("cliproxy.fetchInventory")(
 	function* (baseURL: string) {
 		const origin = baseURL.replace(/\/v1$/, "");
@@ -256,12 +248,10 @@ export default Plugin.define({
 		let inventory: readonly GatewayModel[] = [];
 		const refresh = Effect.gen(function* () {
 			const next = yield* fetchInventory(endpoint);
-			// An empty response keeps the last known inventory.
 			if (next.length === 0 || JSON.stringify(next) === JSON.stringify(inventory)) return false;
 			inventory = next;
 			return true;
 		}).pipe(
-			// A failed refresh keeps the last known inventory.
 			Effect.catch((cause) => Effect.logWarning("cliproxy model discovery failed", { cause }).pipe(Effect.as(false))),
 		);
 

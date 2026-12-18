@@ -32,7 +32,6 @@ test("discovery enriches gateway models from the models.dev provider records", a
   globalThis.fetch = (async (url: string) => {
     requests.push(url);
     if (down) return new Response(null, { status: 503 });
-    // This gateway reports no limits or efforts, so the models.dev records supply them.
     if (url === LIMITS_URL || url === EFFORTS_URL) return Response.json({ models: [] });
     if (url !== "http://gateway/v1/models") throw new Error(`Unexpected URL: ${url}`);
     return Response.json({ data: gateway });
@@ -188,7 +187,6 @@ test("gateway limits and effort levels win over the catalog, and a partial listi
       expect(variants("partial")).toEqual(["none", "max"]);
       // An empty gateway list means the gateway strips reasoning, so no variants.
       expect(variants("plain")).toEqual([]);
-      // Without a gateway list the default ladder still applies.
       expect(variants("unlisted")).toEqual(["none", "minimal", "low", "medium", "high", "xhigh"]);
 
       const before = models;
