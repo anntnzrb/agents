@@ -37,14 +37,15 @@
       ],
     },
     "general": {
+      "model": "cliproxy/devin/swe-2-1#xhigh",
       "description":
         "Use for bounded, independent research or implementation that benefits from a separate context. Returns a concise result with evidence.",
     },
     "title": {
-      "model": "cliproxy/opencode-go/deepseek-v4.1-flash",
+      "model": "cliproxy/devin/swe-2-1#medium",
     },
     "explore": {
-      "model": "cliproxy/opencode-go/deepseek-v4.1-flash",
+      "model": "cliproxy/devin/swe-2-1#medium",
       "description":
         "Read-only scout for independent codebase exploration and web research through skills. Give it a bounded question and the evidence to return.",
       "permissions": [
