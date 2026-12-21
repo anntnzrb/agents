@@ -4,5 +4,6 @@
   "commit": "22ac7817b8f99155bf95e06f6105a37781ab0d1f",
   "trees": {
     "parallel_web_tools/cli": "d7ffd00f1bcd45d917d97e9987614c23b71c6829"
-  }
+  },
+  "bump": "auto"
 }
