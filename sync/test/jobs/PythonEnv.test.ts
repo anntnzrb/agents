@@ -7,7 +7,7 @@ import { BunFileSystem, BunPath } from "@effect/platform-bun"
 import { Effect, Layer } from "effect"
 
 import { ensurePythonEnv } from "#jobs/PythonEnv"
-import { Proc } from "#platform/Proc"
+import { Proc, ProcLive } from "#platform/Proc"
 import { Output } from "#services/Output"
 
 const roots: string[] = []
@@ -62,7 +62,7 @@ test("python bootstrap skips an existing environment and warns if uv is missing"
 
 test("a failed interpreter lookup cannot trigger uv venv --clear using partial output", async () => {
   const calls: string[][] = []
-  const proc = await Effect.runPromise(Proc.pipe(Effect.provide(Proc.layer)))
+  const proc = await Effect.runPromise(Proc.pipe(Effect.provide(ProcLive)))
   const layer = Layer.mergeAll(
     BunPath.layer,
     Layer.succeed(

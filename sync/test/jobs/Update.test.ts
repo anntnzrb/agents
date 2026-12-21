@@ -8,7 +8,7 @@ import { Array as Arr, Effect, Layer } from "effect"
 
 import { fastForwardSsot, readSyncedCommit, recordSyncedCommit } from "#jobs/Update"
 import { FilesPosix } from "#platform/Files"
-import { Proc } from "#platform/Proc"
+import { ProcLive } from "#platform/Proc"
 import { Output } from "#services/Output"
 
 const roots: string[] = []
@@ -64,7 +64,7 @@ test("fast-forward skips a checkout with local commits missing from origin", asy
     BunFileSystem.layer,
     BunPath.layer,
     FilesPosix,
-    Proc.layer,
+    ProcLive,
     Layer.succeed(Output, output),
   )
   const result = await Effect.runPromise(fastForwardSsot(work).pipe(Effect.provide(layer)))

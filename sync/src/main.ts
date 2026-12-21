@@ -8,8 +8,8 @@ import { FilesPosix } from "#platform/Files"
 import { PosixLayer as HostLayer } from "#platform/Host"
 import { LinksPosix } from "#platform/Links"
 import { LockPosix } from "#platform/Lock"
-import { Proc } from "#platform/Proc"
-import { RunningExecutables } from "#platform/RunningExecutables"
+import { ProcLive } from "#platform/Proc"
+import { RunningExecutablesLive } from "#platform/RunningExecutables"
 import { Live as HttpLayer } from "#services/Http"
 import { PosixLayer as OutputLayer } from "#services/Output"
 
@@ -20,12 +20,12 @@ const platform = Layer.mergeAll(
   HostLayer,
   LinksPosix,
   LockPosix,
-  Proc.layer,
+  ProcLive,
   OutputLayer,
   HttpLayer,
   FetchHttpClient.layer,
 )
-const app = RunningExecutables.layer.pipe(Layer.provideMerge(platform))
+const app = RunningExecutablesLive.pipe(Layer.provideMerge(platform))
 
 // Only the CLI maps expected failures to statuses. Defects and interrupts belong to the runtime.
 const teardown: Runtime.Teardown = (exit, onExit) => {

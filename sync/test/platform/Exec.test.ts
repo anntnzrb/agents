@@ -3,9 +3,9 @@ import { expect, test } from "bun:test"
 import { Effect, Layer } from "effect"
 
 import { Exec, PosixLayer } from "#platform/Exec"
-import { Proc } from "#platform/Proc"
+import { ProcLive } from "#platform/Proc"
 
-const layer = Layer.mergeAll(PosixLayer, Proc.layer)
+const layer = Layer.mergeAll(PosixLayer, ProcLive)
 
 test("exec reports a failed replacement", async () => {
   const program = Effect.gen(function* () {
