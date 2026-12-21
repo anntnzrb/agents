@@ -1,9 +1,9 @@
 {
   "repo": "supercorp-ai/supergateway",
-  "release": "v4.3.1",
-  "commit": "6b6eea939fd35b96d186e0144f919bc74342a72e",
+  "release": "v4.4.0",
+  "commit": "008056e397e66482ce78b1fb9343171601fcd96a",
   "trees": {
-    "src": "abcedd32d0607ca5dd8f1469a46153aba89935c9"
+    "src": "860c08fafaa18ee07b41155a0dd51d414b5450c2"
   },
   "consumers": [
     "tools/mcporter/mcporter.jsonc"

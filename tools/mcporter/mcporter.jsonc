@@ -36,7 +36,7 @@
       "command": "bun",
       "args": [
         "x",
-        "supergateway@4.3.1",
+        "supergateway@4.4.0",
         "--streamableHttp",
         "${N8N_MCP_URL:-}",
         "--header",
