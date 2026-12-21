@@ -11,7 +11,7 @@ import { runJobsWithPreserve } from "#jobs/RunJobs"
 import { FilesPosix } from "#platform/Files"
 import { PosixLayer as HostLive } from "#platform/Host"
 import { LinksPosix as LinksLive } from "#platform/Links"
-import { Proc } from "#platform/Proc"
+import { ProcLive } from "#platform/Proc"
 import { PosixLayer as OutputLive } from "#services/Output"
 
 const { join } = path
@@ -20,7 +20,7 @@ const live = Layer.mergeAll(
   FilesPosix,
   HostLive,
   LinksLive,
-  Proc.layer,
+  ProcLive,
   FetchHttpClient.layer,
   OutputLive,
 )

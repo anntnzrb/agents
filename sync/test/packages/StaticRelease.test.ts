@@ -22,7 +22,7 @@ import { currentStaticRelease, prepareStaticRelease, refreshStaticRelease } from
 import { Host } from "#platform/Host"
 import { LinksPosix } from "#platform/Links"
 import { LockPosix } from "#platform/Lock"
-import { Proc } from "#platform/Proc"
+import { ProcLive } from "#platform/Proc"
 import { RunningExecutables } from "#platform/RunningExecutables"
 import { Http, HttpError } from "#services/Http"
 import { Output } from "#services/Output"
@@ -102,7 +102,7 @@ test("installs, rotates and reuses releases; failed refresh preserves current an
     BunServices.layer,
     LinksPosix,
     LockPosix,
-    Proc.layer,
+    ProcLive,
     Layer.succeed(Host, host),
     Layer.succeed(Http, http),
     Layer.succeed(Output, output),
@@ -201,7 +201,7 @@ test("rejects an archive containing an escaping symbolic link", async () => {
     BunServices.layer,
     LinksPosix,
     LockPosix,
-    Proc.layer,
+    ProcLive,
     Layer.succeed(Host, host),
     Layer.succeed(Http, http),
     Layer.succeed(Output, output),
@@ -243,7 +243,7 @@ test("reports malformed JSON separately from an invalid manifest", async () => {
     BunServices.layer,
     LinksPosix,
     LockPosix,
-    Proc.layer,
+    ProcLive,
     Layer.succeed(Host, host),
     Layer.succeed(Http, http),
     Layer.succeed(Output, output),

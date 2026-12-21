@@ -16,8 +16,8 @@ import { FilesPosix } from "#platform/Files"
 import { Host } from "#platform/Host"
 import { LinksPosix } from "#platform/Links"
 import { LockPosix } from "#platform/Lock"
-import { Proc } from "#platform/Proc"
-import { RunningExecutables } from "#platform/RunningExecutables"
+import { ProcLive } from "#platform/Proc"
+import { RunningExecutablesLive } from "#platform/RunningExecutables"
 import { launch } from "#programs/Launch"
 import { Live as HttpLayer } from "#services/Http"
 import { PosixLayer as OutputLayer } from "#services/Output"
@@ -78,7 +78,7 @@ test("launch prepends tool and harness defaults before forwarded arguments", asy
     installTimeoutMs: 1000,
     harness: (id) => (id === harness.id ? harness : undefined),
   }
-  const runningExecutables = RunningExecutables.layer.pipe(Layer.provide(Layer.merge(Proc.layer, hostLayer)))
+  const runningExecutables = RunningExecutablesLive.pipe(Layer.provide(Layer.merge(ProcLive, hostLayer)))
   const layer = Layer.mergeAll(
     BunServices.layer,
     hostLayer,
@@ -86,7 +86,7 @@ test("launch prepends tool and harness defaults before forwarded arguments", asy
     FetchHttpClient.layer,
     LinksPosix,
     LockPosix,
-    Proc.layer,
+    ProcLive,
     runningExecutables,
     OutputLayer,
     HttpLayer,
