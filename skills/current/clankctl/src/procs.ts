@@ -357,9 +357,12 @@ export const runForbiddenFromWorker = (): string | undefined => {
 /** Bind a worker to the current harness process. */
 export const bindWorkerOwner = (id: string): Effect.Effect<boolean, never, Spawner> =>
   Effect.gen(function* () {
+    if (loadWorkerStatus(id) === undefined) return false
+    // Finding the owner spawns processes. Read the status after it, or this write would undo a
+    // turn that the runner finished meanwhile and leave the worker "running".
+    const owner = yield* currentOwner
     const loaded = loadWorkerStatus(id)
     if (loaded === undefined) return false
-    const owner = yield* currentOwner
     const previous = loaded[1].owner
     // The runner also writes status.json; skip the read-modify-write when nothing changes.
     if (previous?.pid === owner.pid && previous.start === owner.start) return true
