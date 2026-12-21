@@ -33,5 +33,6 @@
       "firecrawl-scrape",
       "firecrawl-search"
     ]
-  }
+  },
+  "bump": "auto"
 }
