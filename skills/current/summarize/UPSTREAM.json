@@ -1,9 +1,9 @@
 {
   "repo": "steipete/summarize",
-  "release": "v0.26.0",
-  "commit": "aaccb7c9c30e9d7a4440fe3a2aa6e8c28c777507",
+  "release": "v0.28.0",
+  "commit": "b257a801a21f7cd94769c13b39e6b1856eceb42d",
   "trees": {
-    ".agents/skills/summarize": "224ba7c850a44b919bb3a7d5b85a153a32de8924"
+    ".agents/skills/summarize": "25ee6713bfcf1b5fc66435f5dbd75dd4f48503dd"
   },
   "consumers": [
     "skills/current/summarize/NOTICE.md",
