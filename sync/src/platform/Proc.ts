@@ -337,42 +337,42 @@ export class Proc extends Context.Service<
       timeoutMs?: number,
     ) => Effect.Effect<CommandOutcome, ProcError>
   }
->()("agents-sync/platform/Proc") {
-  static readonly layer = Layer.sync(Proc, () => {
-    const resolveExecutable = Effect.fn("Proc.resolveExecutable")(function* (
-      command: string,
-      cwd?: string,
-      env?: Readonly<Record<string, string | null>>,
-    ) {
-      return yield* Effect.sync(() => resolve(command, cwd, buildEnv(env)["PATH"]))
-    })
-    const commandExists = Effect.fn("Proc.commandExists")(function* (command: string, cwd?: string) {
-      const executable = yield* resolveExecutable(command, cwd)
-      return Option.isSome(executable)
-    })
-    const outcome = Effect.fn("Proc.outcome")(function* (
-      command: readonly string[],
-      cwd?: string,
-      timeoutMs?: number,
-    ): Effect.fn.Return<CommandOutcome, ProcError> {
-      const result = yield* run(command, {
-        cwd,
-        timeoutMs: timeoutMs !== undefined && timeoutMs > 0 ? timeoutMs : undefined,
-      })
-      if (result.outputLimited) {
-        return { _tag: "OutputLimit", detail: `output limit exceeded (${MAX_OUTPUT_BYTES} bytes retained)` }
-      }
-      if (result.timedOut) {
-        return { _tag: "TimedOut" }
-      }
-      if (result.exitCode === 127 && result.stdout === "" && result.stderr === "") {
-        return { _tag: "MissingCommand" }
-      }
-      if (result.exitCode === 0) {
-        return { _tag: "Success" }
-      }
-      return { _tag: "Failure", detail: detailFromOutput(result.stdout, result.stderr) }
-    })
-    return Proc.of({ run, runAttached, resolveExecutable, commandExists, outcome })
+>()("agents-sync/platform/Proc") {}
+
+export const ProcLive = Layer.sync(Proc, () => {
+  const resolveExecutable = Effect.fn("Proc.resolveExecutable")(function* (
+    command: string,
+    cwd?: string,
+    env?: Readonly<Record<string, string | null>>,
+  ) {
+    return yield* Effect.sync(() => resolve(command, cwd, buildEnv(env)["PATH"]))
   })
-}
+  const commandExists = Effect.fn("Proc.commandExists")(function* (command: string, cwd?: string) {
+    const executable = yield* resolveExecutable(command, cwd)
+    return Option.isSome(executable)
+  })
+  const outcome = Effect.fn("Proc.outcome")(function* (
+    command: readonly string[],
+    cwd?: string,
+    timeoutMs?: number,
+  ): Effect.fn.Return<CommandOutcome, ProcError> {
+    const result = yield* run(command, {
+      cwd,
+      timeoutMs: timeoutMs !== undefined && timeoutMs > 0 ? timeoutMs : undefined,
+    })
+    if (result.outputLimited) {
+      return { _tag: "OutputLimit", detail: `output limit exceeded (${MAX_OUTPUT_BYTES} bytes retained)` }
+    }
+    if (result.timedOut) {
+      return { _tag: "TimedOut" }
+    }
+    if (result.exitCode === 127 && result.stdout === "" && result.stderr === "") {
+      return { _tag: "MissingCommand" }
+    }
+    if (result.exitCode === 0) {
+      return { _tag: "Success" }
+    }
+    return { _tag: "Failure", detail: detailFromOutput(result.stdout, result.stderr) }
+  })
+  return Proc.of({ run, runAttached, resolveExecutable, commandExists, outcome })
+})

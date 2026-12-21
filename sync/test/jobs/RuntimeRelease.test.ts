@@ -22,7 +22,7 @@ import { installRuntimeRelease, pruneUnreferencedReleases } from "#jobs/RuntimeR
 import { FilesPosix } from "#platform/Files"
 import { PosixLayer } from "#platform/Host"
 import { LinksPosix } from "#platform/Links"
-import { Proc } from "#platform/Proc"
+import { ProcLive } from "#platform/Proc"
 import { PosixLayer as OutputLive } from "#services/Output"
 
 const roots: string[] = []
@@ -37,7 +37,7 @@ const layer = Layer.mergeAll(
   FilesPosix,
   PosixLayer,
   LinksPosix,
-  Proc.layer,
+  ProcLive,
   OutputLive,
 )
 const runtimeSource =

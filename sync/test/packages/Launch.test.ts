@@ -12,8 +12,8 @@ import { npmCacheLayout } from "#packages/NpmCache"
 import { Host } from "#platform/Host"
 import { LinksPosix } from "#platform/Links"
 import { LockPosix } from "#platform/Lock"
-import { Proc } from "#platform/Proc"
-import { RunningExecutables } from "#platform/RunningExecutables"
+import { ProcLive } from "#platform/Proc"
+import { RunningExecutablesLive } from "#platform/RunningExecutables"
 import { Live as HttpLayer } from "#services/Http"
 import { PosixLayer as OutputLayer } from "#services/Output"
 
@@ -39,13 +39,13 @@ const setup = () => {
     isPidAlive: () => Effect.succeed(false),
   })
   const hostLayer = Layer.succeed(Host, host)
-  const runningLayer = RunningExecutables.layer.pipe(Layer.provide(Layer.mergeAll(Proc.layer, hostLayer)))
+  const runningLayer = RunningExecutablesLive.pipe(Layer.provide(Layer.mergeAll(ProcLive, hostLayer)))
   const layer = Layer.mergeAll(
     BunServices.layer,
     hostLayer,
     LinksPosix,
     LockPosix,
-    Proc.layer,
+    ProcLive,
     runningLayer,
     OutputLayer,
     HttpLayer,
