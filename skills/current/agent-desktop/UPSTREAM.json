@@ -1,13 +1,13 @@
 {
   "repo": "vercel-labs/agent-desktop",
-  "release": "v1.3.1",
-  "commit": "b0b7277bea09b770ef9d1fb45aad667bc432cd57",
+  "release": "v1.4.0",
+  "commit": "43d839c169979447d3f2773193fc99e41ee7fcde",
   "trees": {
-    "npm": "24853127d6fb8698736c15aaf61e75f7f5054e17",
-    "skills/agent-desktop": "ef953179861334f07a7ec948f1d34401de17b9b0",
-    "skills/agent-desktop-linux": "eb4ce6e1218354e2c6c241a26f6333ed836cda09",
-    "skills/agent-desktop-macos": "558f714c0408881ecdd47c9027a691ccbf123d37",
-    "skills/agent-desktop-windows": "ba531e906a92f8f0acbe6da2379b9cc3b4b20dfc"
+    "npm": "b5b123131bdc32030daba2e03f0d15d3348bb642",
+    "skills/agent-desktop": "b509439767dfc7cb042a658b69bb21147bc3cfcc",
+    "skills/agent-desktop-linux": "c5f0dae698e267f61a1a2bb429bfa9cd97d7ab3a",
+    "skills/agent-desktop-macos": "0e5c7172dbec9529a9eb4978b946416d3d461aa9",
+    "skills/agent-desktop-windows": "94475bf63ef3b0eaa8bd1de9d30cd3e6a60cb789"
   },
   "watch": {
     "skills": [
