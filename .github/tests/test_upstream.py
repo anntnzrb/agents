@@ -544,7 +544,9 @@ def test_attempt_bump_restores_files_and_reports_gate_failure(
     def new_commit(_repo: str, _target: str) -> str:
         return "newcommit"
 
-    def failed_checks(_root: Path, _skill: str) -> tuple[bool, str]:
+    def failed_checks(
+        _root: Path, _skill: str, _version: str | None
+    ) -> tuple[bool, str]:
         return False, "gate output"
 
     def scanned_trees(_repo: str, _ref: str, _parents: list[str]) -> dict[str, str]:
@@ -583,7 +585,9 @@ def test_attempt_bump_commits_after_checks_and_uses_the_open_issue(
     def new_commit(_repo: str, _target: str) -> str:
         return "newcommit"
 
-    def passing_checks(_root: Path, _skill: str) -> tuple[bool, str]:
+    def passing_checks(
+        _root: Path, _skill: str, _version: str | None
+    ) -> tuple[bool, str]:
         return True, "ok"
 
     def open_issue(_repo: str, _title: str) -> str:
@@ -651,7 +655,9 @@ def test_attempt_bump_rejects_a_release_that_moved_during_the_scan(
     def moved_trees(_repo: str, _ref: str, _parents: list[str]) -> dict[str, str]:
         return {"skills/x": "other", "skills/y": "newy"}
 
-    def forbid_checks(_root: Path, _skill: str) -> tuple[bool, str]:
+    def forbid_checks(
+        _root: Path, _skill: str, _version: str | None
+    ) -> tuple[bool, str]:
         raise AssertionError("a moved release reached the gates")
 
     monkeypatch.setattr(upstream, "release_commit", new_commit)
@@ -711,6 +717,33 @@ def test_run_checks_uses_expected_commands_without_the_github_token(
         "GH_TOKEN" not in env and "GITHUB_TOKEN" not in env for env in environments
     )
     assert "$ uv run --script .github/scripts/upstream.py --check-consistency" in output
+
+
+@pytest.mark.parametrize(
+    ("code", "printed", "passes"),
+    [(0, "tool 1.2.4", True), (0, "tool 1.2.3", False), (1, "404 for 1.2.4", False)],
+    ids=["published", "wrong-version", "unpublished"],
+)
+def test_run_checks_starts_the_bumped_package(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    code: int,
+    printed: str,
+    passes: bool,
+) -> None:
+    smoke = ["uv", "run", "--script", "skills/current/ported/scripts/cli.py"]
+
+    def fake_run(
+        command: list[str], **_kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        if command == [*smoke, "--version"]:
+            return subprocess.CompletedProcess(command, code, printed, "")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    passed, output = upstream.run_checks(tmp_path, "ported", "1.2.4")
+    assert passed is passes
+    assert printed in output
 
 
 def wire_main_scan(

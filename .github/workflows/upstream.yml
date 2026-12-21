@@ -26,6 +26,10 @@ jobs:
           ref: main
           persist-credentials: false
       - uses: astral-sh/setup-uv@v10.4.2
+      # Automatic bumps start the bumped package through its skill wrapper.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
       - env:
           GH_TOKEN: ${{ github.token }}
         run: uv run --script .github/scripts/upstream.py --issues-repo "$GITHUB_REPOSITORY"
