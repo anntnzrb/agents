@@ -5,5 +5,6 @@
   "trees": {
     "skills/excalidraw-skill": "d7a5de3c8523b9ecc26874bfeef5389d530935f8",
     "src": "1ab6070afa6ff8c6ac2922ecc9ab390a36ac1bc6"
-  }
+  },
+  "bump": "auto"
 }
