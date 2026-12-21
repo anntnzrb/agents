@@ -19,6 +19,8 @@ FIELDS = (
     "state,mergeStateStatus,headRefOid,baseRefName,autoMergeRequest,"
     "statusCheckRollup,number,headRefName,isCrossRepository"
 )
+# Polls without any check or run before the repository counts as having no CI.
+EMPTY_POLLS = 6
 
 
 @dataclass
@@ -54,6 +56,35 @@ class Runner:
         return object_data(
             self.data("gh", "pr", "view", target, "--repo", repo, "--json", FIELDS)
         )
+
+    def checks(self, number: str, repo: str, *flags: str) -> list[dict[str, Json]]:
+        """List the PR's checks; gh reports an empty list as an error."""
+        args = ("gh", "pr", "checks", number, "--repo", repo, *flags)
+        try:
+            return object_list(self.data(*args, "--json", "name,bucket,link"))
+        except RuntimeError as error:
+            if "checks reported on" in str(error):
+                return []
+            raise
+
+    def unrequired(self, number: str, repo: str, head: str) -> list[dict[str, Json]]:
+        """List all checks and workflow runs, for a PR no required check guards.
+
+        Runs count too: a job behind `needs` has no check until it starts, so the
+        visible checks can all pass while the workflow is still running. Read runs
+        first, so a run seen as completed has already reported every check.
+        """
+        found: list[dict[str, Json]] = []
+        args = ("gh", "run", "list", "--repo", repo, "--commit", head)
+        for run in object_list(self.data(*args, "--json", "status,conclusion,url")):
+            if run["status"] != "completed":
+                bucket = "pending"
+            elif run["conclusion"] == "startup_failure":
+                bucket = "fail"
+            else:
+                bucket = "pass"  # Its jobs already report their own checks.
+            found.append({"name": "workflow run", "bucket": bucket, "link": run["url"]})
+        return found + self.checks(number, repo)
 
     def write(self, repo: str, target: str, head: str, *args: str) -> None:
         """Dispatch once and reconcile a failed response, never replay it."""
@@ -99,6 +130,13 @@ def object_data(value: Json) -> dict[str, Json]:
     if not isinstance(value, dict):
         raise TypeError("Expected a JSON object")
     return value
+
+
+def object_list(value: Json) -> list[dict[str, Json]]:
+    """Require a JSON list of objects."""
+    if not isinstance(value, list):
+        raise TypeError("Expected a JSON list")
+    return [object_data(item) for item in value]
 
 
 def text(value: Json) -> str:
@@ -246,6 +284,7 @@ def land(args: argparse.Namespace, steps: list[str]) -> str:  # noqa: C901, PLR0
     queued: set[str] = set()
     updated: set[str] = set()
     pending_update = ""
+    empty_polls = 0
     state = initial
     while True:
         if state["baseRefName"] != base or state["headRefName"] != branch:
@@ -268,6 +307,7 @@ def land(args: argparse.Namespace, steps: list[str]) -> str:  # noqa: C901, PLR0
             _ = runner.run("git", "switch", branch)
             head = current
             pending_update = ""
+            empty_polls = 0
             steps.append(f"Re-pinned rebased head {head}")
         if state["state"] == "MERGED":
             steps.append(f"PR #{number} is MERGED")
@@ -276,16 +316,14 @@ def land(args: argparse.Namespace, steps: list[str]) -> str:  # noqa: C901, PLR0
             return "MERGED"
         if runner.run("git", "rev-parse", f"refs/heads/{branch}") != head:
             raise RuntimeError("Local branch changed; landing stopped")
-        check_args = ("gh", "pr", "checks", number, "--repo", repo, "--required")
-        # gh exits 1 with empty stdout until a required check has reported.
-        raw = runner.run(*check_args, "--json", "name,bucket,link", allowed=(0, 1, 8))
-        checks = cast("Json", json.loads(raw)) if raw else []
-        if not isinstance(checks, list):
-            raise TypeError("Expected required check list")
+        checks = runner.checks(number, repo, "--required")
+        enforced = bool(checks)
+        if not enforced:
+            checks = runner.unrequired(number, repo, head)
         failures = [
-            f"{text(c['name'])}: {text(c['link'])}"
-            for item in checks
-            if (c := object_data(item))["bucket"] in ("fail", "cancel")
+            f"{text(check['name'])}: {text(check['link'])}"
+            for check in checks
+            if check["bucket"] in ("fail", "cancel")
         ]
         # Check data belongs to the head only if a second live observation agrees.
         fresh = runner.view(number, repo)
@@ -303,10 +341,18 @@ def land(args: argparse.Namespace, steps: list[str]) -> str:  # noqa: C901, PLR0
             state = fresh
             continue
         if failures:
-            raise RuntimeError("Required checks failed: " + "; ".join(failures))
+            raise RuntimeError("Checks failed: " + "; ".join(failures))
         if state["mergeStateStatus"] == "DIRTY":
             raise RuntimeError("Merge conflicts with base; resolve them and rerun")
-        if not state["autoMergeRequest"] and head not in queued:
+        # The server holds auto-merge only for required checks. Without them it
+        # merges at once, so every check must settle first.
+        empty_polls = 0 if checks else empty_polls + 1
+        settled = enforced or (
+            all(check["bucket"] != "pending" for check in checks)
+            if checks
+            else empty_polls >= EMPTY_POLLS
+        )
+        if settled and not state["autoMergeRequest"] and head not in queued:
             queued.add(head)
             merge_args = ("pr", "merge", number, "--repo", repo, "--auto")
             runner.write(

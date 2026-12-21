@@ -20,6 +20,7 @@ For ordinary pull request delivery outside T3-managed passive waits, run the mer
 
 The merge command blocks until merge or stop, with a default timeout of 1800 seconds. Harnesses without durable wake must keep their own wait or completion-notification mechanism and resume when it exits. Do not hand back to the user while it runs. Never end with an empty promise to finish after CI. Stop only after confirmed merge and follow-ups, or a hard blocker.
 
+- The command never merges ahead of CI. When the server requires checks, GitHub holds the queued merge. Otherwise the command first waits until every check and workflow run on the head finishes, and stops if one fails. It treats the repository as having no CI only after six polls find no check and no run.
 - Use `--repo owner/name` to select the repository. The checkout's `origin` must match; fork PRs stop without writes.
 - Use `--base` only to assert the expected base and `--method` for the allowed merge method (default `merge`).
 - Pass `--worktree <path>` only for a task checkout authorized for removal. The command also deletes the merged local and remote branch.

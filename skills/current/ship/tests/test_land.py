@@ -14,6 +14,8 @@ CLI = Path(__file__).resolve().parents[1] / "scripts" / "cli.py"
 FAKE_GH = """#!{python}
 import json, os, subprocess, sys
 from pathlib import Path
+SETTLE_POLLS = 3
+UNREQUIRED = ["optional", "optional_failed", "run_gap", "late"]
 root = Path(os.environ["FIXTURE"])
 config = json.loads((root / "config.json").read_text())
 statefile = root / "state.json"
@@ -27,8 +29,33 @@ def git(*args):
         ["git", "--git-dir", str(root / "origin.git"), *args], text=True).strip()
 if args[:2] == ["repo", "view"]:
     print(json.dumps({{"nameWithOwner": "owner/repo"}}))
-elif args[:2] == ["pr", "checks"] and config["scenario"] == "unreported":
+elif args[:2] == ["run", "list"]:
+    state["runs"] = state.get("runs", 0) + 1
+    status = "completed"
+    if config["scenario"] in UNREQUIRED and state["runs"] <= SETTLE_POLLS:
+        status = "in_progress"
+    conclusion = "startup_failure" if config["scenario"] == "startup_failure" else ""
+    known = config["scenario"] in [*UNREQUIRED, "startup_failure"]
+    if config["scenario"] == "late" and state["runs"] == 1:
+        known = False
+    print(json.dumps([{{"status": status, "conclusion": conclusion,
+        "url": "https://example.test/run/43"}}] if known else []))
+elif args[:2] == ["pr", "checks"] and config["scenario"] == "checks_denied":
+    sys.exit("gh: Resource not accessible (HTTP 403)")
+elif (args[:2] == ["pr", "checks"] and "--required" in args
+        and config["scenario"] in [*UNREQUIRED, "no_ci", "startup_failure"]):
     sys.exit("no required checks reported on the 'topic' branch")
+elif args[:2] == ["pr", "checks"] and (
+        config["scenario"] in ["no_ci", "startup_failure"]
+        or (config["scenario"] == "late" and state["runs"] == 1)):
+    sys.exit("no checks reported on the 'topic' branch")
+elif args[:2] == ["pr", "checks"] and config["scenario"] in UNREQUIRED:
+    settled = state.get("runs", 0) >= SETTLE_POLLS
+    bucket = "pass" if settled or config["scenario"] == "run_gap" else "pending"
+    if settled and config["scenario"] == "optional_failed":
+        bucket = "fail"
+    print(json.dumps([{{"name": "optional", "bucket": bucket,
+        "link": "https://example.test/run/43"}}]))
 elif args[:2] == ["pr", "checks"]:
     if config["scenario"] == "stack_during_checks":
         state["stacked"] = True
@@ -37,7 +64,6 @@ elif args[:2] == ["pr", "checks"]:
     print(json.dumps([{{"name": "CI required",
         "bucket": "fail" if failed else "pass",
         "link": "https://example.test/run/42"}}]))
-    sys.exit(1 if failed else 0)
 elif args[:2] == ["pr", "merge"]:
     state["queued"] = True
     if config["scenario"] == "uncertain":
@@ -255,7 +281,8 @@ def test_stops_without_cleanup(repository: Repository, scenario: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "scenario", ["clean", "behind", "uncertain", "remote_deleted", "unreported"]
+    "scenario",
+    ["clean", "behind", "uncertain", "remote_deleted", "optional", "no_ci"],
 )
 def test_merge_then_cleanup(repository: Repository, scenario: str) -> None:
     """Only merged PRs remove the worktree and both branch refs."""
@@ -280,6 +307,38 @@ def test_merge_then_cleanup(repository: Repository, scenario: str) -> None:
     else:
         assert updates == []
         assert len(merges) == 1
+
+
+@pytest.mark.parametrize("scenario", ["optional", "run_gap", "late"])
+def test_unrequired_checks_settle_before_merge(
+    repository: Repository, scenario: str
+) -> None:
+    """Without a required-check rule, auto-merge would land the PR at once."""
+    result = repository.land(scenario)
+    assert result.returncode == 0, result.stderr
+    commands = [c[:2] for c in repository.commands()]
+    before_merge = commands[: commands.index(["pr", "merge"])]
+    settle_polls = 3
+    assert before_merge.count(["run", "list"]) > settle_polls
+
+
+@pytest.mark.parametrize(
+    ("scenario", "message"),
+    [
+        ("optional_failed", "https://example.test/run/43"),
+        ("startup_failure", "https://example.test/run/43"),
+        ("checks_denied", "Resource not accessible"),
+    ],
+)
+def test_unproven_checks_never_merge(
+    repository: Repository, scenario: str, message: str
+) -> None:
+    """Failed or unreadable checks stop before the merge request."""
+    result = repository.land(scenario)
+    assert result.returncode == 1
+    assert message in result.stderr
+    repository.assert_preserved()
+    assert not any(c[:2] == ["pr", "merge"] for c in repository.commands())
 
 
 def test_json_result(repository: Repository) -> None:
