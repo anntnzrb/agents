@@ -6,9 +6,8 @@ providers:
     apiKey: keyless
     api: openai-completions
     discovery:
-      # The gateway's /v1/models marks Claude models that /v1/messages serves natively with
-      # supported_endpoint_types; proxy discovery routes those to anthropic-messages and keeps
-      # the rest on openai-completions. It also reports context_length per model.
+      # Proxy discovery picks each model's API from supported_endpoint_types in /v1/models. The
+      # gateway omits that field, so models use openai-completions unless an override sets api.
       type: proxy
     modelOverrides:
       gpt-6.3-astra:
@@ -66,6 +65,26 @@ providers:
           output: 10
           cacheRead: 0.1
           cacheWrite: 2.5
+      claude-opus-5-6:
+        api: anthropic-messages
+        cost:
+          input: 4
+          output: 20
+          cacheRead: 0.2
+          cacheWrite: 5
+        thinking:
+          mode: anthropic-adaptive
+          efforts: [low]
+      claude-sonnet-5-6:
+        api: anthropic-messages
+        cost:
+          input: 2
+          output: 10
+          cacheRead: 0.1
+          cacheWrite: 2.5
+        thinking:
+          mode: anthropic-adaptive
+          efforts: [medium]
       claude-opus-5-5:
         cost:
           input: 4
