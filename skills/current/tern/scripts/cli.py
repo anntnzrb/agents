@@ -226,7 +226,8 @@ def command_probe(args: argparse.Namespace) -> int:
         version = probe.run("--version")
         if version.returncode != 0:
             raise ProbeError("tern --version failed")
-        _ = probe.json("ls", "--json")
+        if not probe.json("ls", "--json").get("sessions"):
+            raise ProbeError("a hidden probe needs an existing Tern session")
         checks = probe_tern(probe)
     except OSError as error:
         print(f"tern probe: cannot run tern: {error}", file=sys.stderr)

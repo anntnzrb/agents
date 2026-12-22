@@ -128,6 +128,14 @@ def test_no_running_tern_creates_nothing(fake: Fake) -> None:
     assert not any(call[0] == "new" for call in fake.calls())
 
 
+def test_empty_daemon_never_gets_a_visible_probe(fake: Fake) -> None:
+    """The first session would become selected and survive as an empty session."""
+    result = fake.run(FAKE_TERN_EMPTY="1")
+    assert result.returncode == 1
+    assert "existing Tern session" in result.stderr
+    assert fake.recorded()["sessions"] == {}
+
+
 def test_failure_mid_probe_still_kills_the_session(fake: Fake) -> None:
     """A Tern error after the session exists still removes it."""
     result = fake.run(FAKE_TERN_FAIL="capture")

@@ -73,9 +73,11 @@ tern plugin unlink ID
 tern plugin install SRC [--force]   copy from a directory or git source
 tern plugin remove ID
 tern plugin types DIR            write DIR/tern.d.luau for luau-lsp
+tern plugin test DIR [SCENARIO...] [--out DIR]   run the package's scenarios in a headless Tern
 ```
 
 - `reload` rereads settings and restarts affected plugin blocks from saved state across windows. Ask before reloading.
+- Review the package and scenarios before `test`. It runs them headlessly without the user's plugins or daemon. Keep `--out` outside the package to avoid triggering a live reload.
 - `list` and `dir` are read-only. `install`, `remove`, `link`, and `unlink` change what runs in every window, and a plugin runs with the user's access. Run them only when the user asks.
 - Check `tern plugin list` after a change. A successful change can exit 0 even if the subsequent reload failed.
 - Exit codes: 0 success, 1 failure, 2 usage error, 124 when the daemon did not answer `reload` within 60 s.
@@ -118,6 +120,7 @@ Useful pages:
 | Plugin API | `reference/api`, `reference/api-host`, `reference/api-window` |
 | Plugin and docs command line | `reference/cli` |
 | Scenario syntax, input and screenshots | `scripts/index`, `scripts/harness` |
+| Parked panes and agent transcripts | `scripts/sessions`, `scripts/terminal` |
 | Control endpoint commands | `scripts/control` |
 | Native views from terminal programs | `protocol/index`, `protocol/sdks` |
 | Program status reports (OSC 7501) | `scripts/terminal` |
@@ -183,7 +186,7 @@ ready
 shot check
 ```
 
-Run `tern shot smoke.txt --out DIR --theme light` with a fresh output directory. Check for `DIR/smoke/check.png` and `DIR/smoke/check.layout.json`. Inspect warnings too. Tern can skip unsupported commands or stop a scenario early without failing.
+Run `tern shot smoke.txt --out DIR --theme light` with a fresh output directory. Check for `DIR/smoke/check.png` and `DIR/smoke/check.layout.json`. Inspect warnings too. Tern can skip unsupported commands or stop a scenario early without failing. `--prelude FILE` plays the scenario in `FILE` at the start of each one.
 
 For interactive control, `tern serve --control EP` runs a headless window until `quit`. Use a private socket path for `EP`. Send `tern ctl --control EP COMMAND` or `tern ctl --control EP --file SCENARIO` only to the intended endpoint. Omitting `--control` inside Tern can target the user's live window. Check each JSON reply for `ok: true`.
 

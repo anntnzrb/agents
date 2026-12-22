@@ -7,6 +7,7 @@ State lives in the JSON file `FAKE_TERN_STATE`. Behavior knobs:
 - `FAKE_TERN_OSC_PROMPT`: the same for a block that prints a one-line OSC 133 prompt.
 - `FAKE_TERN_TWO_LINE_PROMPT`: the same for a two-line OSC 133 prompt (default 0).
 - `FAKE_TERN_DOWN`: `ls` fails as when no Tern runs.
+- `FAKE_TERN_EMPTY`: the daemon has no existing session.
 - `FAKE_TERN_FAIL`: the first argument of a command that fails with status 1.
 """
 
@@ -87,11 +88,13 @@ def process(state: Json, argv: list[str]) -> Json:
 
 
 def listing(state: Json) -> Json:
-    """Answer `ls --json`: every probe session is hidden."""
+    """Answer `ls --json` with the first session selected."""
     sessions = cast("dict[str, list[int]]", state["sessions"])
     killed = cast("list[str]", state["killed"])
     live = [n for n in sessions if n not in killed]
-    return {"sessions": [{"name": n, "shown": False} for n in live]}
+    if not os.environ.get("FAKE_TERN_EMPTY"):
+        live.insert(0, "Default")
+    return {"sessions": [{"name": n, "shown": i == 0} for i, n in enumerate(live)]}
 
 
 def inspect(state: Json) -> Json:

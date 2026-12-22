@@ -13,6 +13,7 @@ Read this before scripting Tern blocks beyond the core recipe in `SKILL.md`: lay
 - [Read output and state](#read-output-and-state)
 - [Arrange what the user sees](#arrange-what-the-user-sees)
 - [Close and clean up](#close-and-clean-up)
+- [Parked blocks](#parked-blocks)
 - [Sleeping panes](#sleeping-panes)
 - [Clipboard, databases, windows, and recordings](#clipboard-databases-windows-and-recordings)
 - [Event stream](#event-stream)
@@ -48,9 +49,9 @@ LAUNCH = [--cwd DIR] [--keep-open] [--end-on-success] [-- COMMAND...]
 
 - Without `-- COMMAND`, the block runs the user's default shell with Tern's shell integration.
 - Tern quotes the `COMMAND` words for the user's login shell and runs them as `SHELL -c 'LINE'`, so each word reaches the program literally while the shell's startup files still set `PATH` and the environment. The block reports the shell's exit status, which POSIX shells pass through unchanged. Write `-- sh -c 'A | B > FILE'` for pipes, redirects, `&&`, and globs. An unquoted `|` after `--` pipes the output of `tern` itself.
-- A block whose program exits with status 0 closes unless `--keep-open` is set. A `wait` or `capture` on a closed block fails with status 1 (`no block is called`). Set `--keep-open` whenever you will wait on or read the block.
+- Set `--keep-open` whenever you will wait on or read a block. A window can close it after exit 0 even though a daemon alone retains it. A `wait` or `capture` on a closed block fails with status 1 (`no block is called`).
 - With `--end-on-success`, exit status 0 ends the whole session, and windows showing it go back to their previous session. Any other status leaves the block to read.
-- `new session` returns `{"session", "tab", "block"}` and does not change what any window shows (observed as `shown: false`).
+- `new session` returns `{"session", "tab", "block"}`. It leaves an existing session selected (`shown: false` on the new one). On an empty daemon the first session is selected instead.
 - `new tab` without `--cwd` starts in the caller's working directory (observed), not the session's.
 - `new tab` and `split` into a session a window shows appear on the user's screen. Create them in your own session.
 - Blocks of a session no window shows run at 80x24 (observed). Wide output wraps there. Prefer commands that print one record per line or JSON.
@@ -135,6 +136,18 @@ tern kill session SESSION
 - `kill session` ends every program in it. Kill only sessions you created.
 - Kept-open blocks and their sessions stay until closed. A probe or task session left behind keeps its programs alive in the daemon.
 
+## Parked blocks
+
+```text
+tern park BLOCK                           out of its tab, its program running
+tern unpark BLOCK [SESSION] [--no-focus]  back in a new last tab of SESSION
+```
+
+- Parking keeps the program running. If you park the last block in a tab, Tern removes the tab. Blocks that require a dedicated tab, such as a Workplane, cannot be parked.
+- `unpark` brings it back in a new last tab of SESSION (id or name), else of the session it was parked from, and the window shows it there. `--no-focus` leaves the tab and focus as they are.
+- Both act through the window on this machine that shows the session, and fail when none is open. Both change what the user sees; run them only when asked.
+- `ls --json` lists parked blocks in their session's `parked` array, quiet ones oldest first.
+
 ## Sleeping panes
 
 ```text
@@ -184,7 +197,7 @@ These shapes were observed. Fields may grow.
 `new session --json`. `new tab --json` and `split --json` return the same keys, and `run --json` returns `{"block"}`.
 
 ```json
-{"sessions": [{"id": 1, "name": "Default", "shown": true, "tabs": [{"id": 3, "number": 1, "name": null, "shown": true, "zoomed": false, "blocks": [{"id": 2, "title": "~", "cwd": "/home/me", "program": "/bin/bash", "cols": 80, "rows": 24, "exited": null, "keep_open": false, "hibernated": false, "keep_awake": false, "focused": true, "live": true}], "splits": {"Leaf": 2}}]}], "detached": []}
+{"sessions": [{"id": 1, "name": "Default", "shown": true, "tabs": [{"id": 3, "number": 1, "name": null, "shown": true, "zoomed": false, "blocks": [{"id": 2, "title": "~", "cwd": "/home/me", "program": "/bin/bash", "cols": 80, "rows": 24, "exited": null, "keep_open": false, "hibernated": false, "keep_awake": false, "focused": true, "live": true}], "splits": {"Leaf": 2}}], "parked": []}], "detached": []}
 ```
 
-`ls --json`. `exited` holds the exit status once the program ends. Special blocks add their own keys, and `end_on_success` appears only when set.
+`ls --json`. `exited` holds the exit status once the program ends. Each session's `parked` array holds its parked blocks, and `detached` only panes no tab holds and no session parks. Special blocks add their own keys, and `end_on_success` appears only when set.
