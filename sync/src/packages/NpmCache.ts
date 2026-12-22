@@ -6,6 +6,7 @@ import { Host } from "#platform/Host"
 import { Links } from "#platform/Links"
 import { Lock } from "#platform/Lock"
 import { Proc, processSucceeded } from "#platform/Proc"
+import { publishDirectory } from "#platform/PublishDirectory"
 import { RunningExecutables } from "#platform/RunningExecutables"
 import { Http } from "#services/Http"
 import { Output } from "#services/Output"
@@ -252,7 +253,7 @@ const ensureInstalled = Effect.fn("NpmCache.ensureInstalled")(function* (
     })
     yield* Effect.gen(function* () {
       yield* installStage(spec, version, stage, timeoutMs)
-      yield* fs.rename(stage, versionDir)
+      yield* publishDirectory(stage, versionDir)
     }).pipe(Effect.ensuring(fs.remove(stage, { recursive: true, force: true }).pipe(Effect.ignore)))
   }
 })

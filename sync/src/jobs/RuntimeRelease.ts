@@ -7,6 +7,7 @@ import type { SyncRuntimeInstallJob } from "#domain/Plan"
 import { Host } from "#platform/Host"
 import { Links } from "#platform/Links"
 import { Proc, processSucceeded } from "#platform/Proc"
+import { publishDirectory } from "#platform/PublishDirectory"
 import { Output } from "#services/Output"
 
 export class RuntimeReleaseError extends Schema.TaggedError<
@@ -226,7 +227,7 @@ const buildRelease = Effect.fn("RuntimeRelease.buildRelease")(function* (
         }
         yield* fs.remove(release, { recursive: true, force: true })
       }
-      yield* fs.rename(stage, release)
+      yield* publishDirectory(stage, release)
     }),
   )
 })

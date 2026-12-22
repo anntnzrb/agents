@@ -6,6 +6,7 @@ import { Host } from "#platform/Host"
 import { Links } from "#platform/Links"
 import { Lock } from "#platform/Lock"
 import { Proc, processSucceeded } from "#platform/Proc"
+import { publishDirectory } from "#platform/PublishDirectory"
 import { RunningExecutables } from "#platform/RunningExecutables"
 import { Http } from "#services/Http"
 import { Output } from "#services/Output"
@@ -367,7 +368,7 @@ const install = Effect.fn("StaticRelease.install")(function* (
       yield* fs.writeFileString(path.join(stage, "distribution"), windows ? "powershell\n" : "curl-bash\n")
       const versionDir = path.join(versions, version)
       yield* fs.remove(versionDir, { recursive: true, force: true })
-      yield* fs.rename(stage, versionDir)
+      yield* publishDirectory(stage, versionDir)
     }),
   )
 })
