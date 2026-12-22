@@ -72,6 +72,8 @@ Build the JSON with a tool such as `jq -n` when values come from variables, so q
 - `events` answers `{events, next, dropped}`. Each event has `type` (such as `progress`, `url`, `response` with `status`, `mime`, and `headers`) and `seq`. Pass the last `seq` you read as `after` to get only newer events. Tern ignores `since` (observed).
 - `viewport` resizes the page.
 - `input` takes a low-level `events` array. Prefer `act`, which targets snapshot refs.
+- `dialogs` sets the policy for dialogs as they open; `dialog` answers a held dialog, and `files` answers or presets a file chooser.
+- Any other op with a `block` is a page call from the `webcall` table in `tern docs scripts/control`, such as `find` (`text`, optional `backwards`; answers `{count, current}`), `pdf`, `cookies`, `downloads`, `allow`, `credentials`, and `insecure`.
 - `release` hands a driven page back to the user and resets the settings your calls gave it. The block stays open.
 - `close` ends the page.
 

@@ -10,7 +10,7 @@ Read this before using remote hosts, transferring files, configuring or restarti
 - [Plugins](#plugins)
 - [Restart and the daemon](#restart-and-the-daemon)
 - [Manual map](#manual-map)
-- [Sources and issues](#sources-and-issues)
+- [Source and issues](#source-and-issues)
 - [Developer tooling](#developer-tooling)
 
 ## Remote hosts
@@ -28,13 +28,15 @@ tern ssh [SSH ARGUMENTS...]           ssh that carries Tern's terminfo entry
 ```
 
 - Only when asked to show a remote window, run `tern remote attach HOST WINDOW` with the chosen window number (`1` for the first). Without `WINDOW`, Tern picks the only window running sessions or asks which one.
+- macOS, Linux, and Windows can all share their sessions (Settings › Hosts › Sharing › Share sessions). Another computer connects over the host's SSH server; on Windows that is the OpenSSH Server optional feature.
 - `tern remote pair` prints a phone pairing code. Run it only at the user's request and keep the code out of logs and chat.
 - `doctor` prints `ok`, `warn`, `FAIL` with a fix, or `skip` for each step: address, keys, UDP, relay, pinned host key, login. Run it first when a host does not connect.
 - `tern remote host-key [--user]` prints the host's `{"endpoint_id", "fingerprint"}` and changes nothing. Use `sudo tern remote host-key` for the system service. Compare it with a fingerprint before `trust`.
 - Hosts move to new keys. While a host keeps its old key, `host-key` also prints `legacy_endpoint_id` and `legacy_fingerprint`. Devices that pinned the old key migrate when they connect. From January 7, 2027, old keys are refused. If a device has not connected since then, it needs the new endpoint id or the new fingerprint, pinned with `trust` at the user's request. See `tern docs guide/remote`.
 - `whoami --json` returns `{"hops": [{principal, method, from, host, user}]}`, with one hop for a local pane, more for a pane reached through remote hosts.
 - In a block on a remote host, `tern` talks to that host's daemon, and `TERN_PANE` names a pane there.
-- The following commands change machines or saved hosts. Run them only when the user asks: `tern remote setup [user@]HOST[:SSH-PORT]` (installs Tern on the host over ssh and pins its key), `tern remote update [HOST]`, `tern remote forget ADDRESS`, `tern remote trust HOST[:PORT] SHA256:...`, `tern remote install`, `tern remote serve`, `tern web serve`. A host's Tern may be managed by the user's own provisioning; ask before changing it.
+- The following commands change machines or saved hosts. Run them only when the user asks: `tern remote setup [user@]HOST[:SSH-PORT]` (installs Tern on the host over ssh and pins its key), `tern remote update [HOST]`, `tern remote forget ADDRESS`, `tern remote trust HOST[:PORT] SHA256:...`, `tern remote install`, `tern remote serve`, `tern web serve`. Installing and updating a host needs no Stencil sign-in. A host's Tern may be managed by the user's own provisioning; ask before changing it.
+- `tern remote serve --no-stun --no-portmap` keeps the service from asking public STUN servers for its address and from asking the router to forward its port, for a host reached on its LAN or VPN address or through the relay.
 - `tern ssh --help` is passed to ssh. It is not Tern's help.
 
 ## Files between machines
@@ -53,7 +55,7 @@ tern upload [DIR]           the user picks files on their machine; copied into D
 
 - `tern perf [DAYS]` reports background profiling data as Markdown (1 to 30 days, default 7). Check Settings › Advanced › Background profiling if data is missing.
 - `tern themes import SOURCE [--name NAME]` saves a terminalcolors.com theme page or a Ghostty or Alacritty scheme (URL or file). Confirm the name before import: reimporting replaces the theme. Select it in Settings › Appearance.
-- Settings live in `settings.json` in Tern's configuration directory: `$TERN_CONFIG_DIR` when set, else the platform default (on macOS, `~/Library/Application Support/Tern`). `tern plugin dir` prints `<config>/plugins`, which locates it.
+- Preferences live in `settings.json` in Tern's configuration directory: `$TERN_CONFIG_DIR` when set, else the platform default (on macOS, `~/Library/Application Support/Tern`). `tern plugin dir` prints `<config>/plugins`, which locates it. View state such as widths lives beside it in `state.json`; leave that file alone.
 - Settings › Advanced › Open logs opens the logs folder. `tern.log` there has every launch's startup line.
 - The user's own provisioning may write `settings.json`. Change settings only when the user asks, and tell them which keys you changed.
 - Environment variables: `TERN_CONFIG_DIR` (configuration directory), `TERN_DAEMON_SOCKET` (session daemon socket). Tern sets `TERN_PANE`, `TERN_WINDOW_KEY`, `TERN_EXE`, and `TERN_PANE_SOCKET` in its panes.
@@ -118,28 +120,52 @@ Useful pages:
 | Native views from terminal programs | `protocol/index`, `protocol/sdks` |
 | Program status reports (OSC 7501) | `scripts/terminal` |
 | Security and trust | `concepts/security` |
+| Plugin and command line errors | `reference/errors` |
 
-## Sources and issues
+## Source and issues
 
-Tern itself is closed source. The app, its session daemon, and the remote service ship as one binary, and Stencil publishes no source for them. Never search GitHub or code indexes for Tern internals. Answer from `tern COMMAND --help`, the installed manual, and live behavior.
+Tern is MIT-licensed and developed in the open at [`stencil-hq/tern`](https://github.com/stencil-hq/tern). The app, its session daemon, and the remote service build from that repository as one binary. Read the source when the manual and live behavior leave a question open:
 
-[`stencil-hq/tern-sdk`](https://github.com/stencil-hq/tern-sdk) is the only public Tern repository. It holds the MIT-licensed Surface Protocol SDKs (Rust, Python, Go, TypeScript), the example plugins under `plugins/examples/`, and `plugins/tern.d.luau`. Its commits arrive as automated syncs from Stencil. For the `tern.d.luau` that matches the installed build, run `tern plugin types DIR`.
+| Path | Holds |
+| --- | --- |
+| `app/tern/` | the app, daemon, and command line (`src/daemon/cli.rs`) |
+| `app/tern/CHANGELOG.md` | user-facing changes per release |
+| `app/tern/locales/` | every help and error string (English under `en`) |
+| `app/tern-*/` | app parts such as ACP chat, plugins, and surfaces |
+| `lib/` | reusable crates: terminal, UI, ACP catalog (`lib/acp`), browser calls (`lib/webview`) |
+| `docs/src/` | the manual that `tern docs` prints |
+| `sdk/` | Surface Protocol SDKs (Rust, Python, Go, TypeScript) and `plugins/examples/` |
+| `app/tern-plugins/types/tern.d.luau` | the Luau definitions plugins type-check against |
 
-Issues for the app go to that repository's issue tracker:
+Releases are tagged `vVERSION`. Read the tag that matches `tern --version`, since `main` runs ahead of the installed build. A filtered shallow clone keeps the download small:
 
-- Search before filing: `gh issue list -R stencil-hq/tern-sdk --state all --search "WORDS"`. Closed issues show which build fixed a problem.
-- Titles follow `[app][PLATFORM] VERSION: summary` (`macOS`, `Linux`, `Windows`, `iOS`, `Android`) or `[app][feature] summary`.
+```text
+git clone --depth 1 --filter=blob:none --branch vVERSION https://github.com/stencil-hq/tern
+```
+
+For the `tern.d.luau` that matches the installed build, run `tern plugin types DIR`. Changes to Tern itself follow the repository's `AGENTS.md`.
+
+Search the issue tracker before concluding anything or drafting a report:
+
+```text
+gh issue list -R stencil-hq/tern --state all --search "WORDS"
+```
+
+- Closed issues and the changelog show which release fixed a problem.
+- Name the platform in the title when the problem is platform-specific, such as `macOS: ...` or `Windows: ...`.
 - Include `tern --version`, the platform, steps to reproduce, and the log of the process that misbehaved. `tern docs guide/troubleshooting` lists the log folders. Remove paths, hostnames, and tokens that are not needed.
 - Filing an issue or comment publishes under the user's account. Draft it, and file it only when the user asks.
 
-Stencil also builds omp, Tern's default agent, whose open-source repository is [`can1357/oh-my-pi`](https://github.com/can1357/oh-my-pi). Reports land on both trackers whichever product is at fault: Tern's rendering, browser, and daemon problems appear in omp's tracker, and omp TUI problems appear in tern-sdk. For agent blocks, `?` questions, `tern ask`, OSC 7501, or the omp composer, search both before you conclude anything or draft a report:
+`tern report issue|feature|performance [--message TEXT] [--screenshot PATH] [--no-log] [--json]` sends feedback to Stencil without opening a window, from `--message` or standard input (up to 16 KiB). It goes under the user's signed-in account when available, includes the build, system details, and the end of Tern's log unless `--no-log`, and attaches `--screenshot` without review. Run it only when the user asks. It prints the report id, or `{"id": ...}` with `--json`. A queued report retries on a later launch; do not resubmit it.
+
+Stencil also builds omp, Tern's default agent, in [`can1357/oh-my-pi`](https://github.com/can1357/oh-my-pi). Reports land on both trackers whichever product is at fault: Tern's rendering, browser, and daemon problems appear in omp's tracker, and omp TUI problems appear in Tern's. For agent blocks, `?` questions, `tern ask`, OSC 7501, or the omp composer, search both:
 
 ```text
-gh issue list -R stencil-hq/tern-sdk --state all --search "WORDS"
+gh issue list -R stencil-hq/tern --state all --search "WORDS"
 gh issue list -R can1357/oh-my-pi --state all --search "tern WORDS"
 ```
 
-File against the product whose code is at fault. If a problem reproduces with omp in another terminal, it belongs to omp. If it only appears in Tern's native chat, panes, or daemon, it belongs to Tern. omp's source can answer questions about its own behavior. It does not explain Tern internals.
+File against the product whose code is at fault. If a problem reproduces with omp in another terminal, it belongs to omp. If it only appears in Tern's native chat, panes, or daemon, it belongs to Tern.
 
 The opt-in crash reporter is under Settings › Advanced › Diagnostics. Stencil's contact address is help@stencil.so.
 
@@ -158,3 +184,5 @@ shot check
 Run `tern shot smoke.txt --out DIR --theme light` with a fresh output directory. Check for `DIR/smoke/check.png` and `DIR/smoke/check.layout.json`. Inspect warnings too. Tern can skip unsupported commands or stop a scenario early without failing.
 
 For interactive control, `tern serve --control EP` runs a headless window until `quit`. Use a private socket path for `EP`. Send `tern ctl --control EP COMMAND` or `tern ctl --control EP --file SCENARIO` only to the intended endpoint. Omitting `--control` inside Tern can target the user's live window. Check each JSON reply for `ok: true`.
+
+`tern film` directs a video from a trusted Lua project, a scenario, or a `tern record` directory (`tern film DIR`). It renders an MP4, a PNG at a beat, a contact sheet, or an editable plan; `tern help dev` lists its flags. Projects run app commands, and recordings hold whatever the panes showed, so keep their output and caches private. `tern film --run SCRIPT.lua` runs a production script that can read and write files and launch programs; review it first.

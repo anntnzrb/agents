@@ -5,6 +5,7 @@ Read this before scripting Tern blocks beyond the core recipe in `SKILL.md`: lay
 ## Contents
 
 - [Model and selectors](#model-and-selectors)
+- [Windows and WSL](#windows-and-wsl)
 - [Window targeting](#window-targeting)
 - [Create blocks](#create-blocks)
 - [Drive a block](#drive-a-block)
@@ -12,6 +13,8 @@ Read this before scripting Tern blocks beyond the core recipe in `SKILL.md`: lay
 - [Read output and state](#read-output-and-state)
 - [Arrange what the user sees](#arrange-what-the-user-sees)
 - [Close and clean up](#close-and-clean-up)
+- [Sleeping panes](#sleeping-panes)
+- [Clipboard, databases, windows, and recordings](#clipboard-databases-windows-and-recordings)
 - [Event stream](#event-stream)
 - [JSON shapes](#json-shapes)
 
@@ -22,6 +25,13 @@ A window shows one session at a time. A session holds tabs, and a tab holds bloc
 `BLOCK` is an id, `@focused`, a title, or a program name, optionally scoped as `SESSION/BLOCK`. Titles and program names change as programs run, and `@focused` is whatever the user focused last. Use `SESSION/ID` with the id a `--json` command returned. `SESSION` is a session name.
 
 `--json` on any scripting command prints what it found or did.
+
+## Windows and WSL
+
+- From WSL with Tern installed on Windows, `tern` is not on the Linux `PATH`; call `tern.exe`, which talks to the Windows daemon (observed).
+- Blocks run Windows programs through the Windows default shell, such as `pwsh.exe -c`. Reach Linux with `-- wsl.exe -e sh -c 'COMMAND'`.
+- Through PowerShell, a failing program's exit status reaches `wait --until exit` as 1, not its own value (observed). When the exact status matters, print it inside the command (`...; echo "rc=$?"`) and read it from `capture`.
+- With `cmd.exe` as the shell, words containing spaces or operators go to the program as separate arguments, without `cmd` interpreting them.
 
 ## Window targeting
 
@@ -37,7 +47,7 @@ LAUNCH = [--cwd DIR] [--keep-open] [--end-on-success] [-- COMMAND...]
 ```
 
 - Without `-- COMMAND`, the block runs the user's default shell with Tern's shell integration.
-- `COMMAND` runs without a shell. Write `-- sh -c 'A | B > FILE'` for pipes, redirects, `&&`, and globs. An unquoted `|` after `--` pipes the output of `tern` itself.
+- Tern quotes the `COMMAND` words for the user's login shell and runs them as `SHELL -c 'LINE'`, so each word reaches the program literally while the shell's startup files still set `PATH` and the environment. The block reports the shell's exit status, which POSIX shells pass through unchanged. Write `-- sh -c 'A | B > FILE'` for pipes, redirects, `&&`, and globs. An unquoted `|` after `--` pipes the output of `tern` itself.
 - A block whose program exits with status 0 closes unless `--keep-open` is set. A `wait` or `capture` on a closed block fails with status 1 (`no block is called`). Set `--keep-open` whenever you will wait on or read the block.
 - With `--end-on-success`, exit status 0 ends the whole session, and windows showing it go back to their previous session. Any other status leaves the block to read.
 - `new session` returns `{"session", "tab", "block"}` and does not change what any window shows (observed as `shown: false`).
@@ -91,8 +101,10 @@ tern whoami [--json]
 
 - `capture` prints the visible screen as text. `--scrollback` adds history, `--json` wraps the text as `{"block", "text"}`, `--ansi` keeps escape sequences raw, and `--html` renders styled HTML. `--surfaces` adds the main-region text of native surfaces, such as an agent chat, to text and HTML.
 - `capture` works on an exited block kept open.
+- A command that a command lens renders as a native view, such as `git status` typed at a shell prompt, still captures as the text a plain terminal would show; `--ansi` gives its raw bytes.
+- With `--surfaces`, a block whose program draws a full-page surface (an omp or ACP chat) captures that surface's text instead of the terminal grid.
 - `process --json` returns `{pane, child, group, foreground}`. `child` is the block's own program and `foreground` the process that has the terminal, each with `pid`, `name`, `argv`, and `cwd`. `foreground.pid == child.pid` means the shell is back at its prompt or reading input.
-- `ls` lists sessions, tabs, blocks, and the split tree. `inspect` adds every pane (`cols`, `rows`, `working`, `quiet_ms`, `exited`) and every connected client.
+- `ls` lists sessions, tabs, blocks, and the split tree. Each block carries `cols`, `rows`, `exited`, `keep_open`, `hibernated`, `keep_awake`, `focused`, and `live`. `inspect` adds every pane (`working`, `quiet_ms`) and every connected client.
 - `whoami` prints the identity chain of the current pane, with one hop per local login or remote connection.
 
 ## Arrange what the user sees
@@ -123,6 +135,34 @@ tern kill session SESSION
 - `kill session` ends every program in it. Kill only sessions you created.
 - Kept-open blocks and their sessions stay until closed. A probe or task session left behind keeps its programs alive in the daemon.
 
+## Sleeping panes
+
+```text
+tern hibernate BLOCK                  stop its program, keep its screen
+tern wake BLOCK                       run it again
+tern keep-awake BLOCK on|off          exempt it from automatic hibernation
+```
+
+- With Settings › Agents › Hibernate idle panes on (experimental, off by default), the daemon stops idle panes to free memory. Only a pane whose program can provably resume sleeps: an omp session, an ACP chat, or a program that reported a resume command (OSC 7577). A plain shell never sleeps. Quick terminal sessions never hibernate.
+- A sleeping pane shows its last screen, and `capture` still reads it. Typing into it or `wake` restarts the program, which finds `TERN_HIBERNATE_RESUME` set.
+- Set `keep-awake on` on an agent chat you drive, so it does not sleep between your calls. `ls --json` reports `hibernated` and `keep_awake` per block.
+- A long-lived program of your own can become resumable with the [Program Resume Protocol](https://www.superlogical.com/rex/docs/build/program-resume) (OSC 7577). Tern sets the authentication token in `OSC7577_TOKEN` for the first process on each pane.
+
+## Clipboard, databases, windows, and recordings
+
+```text
+tern copy [TEXT...]                   TEXT, else standard input, to the clipboard
+tern db PATH|--project FILE [--read-only] [--sql FILE]... [--table T] [--import-csv FILE]...
+tern reopen [KEY...] [--json]         reopen windows whose sessions Tern keeps
+tern quick                            show or hide the quick terminal
+tern record [DIR] | tern record stop  record this window's session into DIR
+```
+
+- `copy` writes the clipboard of the machine whose window shows the pane: from a remote host or over ssh, the machine the user sits at. It replaces what the user copied, so run it only when asked.
+- `db` opens a SQLite database or `.sqbpro` project in a database block. Each `--sql` file runs against it in order. `--split right|down` or `--tab` places it. Use `--read-only` unless the user asked for changes.
+- `reopen`, `quick`, and `db` change what the user sees. Run them only when asked.
+- `record` captures everything each daemon sends the window, every pane's scrollback, and every key typed, passwords included. Run it only when the user asks, and treat the recording as private. `tern film DIR` renders a recording as video (`references/hosts-and-config.md`, section "Developer tooling").
+
 ## Event stream
 
 ```text
@@ -130,7 +170,7 @@ tern events [--filter KIND,...]       JSON lines until interrupted
 ```
 
 - The stream covers every session of the window, including the user's. Filter to your pane ids and do not record other panes' titles or paths.
-- Kinds observed: `client_connected`, `client_left`, `layout_changed`, `pane_spawned`, `pane_exited` (with `status`), `pane_closed`, `cwd_changed`, `title_changed`. Command start and finish did not appear (observed); use `wait` for completion.
+- Kinds: `client_connected`, `client_left`, `pane_spawned`, `pane_resized`, `pane_closed`, `pane_exited` (with `status`), `layout_changed`, `title_changed`, `cwd_changed`, `bell`, `pane_hibernated`, and `pane_woke`; `--filter all` selects every kind. The stream carries no command start, command finish, or agent state events; use `wait` for completion.
 - Run it as a background process with a bound, such as `timeout 10 tern events`, and parse lines as they arrive.
 
 ## JSON shapes
@@ -144,7 +184,7 @@ These shapes were observed. Fields may grow.
 `new session --json`. `new tab --json` and `split --json` return the same keys, and `run --json` returns `{"block"}`.
 
 ```json
-{"sessions": [{"id": 1, "name": "Default", "shown": true, "tabs": [{"id": 3, "number": 1, "shown": true, "blocks": [{"id": 2, "title": "~", "cwd": "/home/me", "program": "/bin/bash", "exited": null, "keep_open": false, "focused": true, "live": true}], "splits": {"Leaf": 2}}]}], "detached": []}
+{"sessions": [{"id": 1, "name": "Default", "shown": true, "tabs": [{"id": 3, "number": 1, "name": null, "shown": true, "zoomed": false, "blocks": [{"id": 2, "title": "~", "cwd": "/home/me", "program": "/bin/bash", "cols": 80, "rows": 24, "exited": null, "keep_open": false, "hibernated": false, "keep_awake": false, "focused": true, "live": true}], "splits": {"Leaf": 2}}]}], "detached": []}
 ```
 
-`ls --json`. `exited` holds the exit status once the program ends.
+`ls --json`. `exited` holds the exit status once the program ends. Special blocks add their own keys, and `end_on_success` appears only when set.

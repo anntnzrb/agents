@@ -6,7 +6,7 @@ license: AGPL-3.0-or-later
 
 # Tern
 
-Tern is a multiplexing terminal with a session daemon. Its `tern` command line scripts sessions, tabs, and blocks (panes) in a running Tern, drives its browser blocks, and prints its manual. Use it to run commands in panes you own and collect exact results, to show the user a file or page, and to inspect what runs where.
+Tern is an open-source (MIT) multiplexing terminal with a session daemon, developed at [`stencil-hq/tern`](https://github.com/stencil-hq/tern). Its `tern` command line scripts sessions, tabs, and blocks (panes) in a running Tern, drives its browser blocks, and prints its manual. Use it to run commands in panes you own and collect exact results, to show the user a file or page, and to inspect what runs where.
 
 For multiplexers other than Tern, use their own tools. For a browser outside Tern, use a standalone browser automation tool.
 
@@ -17,21 +17,22 @@ For multiplexers other than Tern, use their own tools. For a browser outside Ter
 3. Before scripting live sessions, check `tern ls --json`. If it fails, report the error. Never start Tern with bare `tern`, `tern DIR`, or `tern -e`, which open windows.
 4. For session commands, target the window with `--window KEY`. Otherwise Tern uses the window holding `$TERN_PANE`, then `$TERN_WINDOW_KEY`, then the first window.
 
-The recipes assume macOS or Linux with a POSIX `sh`. On Windows, use the platform shell in their place and treat every behavior here as unverified.
+The recipes assume macOS or Linux with a POSIX `sh`. On Windows, read `references/panes.md`, section "Windows and WSL", first.
 
-The installed binary is the authority on syntax: `tern COMMAND --help` and `tern docs search WORD...` print the manual of the Tern installed.
+The installed binary is the authority on syntax: `tern COMMAND --help` and `tern docs search WORD...` print the manual of the Tern installed. For internals or behavior the manual leaves open, read the source at the tag of the installed version (`references/hosts-and-config.md`, section "Source and issues").
 
 ## Rules
 
 - For live pane automation, create a session with `tern new session NAME --keep-open --json`. It runs hidden and leaves the user's view alone. Pick a NAME unique to the task.
 - Address blocks as `SESSION/ID` with the ids `--json` returned. `@focused`, titles, and program names can resolve to the user's panes.
-- Type into, close, move, or kill blocks and sessions you did not create only when the user asked for that exact action.
+- Type into, close, move, hibernate, or kill blocks and sessions you did not create only when the user asked for that exact action.
 - `tern kill session NAME` when done. Kept-open blocks and their programs otherwise stay alive in the daemon.
 - Launch one-shot work as the block's command and wait with `--until exit`, which returns the program's exit status. Use `--until prompt` only when the probe reports `"prompt_wait_usable": true`. A prompt means the shell is ready, not that the command succeeded.
 - Never start a typed line with `?`: Tern's shell hook sends it to the omp assistant instead of running it.
 - A typed interactive `claude`, `codex`, `copilot`, or `agy` may open a Tern ACP chat instead of the CLI. Read `references/agents.md` before starting an agent.
 - `tern events` streams every session, the user's included. Filter to your own pane ids. Never record other panes' titles or paths.
-- Ask before commands that change the machine or every window: `tern restart`, `tern daemon stop`, `tern remote setup|update|forget|trust|install|serve|pair`, `tern plugin install|remove|link|unlink|reload`, `tern browser extension add|remove`, `tern themes import`, `tern register|unregister`, `tern web serve`, and edits to Tern's `settings.json`.
+- `tern record` captures every pane, host, and key typed, passwords included. Run it only when the user asks.
+- Ask before commands that change the machine or every window: `tern restart`, `tern daemon stop`, `tern remote setup|update|forget|trust|install|serve|pair`, `tern plugin install|remove|link|unlink|reload`, `tern browser extension add|remove`, `tern themes import`, `tern register|unregister`, `tern web serve`, `tern report`, and edits to Tern's `settings.json`.
 
 ## Run and collect
 
@@ -43,7 +44,7 @@ tern capture NAME/ID --scrollback                    # text output; --json wraps
 tern kill session NAME
 ```
 
-- The command after `--` runs without a shell. Wrap pipes, redirects, `&&`, and globs in `sh -c '...'`. An unquoted `|` pipes the output of `tern` itself.
+- Tern quotes the words after `--` and runs them through the user's login shell, so they reach the program literally. Wrap pipes, redirects, `&&`, and globs in `sh -c '...'`. An unquoted `|` pipes the output of `tern` itself.
 - Without `--keep-open`, a block whose program exits 0 closes and its output goes with it. A later `wait` on it fails with status 1 (`no block is called`), so always pass `--keep-open` when you will wait or capture.
 - Hidden sessions run at 80x24. Prefer commands that print line-oriented or JSON output.
 - `new tab` without `--cwd` starts in the caller's directory.
