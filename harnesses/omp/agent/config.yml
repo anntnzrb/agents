@@ -6,7 +6,7 @@
 # ─────────────────────────────────────────────────────────────────────────────
 
 modelRoles:
-  default: "@astra"
+  default: "@opus"
   slow: "@astra"
   smol: "cliproxy/devin/swe-2-1:low"
   vision: "cliproxy/devin/swe-2-1:low"
