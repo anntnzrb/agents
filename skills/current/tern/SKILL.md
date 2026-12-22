@@ -81,8 +81,9 @@ uv run --script <skill-dir>/scripts/cli.py probe [--timeout SECONDS]
 
 | Need | Read | When |
 | --- | --- | --- |
-| Every session, pane, wait, capture, layout, and event command | `references/panes.md` | Scripting beyond the two recipes above, or reading `--json` shapes |
+| Every session, pane, wait, capture, layout, sleep, and event command | `references/panes.md` | Scripting beyond the two recipes above, hibernated panes, `tern copy`, `db`, `reopen`, `quick`, or `record`, or reading `--json` shapes |
 | Browser blocks | `references/browser.md` | Before opening or driving a page, choosing a profile, or managing browser extensions |
 | Agents in Tern | `references/agents.md` | Starting or reading a coding agent, ACP chats, OSC 7501 status, or `?` questions |
 | Updating this skill | `MAINTENANCE.md` | The user says Tern updated or asks to refresh this skill, or the probe reports drift |
-| Hosts, settings, plugins, manual, sources and scenarios | `references/hosts-and-config.md` | Another machine, file transfer, configuration, plugins, themes, profiling, `tern restart`, manual searches, Tern's source or issue tracker, filing a bug, `tern shot`, or `tern ctl` |
+| Writing plugins, command lenses, or native UI from a program | `references/extend.md` | Creating or debugging a Tern plugin or lens, or drawing cards, forms, and apps with the Surface Protocol SDKs |
+| Hosts, settings, plugins, manual, source and scenarios | `references/hosts-and-config.md` | Another machine, file transfer, configuration, plugins, themes, profiling, `tern restart`, manual searches, reading Tern's source, its issue tracker, filing a bug or `tern report`, `tern shot`, `tern film`, or `tern ctl` |

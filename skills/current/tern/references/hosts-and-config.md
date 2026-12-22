@@ -79,17 +79,19 @@ tern plugin types DIR            write DIR/tern.d.luau for luau-lsp
 - `list` and `dir` are read-only. `install`, `remove`, `link`, and `unlink` change what runs in every window, and a plugin runs with the user's access. Run them only when the user asks.
 - Check `tern plugin list` after a change. A successful change can exit 0 even if the subsequent reload failed.
 - Exit codes: 0 success, 1 failure, 2 usage error, 124 when the daemon did not answer `reload` within 60 s.
-- To write a plugin, start with `tern docs guides/getting-started`, then the guide for the part you build (see the map below). `tern docs reference/cli` documents every plugin verb.
+- `install github.com/OWNER/REPO/PATH` sparse-clones only that folder. The bundled examples install as `github.com/stencil-hq/tern/sdk/plugins/examples/NAME`.
+- To write a plugin, read `references/extend.md`. `tern docs reference/cli` documents every plugin verb.
 
 ## Restart and the daemon
 
 - `tern restart [--json]` restarts every Tern window as installed now. Programs keep running in the session daemon, which takes over a newly installed build in place. It interrupts the user's view; run it only when asked.
 - `tern daemon` runs the session daemon. Windows start it themselves.
+- After an update, Settings › General › Updates can reinstall the previous version. If Tern crashes twice on launch, it offers to restore sessions or go back a version.
 - `tern register` and `tern unregister` change the user's URL scheme and file type handlers.
 
 ## Manual map
 
-Use the installed manual for the current build. The [web manual](https://docs.stencil.so/tern/) can describe a different build.
+Use the installed manual for the current build. The [web manual](https://docs.stencil.so/tern/) and `docs/src/` on `main` can describe a newer build.
 
 - `tern docs search WORD... --limit 5 --json` returns ranked hits. An empty array means no match even though the command exits 0.
 - Pass a hit's `path` to `tern docs PAGE` for the full page. An unknown page exits 2. Run `tern docs` to list valid paths.
