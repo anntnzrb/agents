@@ -66,9 +66,30 @@ Evaluation and builds are safe. The following actions change a machine, a lock f
 - `nixos-rebuild switch`, `boot`, or `test`; `darwin-rebuild switch`; `home-manager switch`; and remote deployment
 - Garbage collection, generation deletion, and profile changes
 - `nix flake update`. To change one input, name it: `nix flake update <input>`
+- Any `disko` or `nixos-anywhere` run. Both can erase disks
+- Adding a substituter, a trusted key, or a trusted user. A trusted user is equivalent to root
+- Pushing to a binary cache
 
 ## Required follow-up reads
 
-|Need|Read|When|
-|---|---|---|
-|Repository routing, Context7 queries, topic mapping|`reference.md`|Before selecting documentation sources|
+Read the rows that match the task. Most tasks need one or two.
+
+| Need | Read | When |
+| --- | --- | --- |
+| Option, package, function, and release lookup | `references/sources.md` | Before using a name you have not confirmed in the pinned source |
+| Language semantics, `lib`, filesets, idioms | `references/language.md` | Writing non-trivial expressions or reviewing Nix style |
+| CLI, store, caches, garbage collection, `nix.conf` | `references/cli-store.md` | Choosing commands, scripting Nix, or configuring caches and builders |
+| Flakes, pinning, lock files, flake-parts | `references/flakes.md` | Creating or changing `flake.nix`, inputs, or pins |
+| Dev shells, direnv, formatting, CI | `references/dev-shells.md` | Setting up a project environment, formatter, or CI |
+| `mkDerivation`, fetchers, phases, hooks, wrappers | `references/packaging.md` | Packaging or patching software |
+| Overrides, overlays, nixpkgs config | `references/overrides.md` | Changing an existing package or allowing unfree or insecure ones |
+| Rust, Go, Python, Node, .NET, JVM, and other builders | `references/language-builders.md` | Packaging a project in one of these ecosystems |
+| Cross compilation, static builds, containers, images | `references/cross-images.md` | Targeting another platform or producing an image |
+| Options, types, merging, service modules | `references/modules.md` | Writing or debugging a module |
+| Package checks, unit tests, NixOS VM tests | `references/testing.md` | Adding or running tests |
+| NixOS rebuilds, upgrades, services, recovery | `references/nixos.md` | Changing or operating a NixOS machine |
+| Remote deployment, disko, secrets | `references/deployment-secrets.md` | Installing or deploying hosts, or handling secrets |
+| Home Manager and nix-darwin | `references/home-manager-darwin.md` | Configuring a user environment or macOS |
+| Error messages, failed builds, closure size, slow evaluation | `references/debugging.md` | Anything fails or is unexpectedly slow |
+| Nixpkgs contribution rules | `references/nixpkgs-contributing.md` | Preparing a change for the nixpkgs repository |
+| Third-party tools, their status, and how to choose | `references/ecosystem.md` | Adding a Nix tool or flake input, or working with an unfamiliar one |
