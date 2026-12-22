@@ -43,38 +43,38 @@ export class RunningExecutables extends Context.Service<
   {
     readonly get: Effect.Effect<Option.Option<ReadonlySet<string>>>
   }
->()("agents-sync/platform/RunningExecutables") {
-  static readonly layer = Layer.effect(
-    RunningExecutables,
-    Effect.gen(function* () {
-      const proc = yield* Proc
-      const get = Effect.gen(function* () {
-        // Windows reports the script interpreter, not the cached tool. Don't prune live versions.
-        if (process.platform === "win32") {
-          return Option.none<ReadonlySet<string>>()
-        }
-        const linux = yield* linuxExecutables
-        if (Option.isSome(linux)) {
-          return linux
-        }
-        const result = yield* proc
-          .run(["lsof", "-n", "-w", "-a", "-u", String(process.getuid?.() ?? 0), "-d", "txt", "-Fn"], {
-            timeoutMs: RUNNING_EXECUTABLES_TIMEOUT_MS,
-          })
-          .pipe(Effect.option)
-        if (Option.isNone(result) || !processSucceeded(result.value) || result.value.stdout === "") {
-          return Option.none<ReadonlySet<string>>()
-        }
-        return yield* Effect.sync(() => {
-          const lines = Str.split(result.value.stdout, /\r?\n/u)
-          const paths = Arr.filter(
-            (line: unknown): line is string => typeof line === "string" && Str.startsWith("n/")(line),
-          )(lines)
-          const resolved = Arr.map((line: string) => realPath(Str.slice(1)(line)))(paths)
-          return Option.some<ReadonlySet<string>>(new Set(resolved))
+>()("agents-sync/platform/RunningExecutables") {}
+
+export const RunningExecutablesLive = Layer.effect(
+  RunningExecutables,
+  Effect.gen(function* () {
+    const proc = yield* Proc
+    const get = Effect.gen(function* () {
+      // Windows reports the script interpreter, not the cached tool. Don't prune live versions.
+      if (process.platform === "win32") {
+        return Option.none<ReadonlySet<string>>()
+      }
+      const linux = yield* linuxExecutables
+      if (Option.isSome(linux)) {
+        return linux
+      }
+      const result = yield* proc
+        .run(["lsof", "-n", "-w", "-a", "-u", String(process.getuid?.() ?? 0), "-d", "txt", "-Fn"], {
+          timeoutMs: RUNNING_EXECUTABLES_TIMEOUT_MS,
         })
+        .pipe(Effect.option)
+      if (Option.isNone(result) || !processSucceeded(result.value) || result.value.stdout === "") {
+        return Option.none<ReadonlySet<string>>()
+      }
+      return yield* Effect.sync(() => {
+        const lines = Str.split(result.value.stdout, /\r?\n/u)
+        const paths = Arr.filter(
+          (line: unknown): line is string => typeof line === "string" && Str.startsWith("n/")(line),
+        )(lines)
+        const resolved = Arr.map((line: string) => realPath(Str.slice(1)(line)))(paths)
+        return Option.some<ReadonlySet<string>>(new Set(resolved))
       })
-      return RunningExecutables.of({ get })
-    }),
-  )
-}
+    })
+    return RunningExecutables.of({ get })
+  }),
+)

@@ -53,20 +53,24 @@ export const messageVisible = (
   return caller.talk === "mesh" && sameMeshGroup(caller, loadStatusOnly(message.to))
 }
 
-// A late status write should not turn a successfully queued prompt into a failure.
-const waitForRunnerWrite = (id: string, since: number) =>
-  Effect.sync(() => (loadStatusOnly(id)?.updated_at ?? 0) >= since).pipe(
+// A late status write should not turn a successfully queued prompt into a failure. Only the new
+// runner changes `runner_pid`; a timestamp check could accept our own write from the same millisecond.
+const waitForRunnerWrite = (id: string, previousPid: number | null | undefined) =>
+  Effect.sync(() => {
+    const current = loadStatusOnly(id)
+    return current !== undefined && current.runner_pid !== previousPid
+  }).pipe(
     Effect.repeat({ schedule: Schedule.spaced(RESPAWN_POLL * 1000), until: (written) => written }),
     Effect.timeoutOption(RESPAWN_SYNC_TIMEOUT * 1000),
   )
 
 export const reviveRunner = Effect.fn("reviveRunner")(function* (id: string) {
-  const since = nowSeconds()
+  const previousPid = loadStatusOnly(id)?.runner_pid
   const started = yield* spawnRunner(id).pipe(
     Effect.mapError((error) => fail("runtime", `cannot start runner: ${error}`, 1, id)),
   )
   if (!started) return yield* fail("agent_missing", "agent executable not found", 127, id)
-  yield* waitForRunnerWrite(id, since)
+  yield* waitForRunnerWrite(id, previousPid)
 })
 
 export const queuePrompt = (id: string, prompt: string, label = "prompt") =>

@@ -22,7 +22,7 @@ import { installRuntimeRelease, pruneUnreferencedReleases } from "#jobs/RuntimeR
 import { FilesPosix } from "#platform/Files"
 import { PosixLayer } from "#platform/Host"
 import { LinksPosix } from "#platform/Links"
-import { Proc } from "#platform/Proc"
+import { ProcLive } from "#platform/Proc"
 import { PosixLayer as OutputLive } from "#services/Output"
 
 const roots: string[] = []
@@ -37,7 +37,7 @@ const layer = Layer.mergeAll(
   FilesPosix,
   PosixLayer,
   LinksPosix,
-  Proc.layer,
+  ProcLive,
   OutputLive,
 )
 const runtimeSource =
@@ -82,9 +82,12 @@ test.each([127, 0])("rebuilds a cached release with silent --help (status %i)", 
   await Effect.runPromise(installRuntimeRelease(job).pipe(Effect.provide(layer)))
   const first = realpathSync(job.currentLink)
   const binary = path.join(first, process.platform === "win32" ? "sync.exe" : "sync")
+  // Linux can still hold the smoke-tested binary; writing to a running file fails with ETXTBSY.
+  rmSync(binary)
   writeFileSync(
     binary,
     process.platform === "win32" ? `@exit /b ${status}\r\n` : `#!/bin/sh\nexit ${status}\n`,
+    { mode: 0o755 },
   )
   expect(statSync(binary).size).toBeLessThan(1024)
   await Effect.runPromise(installRuntimeRelease(job).pipe(Effect.provide(layer)))

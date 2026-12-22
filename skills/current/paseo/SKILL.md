@@ -28,7 +28,7 @@ Background workspaces remain durable but are hidden from default lists and the s
 
 ## Choose settings before delegating
 
-1. List agent profiles with `list_profiles`, or `paseo daemon config get daemon.agentProfiles --json` from the CLI, and read every profile's notes. Pick a profile the user named, else the one whose notes best fit the work.
+1. List agent profiles with `list_profiles`, or `paseo daemon config get daemon.agentProfiles --json` from the CLI, and read every profile's notes. When `list_profiles` returns a `usage` map, match it through each profile's `usageReportIds` and weigh quota, balance, reset time, and staleness. Pick a profile the user named, else the one whose notes best fit the work.
 2. Materialize it: `provider/model` into the provider value, mode, thinking option, and features into the launch settings. There is no profile parameter.
 3. With no fitting profile, discover options with `paseo provider ls` and `paseo provider models <provider>`. Tell the user which fallback you chose.
 4. Prefer a different model family from your own for reviews and second opinions.
@@ -39,7 +39,7 @@ Background workspaces remain durable but are hidden from default lists and the s
 paseo run --no-wait --title "<title>" --provider <provider>/<model> [--thinking <id>] "<prompt>"
 paseo run --no-wait --new-workspace worktree --worktree-mode branch-off --new-branch <branch> --base origin/main --provider <provider>/<model> "<prompt>"
 paseo send <agent-id> "<follow-up>"
-paseo send <agent-id> --behavior steer "<urgent follow-up>"
+paseo send <agent-id> --behavior interrupt "<urgent follow-up>"
 paseo agent wait <agent-id> --timeout <seconds>
 paseo logs <agent-id>
 paseo ls
@@ -51,9 +51,9 @@ paseo heartbeat delete <heartbeat-id>
 - Pass `--base origin/main`, not `main`; Paseo fetches remote refs, while local `main` can be stale.
 - Give a worktree when parallel workers edit files; share the workspace for read-only workers.
 - Discover other commands with `paseo <command> --help`.
-- `send_agent_prompt` and agent-scoped `paseo send` default to `queue`; top-level sends default to `interrupt`. Leave the behavior unset for routine follow-ups.
-- Use `activeTurnBehavior` or CLI `--behavior queue|steer|interrupt` only when delivery timing matters. `steer` joins a running turn when the provider supports it, otherwise it interrupts. `interrupt` stops the turn and starts a new one.
-- Read `guidance` in the send response. When a message is queued and cannot wait, send a short follow-up with `steer` or `interrupt`; do not resend the original message.
+- `send_agent_prompt` and agent-scoped `paseo send` default to `steer`; top-level sends default to `interrupt`. Leave the behavior unset for routine follow-ups.
+- Use `activeTurnBehavior` or CLI `--behavior queue|steer|interrupt` only when you need another delivery. `steer` joins a running turn; if the provider cannot steer, the message waits until the turn ends. `queue` always waits for the turn to end. `interrupt` stops the turn and starts a new one.
+- Read `guidance` in the send response. When a message is waiting and cannot wait, send a short follow-up with `interrupt`; do not resend the original message, because the follow-up carries it.
 - An unread `steer` is lost if the turn stops or is interrupted. For a message that must arrive, use `queue` or `interrupt`.
 
 ## Waiting

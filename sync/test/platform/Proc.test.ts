@@ -7,10 +7,10 @@ import { Effect, Fiber, Option, String as Str } from "effect"
 
 import { MAX_OUTPUT_BYTES } from "#domain/Constants"
 import { detailFromOutput } from "#domain/ProcessDetail"
-import { Proc } from "#platform/Proc"
+import { Proc, ProcLive } from "#platform/Proc"
 
 const run = <A, E>(program: Effect.Effect<A, E, Proc>) =>
-  Effect.runPromise(program.pipe(Effect.provide(Proc.layer)))
+  Effect.runPromise(program.pipe(Effect.provide(ProcLive)))
 
 describe("Proc", () => {
   test("captures both streams and translates failures", async () => {

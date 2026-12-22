@@ -466,8 +466,14 @@ def restore(root: Path, saved: dict[str, bytes]) -> None:
         (root / path).write_bytes(content)
 
 
-def run_checks(root: Path, skill: str) -> tuple[bool, str]:
-    """Run the consumer consistency check and the affected skill's gates."""
+def run_checks(
+    root: Path, skill: str, package_version: str | None = None
+) -> tuple[bool, str]:
+    """Run the consistency check, the skill's gates, and an optional smoke test.
+
+    With `package_version`, the skill's wrapper must start and print that version.
+    A release tag can exist before, or without, its published package.
+    """
     output: list[str] = []
     commands = [
         [
@@ -487,6 +493,15 @@ def run_checks(root: Path, skill: str) -> tuple[bool, str]:
             "--tests",
         ],
     ]
+    smoke = [
+        "uv",
+        "run",
+        "--script",
+        f"skills/current/{skill}/scripts/cli.py",
+        "--version",
+    ]
+    if package_version is not None:
+        commands.append(smoke)
     env = {
         key: value
         for key, value in os.environ.items()
@@ -512,6 +527,9 @@ def run_checks(root: Path, skill: str) -> tuple[bool, str]:
             return False, "".join(output)
         output.append(f"$ {' '.join(command)}\n{completed.stdout}{completed.stderr}")
         if completed.returncode != 0:
+            return False, "".join(output)
+        if command is smoke and package_version not in completed.stdout.split():
+            output.append(f"the wrapper did not print version {package_version}\n")
             return False, "".join(output)
     return True, "".join(output)
 
@@ -593,7 +611,8 @@ def attempt_bump(
     except OSError, ValueError:
         restore(root, saved)
         raise
-    passed, output = run_checks(root, pin.skill)
+    package_version = version_string(target) if pin.bump == "auto" else None
+    passed, output = run_checks(root, pin.skill, package_version)
     if not passed:
         restore(root, saved)
         report(

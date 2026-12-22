@@ -1,5 +1,7 @@
 // Verify prompt delivery, effort controls, and worker messaging.
 import { describe, expect, test } from "bun:test"
+import { mkdirSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
 
 import {
   EXIT_SUCCESS,
@@ -52,6 +54,26 @@ describe("send and messaging", () => {
       expect(h.invoke("result", workerId).stdout).toContain(`ECHO: turn ${turn}`)
     }
   }, 30_000)
+
+  test.skipIf(process.platform === "win32")(
+    "adopt keeps a turn that finishes while it finds the owner",
+    () => {
+      const h = harness()
+      const workerId = h.start("SLEEP 1 base work", { env: { CLANKCTL_OWNER_PID: "1" } })
+      waitForFileState(h, workerId, ["running"], 5_000)
+      // A slow `ps` holds adopt between its owner lookup and its status write.
+      const bin = join(h.home, "slow-ps")
+      mkdirSync(bin)
+      writeFileSync(join(bin, "ps"), '#!/bin/sh\nsleep 0.5\nexec /bin/ps "$@"\n', { mode: 0o755 })
+
+      const adopted = h.invoke("adopt", workerId, { env: { PATH: `${bin}:${process.env["PATH"] ?? ""}` } })
+      expect(adopted.exitCode, adopted.stderr).toBe(EXIT_SUCCESS)
+      const status = h.statusFile(workerId) ?? {}
+      expect(status).toMatchObject({ state: "idle", turns: 1 })
+      expect(status["owner"]).not.toMatchObject({ pid: 1 })
+    },
+    20_000,
+  )
 
   test("send during running turn is steered", () => {
     const h = harness()

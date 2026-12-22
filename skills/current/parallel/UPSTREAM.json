@@ -1,8 +1,9 @@
 {
   "repo": "parallel-web/parallel-web-tools",
-  "release": "v0.10.4",
-  "commit": "065260c5dc5c69c4eacab4b4b38095b7429b0220",
+  "release": "v1.1.0",
+  "commit": "22ac7817b8f99155bf95e06f6105a37781ab0d1f",
   "trees": {
-    "parallel_web_tools/cli": "fb44afda33f068491424a3da5edcc1c5a1c9a13c"
-  }
+    "parallel_web_tools/cli": "d7ffd00f1bcd45d917d97e9987614c23b71c6829"
+  },
+  "bump": "auto"
 }

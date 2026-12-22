@@ -158,7 +158,7 @@ A skill ported from a repository that keeps evolving records its source in `skil
 - `commit` is the upstream commit the port was last synchronized with; for release pins, the tag's commit.
 - `trees` lists every upstream directory the port derives from. Get a hash with `git rev-parse <commit>:<directory>` in a clone, or from `gh api repos/<owner>/<repo>/contents/<parent>?ref=<commit>`.
 - `watch` is optional. It reports upstream directories that appear under a parent and are not in its list, such as a new skill or principle.
-- `bump` is optional. The only supported value is `"auto"`, and only on a release pin whose tree drift never needs upstream review.
+- `bump` is optional. The only supported value is `"auto"`, and only on a release pin. Set it on a skill that wraps a pinned CLI and defers to that CLI's live help, so an unreviewed release leaves the skill usable. New upstream features and advice then reach `SKILL.md` only when someone ports them. Do not set it when the skill ports upstream text or data, or states safety rules or behavior that an upstream release can change. The skill's `scripts/cli.py --version` must print the package version.
 - `consumers` is optional. It lists repo-relative files outside `UPSTREAM.json` that embed the release version. The version string is `release` with one leading lowercase `v` removed. Declare every copy inside the skill directory. Metadata validation rejects missing or stale consumers and undeclared copies.
 
 The daily `upstream` workflow (`.github/workflows/upstream.yml`) compares each pin with the newest upstream target that is at least 14 days old. A branch target is the branch head as of that cutoff. A release target is the latest stable release published by then. The cooldown lets fast-moving upstreams settle before a port. A branch target counts as newer only when it contains the pin. A pin at, ahead of, or diverged from that target is current.
@@ -172,7 +172,7 @@ For a mechanical bump, the workflow:
 
 1. Updates `release`, `commit`, every tree hash, and every declared consumer.
 2. Validates consumer consistency.
-3. Runs the affected skill's gates and tests.
+3. Runs the affected skill's gates and tests. For `"bump": "auto"`, it also starts the new package through `scripts/cli.py --version` and requires the new version in the output.
 4. Pushes one commit per passing skill to `main`.
 
 The commit body closes that skill's open drift issue when one exists. After publishing at least one bump, the workflow dispatches `ci.yml` on `main`. If validation fails, it pushes nothing for that skill and creates or refreshes its drift issue with the failure output. Every other drift keeps one open issue per skill and refreshes its body while the pin stays behind.
