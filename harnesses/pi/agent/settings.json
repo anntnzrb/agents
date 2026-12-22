@@ -30,10 +30,8 @@
   "hideThinkingBlock": true,
   "lastChangelogVersion": "1.0.0",
   "enabledModels": [
-    "cliproxy/claude-opus-5-5:medium",
-    "cliproxy/gpt-6.3-astra:medium",
-    "cliproxy/opencode-go/muse-spark-1.3-contributor:xhigh",
-    "cliproxy/opencode-go/deepseek-v4.1-flash:max"
+    "cliproxy/claude-opus-5-6:low",
+    "cliproxy/gpt-6.3-astra:medium"
   ],
   "quietStartup": "header",
   "showHardwareCursor": true,
