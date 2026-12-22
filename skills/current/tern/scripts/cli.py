@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import secrets
@@ -31,36 +30,6 @@ OSC_PROMPTS = {
 }
 HIDDEN_SIZE = (80, 24)
 TIMEOUT_STATUS = 124
-# Commands whose `--help` the surface snapshot records. `tern help` is recorded
-# in full, so a new top-level command still shows up in the snapshot diff.
-SURFACE_COMMANDS = (
-    "ls",
-    "inspect",
-    "new",
-    "split",
-    "run",
-    "move",
-    "pip",
-    "dock",
-    "rename",
-    "focus",
-    "close",
-    "kill",
-    "wait",
-    "keep-open",
-    "send",
-    "capture",
-    "process",
-    "events",
-    "browser",
-    "remote",
-    "plugin",
-    "docs",
-    "perf",
-    "themes",
-)
-# Paragraphs every scripting command repeats in its `--help`.
-SURFACE_BOILERPLATE = ("Every command works on one window", "BLOCK is an id")
 
 type Json = dict[str, object]
 
@@ -278,65 +247,6 @@ def command_probe(args: argparse.Namespace) -> int:
     return 1 if drift else 0
 
 
-def help_text(tern: list[str], *args: str) -> str:
-    """Return a read-only Tern command's output, stderr included."""
-    result = subprocess.run(
-        [*tern, *args], capture_output=True, text=True, check=False, timeout=30
-    )
-    return (result.stdout + result.stderr).strip()
-
-
-def strip_boilerplate(text: str) -> str:
-    """Drop the paragraphs that every command's help repeats."""
-    paragraphs = text.split("\n\n")
-    kept = [p for p in paragraphs if not p.startswith(SURFACE_BOILERPLATE)]
-    kept = [p for p in kept if not p.startswith("`tern help` lists every command")]
-    return "\n\n".join(kept).strip()
-
-
-def page_hashes(tern: list[str]) -> str:
-    """Return one `SHA256-PREFIX PATH` line per manual page."""
-    pages = cast("list[Json]", json.loads(help_text(tern, "docs", "--json")))
-    lines: list[str] = []
-    for page in pages:
-        path = str(page["path"])
-        digest = hashlib.sha256(help_text(tern, "docs", path).encode()).hexdigest()
-        lines.append(f"{digest[:12]} {path}")
-    return "\n".join(lines)
-
-
-def command_surface(_args: argparse.Namespace) -> int:
-    """Print the installed Tern's command-line and manual surface."""
-    tern = resolve_tern()
-    if tern is None:
-        print("tern surface: no tern on PATH; set TERN_CLI", file=sys.stderr)
-        return 127
-    try:
-        sections = [("tern --version", help_text(tern, "--version"))]
-        sections.append(("tern help", help_text(tern, "help")))
-        sections.extend(
-            (f"tern {name} --help", strip_boilerplate(help_text(tern, name, "--help")))
-            for name in SURFACE_COMMANDS
-        )
-        dev = help_text(tern, "help", "dev").splitlines()
-        usage = "\n".join(line for line in dev if line.startswith("  tern "))
-        sections.append(("tern help dev (usage lines)", usage))
-        sections.append(("tern docs", help_text(tern, "docs")))
-        sections.append(("manual page hashes", page_hashes(tern)))
-    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError) as error:
-        print(f"tern surface: cannot run tern: {error}", file=sys.stderr)
-        return 127
-    blocks = [
-        "# Tern command-line and manual surface",
-        "Maintainer evidence from `cli.py surface`. Not agent guidance.",
-        "## Contents",
-        "\n".join(f"- {title}" for title, _ in sections),
-        *(f"## {title}\n\n```text\n{body}\n```" for title, body in sections),
-    ]
-    print("\n\n".join(blocks))
-    return 0
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     """Parse arguments and dispatch."""
     parser = argparse.ArgumentParser(prog="cli.py", description=__doc__)
@@ -353,18 +263,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     _ = probe.add_argument(
         "--timeout", type=int, default=5, help="seconds per wait (default: 5)"
     )
-    _ = commands.add_parser(
-        "surface",
-        help="print the installed Tern's help and manual page list as Markdown",
-        description=(
-            "Run only read-only help commands and print their output as "
-            "Markdown, for diffing against the committed snapshot."
-        ),
-    )
-    args = parser.parse_args(argv)
-    if cast("str", args.command) == "surface":
-        return command_surface(args)
-    return command_probe(args)
+    return command_probe(parser.parse_args(argv))
 
 
 if __name__ == "__main__":
