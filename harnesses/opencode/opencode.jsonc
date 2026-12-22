@@ -25,7 +25,7 @@
       "disabled": true,
     },
     "build": {
-      "model": "cliproxy/claude-opus-5-5#medium",
+      "model": "cliproxy/claude-opus-5-6#low",
       "description":
         "Implements changes and delegates independent work when parallelism or fresh context helps.",
       "system":
