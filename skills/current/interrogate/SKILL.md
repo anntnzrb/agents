@@ -20,7 +20,7 @@ The scope is what the user names. Otherwise it is the branch diff from its merge
 
 ## Fan out
 
-Copy the scope's uncommitted changes into one isolated worktree per adversary; `git-worktrees` owns the lifecycle. Where the harness supports isolated subagent spawns (omp `task` with `isolated: true`), use those instead of manual worktrees.
+Copy the scope's uncommitted changes into one isolated Git worktree per adversary, and remove only the worktrees you created when the pass ends. Where the harness supports isolated subagent spawns (omp `task` with `isolated: true`), use those instead of manual worktrees.
 
 Spawn two to four adversaries in one batch, read-write where they must execute repros. Prefer meaningfully different agents or models per seat (a `reviewer` seat, a general `task` seat, a pinned `m<N>` model seat when tagged), because same-model adversaries share blind spots. Give each adversary the scope, the intent, its own output location, and this brief:
 
