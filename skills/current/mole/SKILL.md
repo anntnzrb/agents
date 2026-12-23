@@ -53,7 +53,7 @@ Everything else is for humans.
 
 - `mo clean` also sweeps leftovers from already-deleted apps, but does not touch installed apps; use `mo uninstall` for those.
 - `mo clean --external <path>` cleans macOS metadata from an external volume.
-- `mo purge` removes rebuildable project artifacts: `target/`, `build/`, `dist/`, `.next/`. It deliberately does not touch network-restored directories: `node_modules/`, `Pods/`, `venv/`; local rebuild therefore recovers a purge. `mo purge --paths` configures scanned directories; `--include-empty` shows zero-size candidates.
+- `mo purge` removes rebuildable project artifacts such as `target/`, `build/`, `dist/`, `.next/`, `venv/`, and cache directories; `mo purge --help` and a dry run list what applies on this machine. Purge does include `node_modules/` and `Pods/`, so restoring one may need a network install, not only a local rebuild. `mo purge --paths` configures scanned directories; `--include-empty` shows zero-size candidates.
 - `mo optimize` refreshes caches and system services. It is the one destructive command whose effects are not simply files disappearing; explain its effects before running it.
 - `mo update` self-updates; `mo update --nightly` installs unreleased `main`. Do not run either on a user's behalf without an explicit request.
 - `--debug` on any command prints the detailed operation log. Use it when a command silently did nothing; do not enable it normally.
