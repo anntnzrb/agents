@@ -95,6 +95,8 @@ compaction:
   idleEnabled: true
   idleTimeoutSeconds: 60
   thresholdPercent: 85
+  modelThresholds:
+    "cliproxy/claude-*": 470588 # 85% trigger = 400K, Claude Code's default auto-compact window for 1M models; smaller windows keep their own 85%
   methodOrder:
     - shake
     - snapcompact
