@@ -20,6 +20,10 @@ The overridden `HOME` and agent directories point `install` at the SSOT. The OMP
 
 Other Herdr integrations are not tracked. The Claude Code, Codex, and Devin installs write absolute hook paths into `settings.json`, `hooks.json`, and `config.json`. Those are sync-managed files in a public repository, and those integrations report only session identity; state still comes from Herdr's screen detection. The OpenCode install also edits `cli.json` and `tui.jsonc`.
 
+## Claude compaction trigger
+
+Pi compacts above `contextWindow - reserveTokens`. `compaction.modelOverrides` in `agent/settings.json` makes the gateway's 1M-context Claude models compact near 400K tokens, as Claude Code does. Pi matches exact `provider/modelId` keys only, so a new 1M Claude model needs its own entry; without one it compacts near the full window.
+
 ## Validate active extensions
 
 Run the test suite from the repository root:
