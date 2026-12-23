@@ -26,7 +26,7 @@ Based on task type, read `references/<topic>.md`. Use `vercel <command> -h` for 
 
 - Project is linked (`.vercel/` directory exists)
 - Env vars are pulled if needed (`vercel pull`)
-- Use `--yes` in CI/agent contexts
+- Use `--yes` for setup prompts in CI; removals need `--confirm-name` after a person approves
 - Use `VERCEL_TOKEN` env var for auth (not `--token`)
 - Use `vercel curl` to access preview deployments (don't disable protection)
 

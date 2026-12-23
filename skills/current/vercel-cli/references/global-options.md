@@ -5,11 +5,11 @@ Key flags available on every `vercel` command:
 - `--help` / `-h`: show help for the command
 - `--debug` / `-d`: enable debug output
 - `--cwd DIR`: override working directory
-- `--scope SCOPE` / `--team SLUG`: set team context (both do the same thing)
+- `--scope SCOPE` / `-S`: run against a team without switching the current one
+- `--project NAME_OR_ID`: select the project without relying on the linked directory
 - `--token TOKEN`: auth token (prefer `VERCEL_TOKEN` env var instead)
-- `--yes` / `-y`: skip confirmation prompts (required in CI)
-- `--non-interactive`: suppress interactive prompts (auto-detected for agents/CI)
+- `--non-interactive`: suppress interactive prompts; the default when the CLI detects an agent
 
-`--non-interactive` is auto-detected when stdin is not a TTY, so agents and CI get this behavior by default.
+Many commands also accept `--yes` / `-y` to skip setup prompts. It does not approve removals for agents: those need `--confirm-name <name>` after a person approves.
 
 Prefer `VERCEL_TOKEN` env var over `--token` to avoid leaking secrets in shell history.

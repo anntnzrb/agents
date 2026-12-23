@@ -4,8 +4,6 @@
 
 Use `VERCEL_TOKEN` env var (not `--token`; it leaks in process listings). Use `--scope` if the token has access to multiple teams.
 
-Tracked template: `.env.example`
-
 ## The Standard CI Deploy Pattern
 
 ```bash
@@ -51,7 +49,7 @@ URL=$(vercel deploy --prod)   # stdout = URL, stderr = progress
 
 ## Key Rules
 
-1. Always use `--yes` to skip prompts
+1. Use `--yes` to skip setup prompts, never to approve a removal
 2. Always use `VERCEL_TOKEN` env var for auth
 3. Use `--scope` if the token has access to multiple teams
 4. Use `vercel build` + `vercel deploy --prebuilt` for deterministic builds

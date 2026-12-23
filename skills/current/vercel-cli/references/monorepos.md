@@ -7,7 +7,7 @@
 - [Linking](#linking)
 - [Root Directory](#root-directory)
 - [Turborepo](#turborepo)
-  - [turbo-ignore](#turbo-ignore)
+  - [Skipping unaffected projects](#skipping-unaffected-projects)
 - [Nx](#nx)
 - [Example: Turborepo + pnpm + Hono](#example-turborepo-pnpm-hono)
 - [Anti-Patterns](#anti-patterns)
@@ -41,13 +41,7 @@ Running from a project subdirectory (e.g., `apps/web/`) skips the "which project
 
 ## Root Directory
 
-Set `rootDirectory` in `vercel.json` when your app isn't at the repo root:
-
-```json
-{
-  "rootDirectory": "apps/api"
-}
-```
+When the app isn't at the repo root, set **Root Directory** in the project's settings, or choose it when linking. It is a project setting, not a `vercel.json` property.
 
 ## Turborepo
 
@@ -73,9 +67,9 @@ Vercel automatically generates the right build command; you don't need to config
 }
 ```
 
-### turbo-ignore
+### Skipping unaffected projects
 
-Vercel auto-sets `npx turbo-ignore` as the "Ignored Build Step" command, which skips builds when a project's dependencies haven't changed.
+Vercel automatically skips builds for projects that a commit does not change. For a repository that does not fit the automatic rules, set a custom Ignored Build Step based on `turbo query affected`.
 
 ## Nx
 
@@ -98,7 +92,6 @@ root/
 ├── turbo.json
 ├── package.json
 ├── pnpm-workspace.yaml
-├── vercel.json
 ├── apps/
 │   └── api/
 │       ├── package.json
@@ -117,13 +110,7 @@ packages:
   - "packages/*"
 ```
 
-**vercel.json:**
-
-```json
-{
-  "rootDirectory": "apps/api"
-}
-```
+Set the project's Root Directory to `apps/api`.
 
 **apps/api/server.ts:**
 

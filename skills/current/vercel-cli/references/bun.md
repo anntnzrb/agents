@@ -1,6 +1,6 @@
 # Bun on Vercel
 
-Vercel supports Bun as a runtime. To enable it, add `"bunVersion": "1.x"` to your `vercel.json`:
+The Bun runtime is in beta on all plans. To enable it, set `bunVersion` in `vercel.json`. The only valid values are `"1.x"` (Bun 1.3) and `"1.4.x"` (the rewrite, which has breaking changes). The examples use `"1.x"`; choose `"1.4.x"` after migrating:
 
 ```json
 {
@@ -8,7 +8,7 @@ Vercel supports Bun as a runtime. To enable it, add `"bunVersion": "1.x"` to you
 }
 ```
 
-That's it. Vercel will use Bun instead of Node.js to run your project.
+Vercel then runs functions on Bun instead of Node.js. If `package.json` sets `engines.node` without a Bun version, Vercel logs a warning and uses Node.js, so remove it.
 
 This works with any framework; backend apps (Express, Hono, Elysia), frontend frameworks, or anything else. Bun is used as the runtime, so Bun-specific APIs and features are available.
 

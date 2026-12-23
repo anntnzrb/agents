@@ -61,7 +61,6 @@ vercel --prod     # production deployment
 
 ## Environment
 
-- Tracked template: `.env.example`
 - Primary non-interactive auth var: `VERCEL_TOKEN`
 - NEVER infer missing auth solely because `VERCEL_TOKEN` is unset in the parent shell; existing `vercel login` state may be valid. Verify actual auth with `vercel whoami`. `VERCEL_TOKEN` is mainly for unattended/CI flows.
 - CLI does not auto-load `.env`; use direnv or CI secret injection for unattended auth.
@@ -71,7 +70,7 @@ vercel --prod     # production deployment
 - Multiple-project monorepo: `vercel link` creates `project.json`, tracking one project; explicitly use `vercel link --repo`. Check `.vercel/` first when things break.
 - Monorepo without `.vercel/`: commands may implicitly run `vercel link` and create the potentially wrong `project.json`; explicitly run `vercel link` or `vercel link --repo` first.
 - Wrong team: check with `vercel whoami`; switch with `vercel teams switch`.
-- CI: `--yes` required to skip interactive prompts.
+- CI: pass `--yes` to skip setup prompts. Removal commands need `--confirm-name <name>` instead, and only after a person approves the previewed effects.
 - After `vercel build`, `vercel deploy` ignores build output unless run with `--prebuilt`.
 - Tokens: use `VERCEL_TOKEN`, not `--token`.
 - Preview deploy access: use `vercel curl`, not deployment-protection disabling.

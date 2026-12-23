@@ -3,13 +3,13 @@
 ## Logs
 
 ```bash
-vercel logs <deployment-url>                   # view logs
-vercel logs --follow                           # stream live
-vercel logs --level error --level warn         # filter by severity
-vercel logs --source lambda                    # filter by source (lambda, edge, static)
-vercel logs --since 2024-01-01                 # filter by time
-vercel logs --query "timeout"                  # search
+vercel logs --deployment <deployment-id>                # runtime logs for one deployment
+vercel logs --environment production --since 1h         # filter by environment and time
+vercel logs --query 'level:error AND timeout'           # KQL filter and search
+vercel logs requests --query 'httpStatus >= 500'        # CDN and static request records
 ```
+
+`vercel logs` runs a query over a time window. `--follow` is deprecated and returns results instead of streaming. Older flags such as `--source` and `--search` are gone; use `--query`.
 
 ## Inspecting Deployments
 

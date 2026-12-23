@@ -1,21 +1,24 @@
 # Blob Storage
 
-`vercel blob` manages Vercel Blob storage; simple file storage for uploading, listing, and deleting files.
+`vercel blob` uploads, lists, copies, and deletes files in Vercel Blob. Uploads and copies state their access level.
 
 ```bash
-vercel blob put ./image.png                              # upload
-vercel blob put ./image.png --pathname images/photo.png  # custom path
-vercel blob put ./large.zip --multipart                  # large files
+vercel blob put ./image.png --access private             # upload
+vercel blob put ./image.png --access public --pathname images/photo.png
 vercel blob list                                         # list blobs
 vercel blob list --prefix images/                        # filter by prefix
-vercel blob del <url-or-pathname>                        # delete
-vercel blob copy <from-url> <to-pathname>                # copy
+vercel blob get <url-or-pathname> --access private       # download
+vercel blob copy <from> <to-pathname> --access private   # copy
+vercel blob delete <pathname>                            # delete; see below
 ```
+
+Agents confirm a deletion with `--confirm-name <pathname>`, one per blob, only after a person approves.
 
 ## Store Management
 
 ```bash
-vercel blob store add              # create a new store
-vercel blob store get              # show store details
-vercel blob store remove           # remove a store
+vercel blob list-stores
+vercel blob create-store my-store --access private
+vercel blob get-store <store-id>
+vercel blob delete-store <store-id>
 ```

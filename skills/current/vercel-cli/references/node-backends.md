@@ -29,11 +29,11 @@ vc deploy    # deploy
 1. Vercel detects the framework from `package.json` dependencies
 2. Finds your entrypoint file (must import the framework)
 3. Introspects your routes automatically: no `vercel.json` rewrites needed
-4. Bundles and deploys as a single Lambda
+4. Bundles and deploys as a single Vercel Function
 
 ## Entrypoint Detection
 
-Vercel searches for these filenames (in order): `app`, `index`, `server`, `main`, `src/app`, `src/index`, `src/server`, `src/main`
+Vercel searches for these filenames: `app`, `index`, `server`, `src/app`, `src/index`, `src/server`
 
 With these extensions: `.js`, `.cjs`, `.mjs`, `.ts`, `.cts`, `.mts`
 

@@ -7,7 +7,7 @@ Ensure `.vercel/` exists before deploying (via `vercel link` or `vercel link --r
 ```bash
 vercel                    # preview deployment (default)
 vercel --prod             # production deployment
-vercel --target staging   # custom environment
+vercel --environment staging   # custom environment
 ```
 
 ## Prebuilt Deploy
@@ -66,7 +66,9 @@ vercel promote $URL                  # promote to production
 ### Rolling Release
 
 ```bash
-vercel rr configure --enable --stage=10,5m --stage=50,10m --stage=100,0
-vercel rr start --dpl=<deployment-url>
-vercel rr status
+vercel rolling-release update --enable --advancement-type=automatic --stage=10,5m --stage=50,10m
+vercel rolling-release start --deployment=<deployment-id-or-url>
+vercel rolling-release inspect
 ```
+
+Vercel adds the final 100% stage. Use `--advancement-type=manual-approval` with stages that have no duration to approve each step. `rolling-release abort --deployment` takes the previous production deployment, not the one rolling out.

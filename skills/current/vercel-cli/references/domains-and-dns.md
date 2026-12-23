@@ -20,10 +20,10 @@ Or manually alias: `vercel alias set <deployment-url> example.com`
 ## DNS Records
 
 ```bash
-vercel dns ls example.com
+vercel dns list example.com
 vercel dns add example.com @ A 1.2.3.4
 vercel dns add example.com sub CNAME target.example.com
-vercel dns rm rec_abc123
+vercel dns remove rec_abc123
 ```
 
 Use `vercel <command> -h` for full flag details.
