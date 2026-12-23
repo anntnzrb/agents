@@ -9,7 +9,7 @@ license: AGPL-3.0-or-later
 Choose the interface required by the request:
 
 - `kestractl`: operate the selected Kestra instance.
-- MCPorter `kestra-docs`: query public documentation, task schemas, and blueprints. It does not manage or authenticate against the user's instance.
+- MCPorter `kestra-docs`: query public documentation, task schemas, and blueprints. It does not manage or authenticate against the user's instance. While this skill is archived, `tools/mcporter/mcporter.jsonc` does not define the server. To restore it, add `"kestra-docs": {"serverUrl": "https://api.kestra.io/v1/mcp", "protocolVersion": "legacy"}` under `mcpServers`.
 
 This skill is an interface adapter. It assumes an existing local or remote instance and an available `kestractl`. If a required tool is missing, report the prerequisite; do not install it. Do not provision a server, bundle workflows, or create a REST client, installer, or command wrapper. Workflow source and assets belong in the user's project when requested.
 
