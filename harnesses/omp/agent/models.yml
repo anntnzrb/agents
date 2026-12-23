@@ -67,6 +67,7 @@ providers:
           cacheWrite: 2.5
       claude-opus-5-6:
         api: anthropic-messages
+        contextWindow: 470588 # 85% trigger = 400K, Claude Code's default auto-compact window
         cost:
           input: 4
           output: 20
@@ -86,6 +87,7 @@ providers:
           mode: anthropic-adaptive
           efforts: [medium]
       claude-opus-5-5:
+        contextWindow: 470588 # 85% trigger = 400K, Claude Code's default auto-compact window
         cost:
           input: 4
           output: 20
