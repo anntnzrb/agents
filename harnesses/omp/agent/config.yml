@@ -126,10 +126,6 @@ lsp:
 # ─────────────────────────────────────────────────────────────────────────────
 
 bash:
-  # Keep commands attached unless the agent explicitly requests a background job.
-  autoBackground:
-    enabled: false
-    thresholdMs: 5000
   gitGuard: false
 
 shellMinimizer:
@@ -137,10 +133,6 @@ shellMinimizer:
 
 eval:
   js: false
-  # Eval work stays attached to the turn; use an explicit background job when needed.
-  autoBackground:
-    enabled: false
-    thresholdMs: 5000
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 7. TOOLS & CAPABILITIES (Tab: tools)
