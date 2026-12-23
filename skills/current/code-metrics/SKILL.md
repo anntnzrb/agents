@@ -7,7 +7,7 @@ compatibility: Requires uv. The first run of each pinned tool needs network acce
 
 # Code metrics
 
-Run three deterministic quality tools by Robert C. Martin on Python, TypeScript, Rust, Go, Java, or Clojure code:
+Run three deterministic quality tools by Robert C. Martin on Python, TypeScript, Rust, Go, Java, Clojure, or Swift code:
 
 | Tool | Measures | Act on |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ These are on-demand checks. NEVER add them to CI or a pre-commit hook unless the
 uv run --script <skill-dir>/scripts/cli.py <tool> <tool-args>...
 ```
 
-Set `<skill-dir>` to this skill directory. The wrapper runs `uvx --from git+https://github.com/unclebob/<tool>@<sha>` at the commits pinned in `scripts/cli.py`, gives `mutator` the pinned `crapper`, and preserves the exit code. NEVER clone the tools or run their `./crapper`-style launchers. Those launchers build a `.venv` with pip next to the checkout. Examples below use `code-metrics <tool>` as shorthand. Run `code-metrics <tool> --help` for every option.
+Set `<skill-dir>` to this skill directory. The wrapper runs `uvx --from git+https://github.com/unclebob/<tool>@<sha>` at the commits pinned in `scripts/cli.py`, limits their grammar package to a compatible release, gives `mutator` the pinned `crapper`, and preserves the exit code. NEVER clone the tools or run their `./crapper`-style launchers. Those launchers build a `.venv` with pip next to the checkout. Examples below use `code-metrics <tool>` as shorthand. Run `code-metrics <tool> --help` for every option.
 
 ## Before a run
 

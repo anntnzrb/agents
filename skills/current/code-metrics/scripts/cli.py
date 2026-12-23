@@ -16,12 +16,14 @@ OWNER = "unclebob"
 PYTHON = "3.14"
 # Tool name to upstream commit. Update by hand; see MAINTENANCE.md.
 PINS = {
-    "crapper": "c757ec79a6c15dc815238bbd9c2f4601eb54d3cc",
-    "dryer": "66ff6d21a42c04afcad89c78a80066176d1294b0",
-    "mutator": "0136cf555797f1c9552388c40207eb2f13af9535",
+    "crapper": "fdd0c01387e4211c74b23c2cdd11c06d90883838",
+    "dryer": "ad371d460854b937039410d2c3889a4da94a753a",
+    "mutator": "264dc965fa79b60942018143e7e323b517635a69",
 }
 # mutator imports crapper for function names; install it into the same env.
 COMPANIONS = {"mutator": ("crapper",)}
+# The tools accept any 0.7+ release but call an API that only 1.x provides.
+GRAMMARS = "tree-sitter-language-pack>=1,<2"
 USAGE_ERROR = 2
 MISSING_EXECUTABLE = 127
 
@@ -33,7 +35,8 @@ Usage:
 Tools: {", ".join(PINS)}
 
 Delegates to:
-  uvx --python {PYTHON} --from git+https://github.com/{OWNER}/<tool>@<sha> <tool> ...
+  uvx --python {PYTHON} --from git+https://github.com/{OWNER}/<tool>@<sha>
+    --with "{GRAMMARS}" <tool> ...
 
 mutator also gets crapper at its pinned commit. Use `<tool> --help` for the
 tool's own options. The child exit code is preserved.
@@ -47,7 +50,7 @@ def source(tool: str) -> str:
 
 def command(uvx: str, tool: str, args: Sequence[str]) -> list[str]:
     """Build the uvx argument vector for `tool`."""
-    argv = [uvx, "--python", PYTHON, "--from", source(tool)]
+    argv = [uvx, "--python", PYTHON, "--from", source(tool), "--with", GRAMMARS]
     for companion in COMPANIONS.get(tool, ()):
         argv += ["--with", source(companion)]
     return [*argv, tool, *args]

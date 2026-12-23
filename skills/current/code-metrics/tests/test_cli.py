@@ -82,7 +82,8 @@ def test_crapper_runs_pinned_commit_and_keeps_exit_code(tmp_path: Path) -> None:
     assert argv[:3] == ["--python", "3.14", "--from"]
     assert argv[3].startswith("git+https://github.com/unclebob/crapper@")
     assert len(argv[3].rsplit("@", 1)[1]) == 40  # noqa: PLR2004 - full sha
-    assert argv[4:] == ["crapper", "--threshold", "30", "src"]
+    assert argv[4:6] == ["--with", "tree-sitter-language-pack>=1,<2"]
+    assert argv[6:] == ["crapper", "--threshold", "30", "src"]
 
 
 def test_mutator_brings_pinned_crapper(tmp_path: Path) -> None:
@@ -92,9 +93,9 @@ def test_mutator_brings_pinned_crapper(tmp_path: Path) -> None:
     assert completed.returncode == 0, completed.stderr
     argv = logged(log)
     assert argv[3].startswith("git+https://github.com/unclebob/mutator@")
-    assert argv[4] == "--with"
-    assert argv[5].startswith("git+https://github.com/unclebob/crapper@")
-    assert argv[6:] == ["mutator", "--scan", "a.py"]
+    assert argv[6] == "--with"
+    assert argv[7].startswith("git+https://github.com/unclebob/crapper@")
+    assert argv[8:] == ["mutator", "--scan", "a.py"]
 
 
 def test_unknown_tool_is_usage_error(tmp_path: Path) -> None:
