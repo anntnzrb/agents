@@ -110,9 +110,9 @@ NEVER block the event loop. For network/disk/CPU work, use `@work` (creates a wo
 
 ```python
 import httpx2
+from textual import work
 from textual.app import App, ComposeResult
 from textual.widgets import Input, Static
-from textual.work import work
 
 
 class FetchApp(App[None]):
