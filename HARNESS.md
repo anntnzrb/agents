@@ -64,7 +64,7 @@ I'm джаг; call me that. Answer in English unless I ask for another language;
 
 # Machines (Tailscale)
 - beirut: MacBook Air M4, where I work interactively, all my compute's frontend
-- munich: headless Debian server, moving to NixOS later. Runs Hermes
+- accra: NixOS under WSL on a Windows PC
 - zadar: headless NixOS server, spare system, a bit slow
 - solna: Runs the CLIProxyAPI gateway, underpowered system
 - oulu: work machine
