@@ -7,8 +7,8 @@ Read before changing unsafe code, foreign bindings, raw ownership, or safe code 
 - MUST confine unsafe operations to small adapter modules or crates in escape-hatch paths in `.gate/escape-hatch-paths`. Other crates use `#![forbid(unsafe_code)]`. [unsafe_code; governance-check]
 - MUST keep every safe entrypoint sound for all valid callers. Review all safe code that can mutate the unsafe module's private state, not only the unsafe block. [Miri; self-check]
 - MUST reserve unsafe contracts for undefined-behavior hazards, not arbitrary business preconditions or privilege checks. [self-check]
-- MUST put exactly one unsafe operation in each block, with a `// SAFETY:` comment explaining why every precondition holds at that call site. [multiple_unsafe_ops_per_block; undocumented_unsafe_blocks; unnecessary_safety_comment; self-check]
-- MUST use explicit unsafe blocks inside unsafe functions and document caller obligations under `# Safety` on unsafe functions and traits. [unsafe_op_in_unsafe_fn; missing_safety_doc; unnecessary_safety_doc]
+- Put exactly one unsafe operation in each block, with a `// SAFETY:` comment explaining why every precondition holds at that call site. [multiple_unsafe_ops_per_block; undocumented_unsafe_blocks; unnecessary_safety_comment; self-check]
+- Use explicit unsafe blocks inside unsafe functions and document caller obligations under `# Safety` on unsafe functions and traits. [unsafe_op_in_unsafe_fn; missing_safety_doc; unnecessary_safety_doc]
 - MUST run gate step 9 (Miri) on executable pure-Rust unsafe paths. Do not run a bare `cargo +nightly miri test`. [Miri; self-check]
 - MUST keep tests of pure-Rust logic in FFI crates runnable under Miri; mark only tests that call foreign code with `#[cfg_attr(miri, ignore = "Miri cannot execute foreign functions")]`. [Miri; governance-check]
 - MUST guard foreign calls in doctests with a hidden `# #[cfg(not(miri))]` line, only inside escape-hatch paths, so the doctest still compiles under Miri. [Miri; governance-check]
@@ -42,10 +42,10 @@ Read before changing unsafe code, foreign bindings, raw ownership, or safe code 
 - MUST keep allocation and deallocation on the same side, with paired creation and destruction functions or caller-provided buffers. Wrap foreign allocations in a safe owner that invokes their matching release API. [self-check]
 - MUST NOT pass Rust types with `Drop` by value to C. Expose dedicated C-compatible APIs using opaque pointers. [self-check]
 - MUST prevent unwinding across a non-unwind ABI. Contain Rust unwinding at the boundary with `catch_unwind` when needed, or use `extern "C-unwind"` only under a deliberate compatible contract. Neither permits adding panics to Rust logic. [self-check]
-- MUST use `unsafe extern` blocks, `#[unsafe(no_mangle)]`, and the other unsafe attributes that edition 2024 requires. [cargo check]
+- Use `unsafe extern` blocks, `#[unsafe(no_mangle)]`, and the other unsafe attributes that edition 2024 requires. [cargo check]
 - MUST NOT create references to `static mut`. Prefer safe synchronization; raw static access still requires a sound invariant. [static_mut_refs; self-check]
 - MUST preserve Rust aliasing rules across callbacks and foreign mutation, including exclusive access for resources that foreign code mutates. [Miri; self-check]
-- MUST isolate DLL mutable state and allocation ownership instead of sharing Rust globals across library boundaries. [self-check]
+- Isolate DLL mutable state and allocation ownership instead of sharing Rust globals across library boundaries. [self-check]
 - SHOULD provide documented raw-handle escape hatches on safe wrappers when a concrete interoperation need exists, preserving ownership and lifetime obligations. [self-check]
 
 Miri cannot execute most native FFI. Its passing tests do not establish soundness of foreign code. The [heavier verification table](gates-and-ci.md#heavier-verification) includes sanitizer checks for those paths.

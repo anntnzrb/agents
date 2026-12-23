@@ -12,7 +12,7 @@ Strict Rust for libraries, CLIs, services, and native applications. The user own
 
 ## Required follow-up reads
 
-MUST read every `Always` row in full before writing or reviewing code. MUST read each conditional row in full when its trigger appears in the task or diff; when unsure, read it. Each file is short. [self-check]
+Read every `Always` row in full before writing or reviewing code. Read each conditional row in full when its trigger appears in the task or diff; when unsure, read it. Each file is short. [self-check]
 
 | Need | Read | When |
 | --- | --- | --- |
@@ -32,44 +32,44 @@ MUST read every `Always` row in full before writing or reviewing code. MUST read
 | Reading evidence and policy overrides | [references/sources.md](references/sources.md) | Only to check provenance or resolve conflicting guidance; not a coding read |
 | Gate templates | [assets/](assets/) | Creating a Rust project, or the user asks to install, copy, or scaffold gates |
 
-- MUST install assets into the target repository when the user asks to create a Rust project or to install, copy, or scaffold the gates. Follow [Install assets](references/gates-and-ci.md#install-assets). That request is the user's authorization; do not ask for it again. [self-check]
+- Install assets into the target repository when the user asks to create a Rust project or to install, copy, or scaffold the gates. Follow [Install assets](references/gates-and-ci.md#install-assets). That request is the user's authorization; do not ask for it again. [self-check]
 - NEVER edit bundled assets. NEVER edit installed gate configuration on your own initiative, including to make a failing gate pass. [governance-check; self-check]
 
 ## Working loop
 
-1. MUST complete the required reads above, then inspect `Cargo.lock`, `Cargo.toml`, the toolchain pin, and installed gates. The target repository's toolchain pin and lockfile win over example values in `assets/`; report drift and never change gate policy to match it. Read each crate API's exact locked-version docs or source before using it. [self-check]
-2. MUST model domain values, states, ownership, and typed failures before writing logic. [self-check]
-3. MUST iterate with `cargo check`, `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`, and tests. [cargo check; clippy; nextest]
-4. MUST write behavior tests that detect broken implementations. Mutation testing runs in the CI `mutants` job, not the local gate (testing.md). Improve tests for missed mutants that CI reports. [cargo-mutants; CI]
-5. MUST run the public `gate` command with the intended base unless the user or project explicitly specifies a replacement. In that case run the prescribed checks and report any differences in coverage. [scripts/cli.py gate; self-check]
-6. MUST complete every definition-of-done item before reporting success. [self-check; CI]
+1. Complete the required reads above, then inspect `Cargo.lock`, `Cargo.toml`, the toolchain pin, and installed gates. The target repository's toolchain pin and lockfile win over example values in `assets/`; report drift and never change gate policy to match it. Read each crate API's exact locked-version docs or source before using it. [self-check]
+2. Model domain values, states, ownership, and typed failures before writing logic. [self-check]
+3. Iterate with `cargo check`, `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`, and tests. [cargo check; clippy; nextest]
+4. Write behavior tests that detect broken implementations. Mutation testing runs in the CI `mutants` job, not the local gate (testing.md). Improve tests for missed mutants that CI reports. [cargo-mutants; CI]
+5. Run the public `gate` command with the intended base unless the user or project explicitly specifies a replacement. In that case run the prescribed checks and report any differences in coverage. [scripts/cli.py gate; self-check]
+6. Complete every definition-of-done item before reporting success. [self-check; CI]
 7. If a gate seems wrong, MUST stop and report the lint, location, and reason. NEVER suppress it, edit gate configuration without the user's request, or preserve the defect behind a lint-evading rewrite. [governance-check; self-check]
 
 ## Definition of done
 
-- [ ] MUST pass the full local gate or its explicit replacement before reporting done. When the repository has CI, MUST also obtain green CI; otherwise report CI as unrun. Report every blocked or unrun check explicitly. [scripts/cli.py gate; CI]
+- [ ] Pass the full local gate or its explicit replacement before reporting done. When the repository has CI, obtain green CI; otherwise report CI as unrun. Report every blocked or unrun check explicitly. [scripts/cli.py gate; CI]
 - [ ] MUST add no `allow` attribute, including inner, multiline, or conditional forms, and no `expect` or `unsafe` outside escape-hatch paths. [allow_attributes; governance-check]
 - [ ] MUST leave tests present, enabled, and at least as strong. Add no `ignore` or conditions on existing tests or test modules, and do not reduce assertions. [ignore_without_reason; governance-check; cargo-mutants; self-check]
 - [ ] MUST leave gate files, `[workspace.lints]`, `[lints]`, and `[profile.*]` unchanged unless the user asked to install or change them. Agents may edit root `members`, `[workspace.package]`, and `[workspace.dependencies]`. [governance-check; repository rulesets]
-- [ ] MUST document new public items, including `# Errors` on public functions returning `Result`. [missing_docs; missing_errors_doc]
-- [ ] MUST justify new dependencies and use only needed features. [cargo-deny; cargo-machete; self-check]
-- [ ] MUST have no missed mutants in changed code in the CI `mutants` job, or report each equivalent mutant as testing.md requires. Without CI, report mutation testing as unrun. [cargo-mutants; CI]
-- [ ] MUST report which references were read and which conditional triggers fired. [self-check]
-- [ ] MUST check every applicable rule tagged `self-check` in the loaded references against the final diff. [self-check]
+- [ ] Document new public items, including `# Errors` on public functions returning `Result`. [missing_docs; missing_errors_doc]
+- [ ] Justify new dependencies and use only needed features. [cargo-deny; cargo-machete; self-check]
+- [ ] Have no missed mutants in changed code in the CI `mutants` job, or report each equivalent mutant as testing.md requires. Without CI, report mutation testing as unrun. [cargo-mutants; CI]
+- [ ] Report which references were read and which conditional triggers fired. [self-check]
+- [ ] Check every applicable rule tagged `self-check` in the loaded references against the final diff. [self-check]
 
 ## Non-negotiables
 
-- MUST NOT panic in non-test code: no `unwrap`, `expect`, `panic!`, `todo!`, `unimplemented!`, `unreachable!`, slice indexing, or string slicing. Use fallible APIs and typed errors. [unwrap_used; expect_used; panic; todo; unimplemented; unreachable; indexing_slicing; string_slice; panic_in_result_fn; unwrap_in_result; get_unwrap; self-check]
-- MUST return concrete `Result<T, E>` errors in libraries. NEVER use `String`, `Box<dyn Error>`, or `anyhow` as library error types. [self-check]
+- Do not panic in non-test code: no `unwrap`, `expect`, `panic!`, `todo!`, `unimplemented!`, `unreachable!`, slice indexing, or string slicing. Use fallible APIs and typed errors. [unwrap_used; expect_used; panic; todo; unimplemented; unreachable; indexing_slicing; string_slice; panic_in_result_fn; unwrap_in_result; get_unwrap; self-check]
+- Return concrete `Result<T, E>` errors in libraries. Never use `String`, `Box<dyn Error>`, or `anyhow` as library error types. [self-check]
 - MUST NOT silence lints with `#[allow]`. Exceptions use `#[expect(lint, reason = "...")]` only in escape-hatch paths. [allow_attributes; allow_attributes_without_reason; unfulfilled_lint_expectations; governance-check]
 - MUST confine unsafe code to escape-hatch paths. Other crates use `#![forbid(unsafe_code)]`. [unsafe_code; governance-check]
-- MUST handle results and retain causes. NEVER discard errors with `let _ =`, `.ok()`, or cause-erasing `map_err`. [let_underscore_must_use; let_underscore_untyped; unused_result_ok; map_err_ignore; unused_must_use; let_underscore_drop]
-- MUST use intentional `checked_*`, `saturating_*`, or `wrapping_*` arithmetic. Document saturation and wrapping. [arithmetic_side_effects; unchecked_time_subtraction; self-check]
-- MUST use `TryFrom` or `From` for conversions. [as_conversions; as_underscore; self-check]
+- Handle results and retain causes. Never discard errors with `let _ =`, `.ok()`, or cause-erasing `map_err`. [let_underscore_must_use; let_underscore_untyped; unused_result_ok; map_err_ignore; unused_must_use; let_underscore_drop]
+- Use intentional `checked_*`, `saturating_*`, or `wrapping_*` arithmetic. Document saturation and wrapping. [arithmetic_side_effects; unchecked_time_subtraction; self-check]
+- Use `TryFrom` or `From` for conversions. [as_conversions; as_underscore; self-check]
 - MUST NOT edit gate files without the user's request, delete or ignore tests, reduce assertions, or bypass hooks with `--no-verify`. [governance-check; repository rulesets; self-check]
-- MUST parse untrusted input into validated types at boundaries. Core logic receives those types. [self-check]
-- MUST verify APIs against locked-version documentation, including behavior changes that still compile. [cargo check; self-check]
-- MUST use Diesel's query DSL for relational database access. NEVER build SQL with `format!` or string concatenation. Raw SQL is a bound, commented escape hatch (database.md). [self-check]
+- Parse untrusted input into validated types at boundaries. Core logic receives those types. [self-check]
+- Verify APIs against locked-version documentation, including behavior changes that still compile. [cargo check; self-check]
+- Use Diesel's query DSL for relational database access. Never build SQL with `format!` or string concatenation. Raw SQL is a bound, commented escape hatch (database.md). [self-check]
 
 ## Small examples
 
