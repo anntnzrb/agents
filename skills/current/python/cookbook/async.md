@@ -364,7 +364,7 @@ asyncio.run(main())
 
 | Never | Instead | Reason |
 | --- | --- | --- |
-| `asyncio.get_event_loop()` | `asyncio.get_running_loop()` | Deprecated without running loop; removed in Python 3.16. |
+| `asyncio.get_event_loop()` | `asyncio.get_running_loop()` | Raises `RuntimeError` when no loop is set (3.14+). |
 | Event loop policies | `asyncio.run(..., loop_factory=...)` | Policy mechanism is deprecated. |
 | Bare `asyncio.create_task()` without tracking | `asyncio.TaskGroup` | Unreferenced tasks are garbage-collected mid-execution. |
 | `asyncio.gather()` in new code | `asyncio.TaskGroup` | Does not cancel running tasks on sibling failure. |
