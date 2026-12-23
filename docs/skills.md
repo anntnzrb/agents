@@ -235,7 +235,7 @@ Reverify every fact on a new version before changing the skill; never carry one 
 
 ## Archive a skill
 
-Move the complete directory into `skills/legacy/`:
+Archiving a skill only moves its directory. Move it back to restore it:
 
 ```bash
 mv skills/current/<name> skills/legacy/<name>
@@ -243,6 +243,10 @@ bun run --cwd sync sync
 ```
 
 The next sync removes the managed copy from harness homes. Sync does not publish anything under `skills/legacy/`.
+
+- Change nothing inside the skill. Skill text never records lifecycle state or restore steps.
+- Keep the shared configuration the skill needs, such as its `.env.example` entries and its server in `tools/mcporter/mcporter.jsonc`. Remove that configuration only when you delete the skill and nothing else uses it.
+- Update active skills, documentation, and CI settings that name the skill, so that they do not point to a skill that harnesses cannot load.
 
 ## Skill package policy
 

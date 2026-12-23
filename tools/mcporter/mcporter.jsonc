@@ -5,6 +5,12 @@
       "description": "DeepWiki MCP",
       "serverUrl": "https://mcp.deepwiki.com/mcp",
     },
+    "kestra-docs": {
+      "description": "Public Kestra documentation, plugin schemas, and blueprints; no instance management",
+      "serverUrl": "https://api.kestra.io/v1/mcp",
+      // The public server accepts initialize but returns HTTP 500 for server/discover.
+      "protocolVersion": "legacy",
+    },
     "linear": {
       "description": "Linear MCP",
       "serverUrl": "https://mcp.linear.app/mcp",
