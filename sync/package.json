@@ -15,8 +15,7 @@
     "#jobs/*": "./src/jobs/*.ts",
     "#packages/*": "./src/packages/*.ts",
     "#programs/*": "./src/programs/*.ts",
-    "#cli/*": "./src/cli/*.ts",
-    "#test/*": "./test/support/*.ts"
+    "#cli/*": "./src/cli/*.ts"
   },
   "scripts": {
     "sync": "bun run src/main.ts",
