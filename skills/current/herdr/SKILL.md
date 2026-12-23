@@ -39,6 +39,7 @@ herdr terminal
 herdr notification
 herdr integration
 herdr session
+herdr machine
 ```
 
 NEVER run bare `herdr` for discovery: it launches or attaches the TUI. NEVER omit arguments from a mutating nested command: e.g. `herdr workspace create` executes with defaults. Most control commands return JSON; read IDs/state from responses, NEVER predict them.
@@ -82,6 +83,14 @@ herdr agent list
 ```
 
 Creation responses expose IDs for subsequent use: `workspace create` → `.result.workspace`, `.result.tab`, `.result.root_pane`; `tab create` → `.result.tab`, `.result.root_pane`; `pane split` → `.result.pane`.
+
+IDs and live agent names belong to one server. To control a saved SSH machine, put the same global prefix on discovery and every later command:
+
+```bash
+herdr --machine <label-or-id> agent list
+```
+
+`herdr machine list` shows the saved profiles. Discover IDs on that machine; local IDs and `--current` do not identify remote panes. Do not combine `--machine` with `--session` or `--remote`. Add, remove, enable, or disable a profile only when the user asks.
 
 ## Start and coordinate agents
 
