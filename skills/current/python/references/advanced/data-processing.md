@@ -83,7 +83,7 @@ result = (
             pl.sum("amount").alias("total"),
         ]
     )
-    .collect(streaming=True)
+    .collect(engine="streaming")
 )
 ```
 
