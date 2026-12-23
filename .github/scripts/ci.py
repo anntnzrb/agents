@@ -32,11 +32,9 @@ SKILL_COST = {
     "odoo-ops": 4,
     "amz-live": 3,
     "ebay-live": 3,
-    "git-worktrees": 2,
     "monid": 2,
     "ship": 2,
     "galeno": 2,
-    "weather-live": 2,
 }
 
 
