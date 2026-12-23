@@ -31,9 +31,9 @@ Route each request to the right source class; return a source-backed answer with
 
 ### Web/live
 
-- Ordinary live discovery & citations: `parallel-search` for LLM-optimized web search, excerpts, and deep research tasks.
+- Ordinary live discovery & citations: `parallel` for LLM-optimized web search, excerpts, and deep research tasks.
 - Clean page scraping, site crawling, sitemaps, and JS/PDF extraction: `firecrawl`.
-- Unified headless provider cascade: `omp-search` for automatic fallback across configured search providers.
+- Unified headless provider cascade: `omp-search` for automatic fallback across configured search providers, when that archived skill is available.
 - Known static pages: URL retrieval tool.
 
 ### Sentiment/discussion
