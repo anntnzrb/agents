@@ -24,7 +24,7 @@ Use this skill when a user asks for bounded, current public Polymarket predictio
 Run exactly:
 
 ```text
-uv run --script skills/current/polymarket-query/scripts/cli.py <command> ...
+uv run --script <skill-dir>/scripts/cli.py <command> ...
 ```
 
 Each command makes one bounded request. Keyset cursors and search pages are caller-supplied on later invocations; never auto-page or claim a bounded page is the whole population. `--pretty` changes whitespace only.
