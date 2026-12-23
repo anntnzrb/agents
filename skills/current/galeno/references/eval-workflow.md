@@ -88,10 +88,10 @@ After all runs finish:
 
 1. **Grade each run**: spawn a grader subagent or grade inline. The grader reads `agents/grader.md` and evaluates each assertion against outputs. Save results to `<workspace>/iteration-<N>/eval-<ID>/<config>/run-<R>/grading.json` for the matching run. The `grading.json` expectations array MUST use exactly the fields `text`, `passed`, and `evidence`; the viewer depends on those exact names. For programmatically checkable assertions, write and run a script instead of eyeballing
 
-2. **Aggregate into benchmark**: run the aggregation script from the skill-creator directory:
+2. **Aggregate into benchmark**: run the aggregation script from the galeno directory:
 
    ```bash
-   uv run --script <skill-creator-path>/scripts/cli.py aggregate-benchmark <workspace>/iteration-N --skill-name <name>
+   uv run --script <galeno-path>/scripts/cli.py aggregate-benchmark <workspace>/iteration-N --skill-name <name>
    ```
 
    This produces `benchmark.json` and `benchmark.md` with pass_rate, time, and tokens for each configuration, including mean ± stddev and delta. If generating `benchmark.json` manually, see `references/schemas.md` for the exact viewer schema. Put each `with_skill` version before its baseline counterpart.
@@ -101,7 +101,7 @@ After all runs finish:
 4. **Launch the viewer** with qualitative outputs and quantitative data:
 
    ```text
-   uv run --script <skill-creator-path>/scripts/cli.py generate-review \
+   uv run --script <galeno-path>/scripts/cli.py generate-review \
      <workspace>/iteration-N \
      --skill-name "my-skill" \
      --benchmark <workspace>/iteration-N/benchmark.json
@@ -113,7 +113,7 @@ After all runs finish:
 
    **Headless environments:** If `webbrowser.open()` is unavailable or the environment has no display, use `--static <output_path>` to write standalone HTML instead of starting a server. Feedback downloads as `feedback.json` when the user clicks "Submit All Reviews". After download, copy `feedback.json` into the workspace directory for the next iteration.
 
-Use `uv run --script <skill-creator-path>/scripts/cli.py generate-review` to create the viewer. NEVER write custom HTML.
+Use `uv run --script <galeno-path>/scripts/cli.py generate-review` to create the viewer. NEVER write custom HTML.
 
 Tell the user: "I've opened the results in your browser. There are two tabs; 'Outputs' lets you click through each test case and leave feedback, 'Benchmark' shows the quantitative comparison. When you're done, come back here and let me know."
 

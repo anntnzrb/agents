@@ -707,7 +707,7 @@ def test_run_checks_uses_expected_commands_without_the_github_token(
             "uv",
             "run",
             "--script",
-            "skills/current/skill-creator/scripts/cli.py",
+            "skills/current/galeno/scripts/cli.py",
             "gates",
             "skills/current/ported",
             "--tests",

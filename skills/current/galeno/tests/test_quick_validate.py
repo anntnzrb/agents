@@ -1,5 +1,5 @@
 # Copyright (c) 2026
-"""Executable contracts for the skill-creator quick validator."""
+"""Executable contracts for the galeno quick validator."""
 
 import subprocess
 from pathlib import Path

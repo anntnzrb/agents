@@ -51,10 +51,8 @@ From repository root, run the smallest relevant checks after a release or runtim
 
 ```text
 uv run --script skills/current/deepswe-live/scripts/cli.py --help
-uv run --with pytest --python 3.12 pytest skills/current/deepswe-live/tests
-uvx ruff format skills/current/deepswe-live
-uvx ruff check --select ALL --ignore COM812,D203,D213 skills/current/deepswe-live
-uv run --script skills/current/skill-creator/scripts/cli.py quick-validate skills/current/deepswe-live
+uv run --script skills/current/galeno/scripts/cli.py gates skills/current/deepswe-live --tests
+uv run --script skills/current/galeno/scripts/cli.py quick-validate skills/current/deepswe-live
 git diff --check
 ```
 

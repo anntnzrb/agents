@@ -4,7 +4,7 @@
 # requires-python = ">=3.14"
 # dependencies = ["PyYAML>=6.0"]
 # ///
-"""Cross-platform dispatcher for skill-creator utilities."""
+"""Cross-platform dispatcher for galeno utilities."""
 
 import argparse
 import runpy
@@ -60,7 +60,7 @@ def build_parser() -> argparse.ArgumentParser:
     """Build the dispatcher argument parser."""
     parser = argparse.ArgumentParser(
         prog="cli.py",
-        description="Skill Creator utility dispatcher.",
+        description="Galeno utility dispatcher.",
         add_help=False,
     )
     _ = parser.add_argument(
@@ -78,7 +78,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Dispatch one skill-creator utility; return its exit code."""
+    """Dispatch one galeno utility; return its exit code."""
     args_list = list(sys.argv[1:] if argv is None else argv)
     if not args_list or args_list[0] in {"-h", "--help"}:
         commands = ",".join(sorted(COMMANDS))

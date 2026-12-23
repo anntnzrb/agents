@@ -148,14 +148,14 @@ uvx zizmor skills/current/rust/assets/ci.yml
 ## Verify the package
 
 ```text
-uv run --script skills/current/skill-creator/scripts/cli.py quick-validate skills/current/rust
-uv run --script skills/current/skill-creator/scripts/cli.py lint
-uv run --script skills/current/skill-creator/scripts/cli.py gates skills/current/rust --tests
+uv run --script skills/current/galeno/scripts/cli.py quick-validate skills/current/rust
+uv run --script skills/current/galeno/scripts/cli.py lint
+uv run --script skills/current/galeno/scripts/cli.py gates skills/current/rust --tests
 uv run --script skills/current/rust/scripts/cli.py --help
 git diff --check
 ```
 
 - MUST inspect the actual output of each relevant command and report failures or missing prerequisites without marking them as passed. [self-check]
 - MUST compare source-log URLs to the resource inventory and review all policy lines for named tools or `self-check` enforcers. [self-check]
-- MUST keep `SKILL.md` at 150 lines or fewer and prohibit U+2013 and U+2014 in prose. [skill-creator lint; self-check]
+- MUST keep `SKILL.md` at 150 lines or fewer and prohibit U+2013 and U+2014 in prose. [galeno lint; self-check]
 - MUST run a fresh-workspace feature exercise, such as a validated configuration parser with a property test, against the installed templates and complete gate when behavior or policy changes. [scripts/cli.py gate; self-check]

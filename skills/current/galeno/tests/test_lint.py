@@ -1,5 +1,5 @@
 # Copyright (c) 2026 agents-sync. SPDX-License-Identifier: AGPL-3.0-or-later
-"""Executable contracts for the skill-creator mechanical lint."""
+"""Executable contracts for the galeno mechanical lint."""
 
 import os
 import subprocess
@@ -435,7 +435,7 @@ def test_checkout_relative_validation_command_is_exempt(tmp_path: Path) -> None:
     """Repository validation prose may intentionally name the source checkout."""
     body = (
         "# Fixture\n\n## Validate\n\n"
-        "uv run --script skills/current/skill-creator/scripts/cli.py "
+        "uv run --script skills/current/galeno/scripts/cli.py "
         "gates skills/current/fixture --tests\n"
     )
     assert lint_skill(make_skill(tmp_path / "s", body)) == []

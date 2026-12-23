@@ -58,9 +58,7 @@ Skills MUST match the user's stated intent. They NEVER contain malware, exploit 
 
 ### Writing style
 
-Use imperative instructions. Explain why instructions matter instead of leaning on rigid MUSTs. Use RFC keywords for technical and operational constraints, not taste. Give the model enough purpose and theory of mind to generalize beyond examples. Draft, reread cold, then improve.
-
-Define output formats with exact templates when structure matters. Use examples for transformations and style choices, but keep examples small and realistic.
+Follow the shared writing rules in `rules.md`. Reread the draft cold before testing it.
 
 ## Review operational consistency
 

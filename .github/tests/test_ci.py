@@ -78,7 +78,7 @@ def test_shared_ci_change_runs_every_owned_suite(repo: Path) -> None:
 
 
 def test_gate_runner_change_rechecks_all_python_skills(repo: Path) -> None:
-    write(repo, "skills/current/skill-creator/scripts/gates.py")
+    write(repo, "skills/current/galeno/scripts/gates.py")
     base = commit_change(repo)
     assert plan(repo, "--base", base) == {
         "skills": ["alpha", "beta"],
@@ -314,7 +314,7 @@ def test_plan_emits_balanced_nonempty_shards(
                         f"skills/current/{name}/pyproject.toml",
                     )
                 ]
-                + ["skills/current/skill-creator/scripts/*.py"]
+                + ["skills/current/galeno/scripts/*.py"]
             ),
         }
         for index, group in enumerate(groups)
@@ -371,7 +371,7 @@ def test_skill_shard_runs_each_owner_and_stops_on_failure(
         [
             "run",
             "--script",
-            "skills/current/skill-creator/scripts/cli.py",
+            "skills/current/galeno/scripts/cli.py",
             "gates",
             f"skills/current/{name}",
             "--tests",
@@ -478,16 +478,16 @@ def test_required_rejects_failed_cancelled_and_unexpectedly_skipped_checks(
 
 
 def metadata_checker(root: Path) -> None:
-    """Install the real skill validators and a valid skill-creator fixture."""
-    scripts = root / "skills/current/skill-creator/scripts"
+    """Install the real skill validators and a valid galeno fixture."""
+    scripts = root / "skills/current/galeno/scripts"
     scripts.mkdir(parents=True)
-    original = SCRIPT.parents[2] / "skills/current/skill-creator/scripts"
+    original = SCRIPT.parents[2] / "skills/current/galeno/scripts"
     for script in original.glob("*.py"):
         script.copy(scripts / script.name)
     write(
         root,
-        "skills/current/skill-creator/SKILL.md",
-        "---\nname: skill-creator\n"
+        "skills/current/galeno/SKILL.md",
+        "---\nname: galeno\n"
         'description: "Use when validating skills."\n'
         "license: AGPL-3.0-or-later\n---\n",
     )

@@ -72,8 +72,8 @@ webpaste --base-url http://localhost:8080/data/ src/app.py
 ## Validate
 
 ```bash
-uv run --script skills/current/skill-creator/scripts/cli.py quick-validate skills/current/webpaste
-uv run --script skills/current/skill-creator/scripts/cli.py gates skills/current/webpaste --tests
+uv run --script skills/current/galeno/scripts/cli.py quick-validate skills/current/webpaste
+uv run --script skills/current/galeno/scripts/cli.py gates skills/current/webpaste --tests
 ```
 
 Tests replace the HTTP transport. They exercise real multipart encoding, provider routing, verification failures, charset checks, and byte-exact fetches without network access.

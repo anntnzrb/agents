@@ -18,7 +18,7 @@ Example:
 
 The script supports two directory layouts:
 
-    Workspace layout (from skill-creator iterations):
+    Workspace layout (from galeno iterations):
     <benchmark_dir>/
     └── eval-N/
         ├── with_skill/

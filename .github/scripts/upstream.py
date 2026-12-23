@@ -487,7 +487,7 @@ def run_checks(
             "uv",
             "run",
             "--script",
-            "skills/current/skill-creator/scripts/cli.py",
+            "skills/current/galeno/scripts/cli.py",
             "gates",
             f"skills/current/{skill}",
             "--tests",

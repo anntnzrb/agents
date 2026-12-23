@@ -83,7 +83,7 @@ A request such as "Tern updated" is enough to start this procedure. Run it to co
 Run from the agents repository checkout after changing the skill:
 
 ```text
-uv run --script skills/current/skill-creator/scripts/cli.py gates skills/current/tern --tests
-uv run --script skills/current/skill-creator/scripts/cli.py quick-validate skills/current/tern
-uv run --script skills/current/skill-creator/scripts/cli.py lint skills/current/tern
+uv run --script skills/current/galeno/scripts/cli.py gates skills/current/tern --tests
+uv run --script skills/current/galeno/scripts/cli.py quick-validate skills/current/tern
+uv run --script skills/current/galeno/scripts/cli.py lint skills/current/tern
 ```

@@ -73,6 +73,6 @@ uv run --script <skill-dir>/scripts/cli.py "current TypeScript release" --provid
 
 ```text
 uv run --script <skill-dir>/scripts/cli.py --help
-uv run --script <skill-creator-dir>/scripts/cli.py gates <skill-dir> --tests
-uv run --script <skill-creator-dir>/scripts/cli.py quick-validate <skill-dir>
+uv run --script <galeno-dir>/scripts/cli.py gates <skill-dir> --tests
+uv run --script <galeno-dir>/scripts/cli.py quick-validate <skill-dir>
 ```

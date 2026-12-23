@@ -6,7 +6,7 @@ Default: discover capabilities read-only; inspect publisher/source and version; 
 
 Writes: extension install/upgrade/remove/uninstall, task creation/submission/cancellation, skill installation, Copilot/account configuration, alias/config changes, and completion installation/sourcing. MUST have explicit authorization. NEVER expose tokens, prompts, private task content, or account data.
 
-Handoffs: `core.md` for auth/config/output/exit; `stack-commands.md` for stack gates; `skill-creator` for local skill authoring/validation; `go`/`do` for delegation instead of `gh agent-task` unless explicitly requested.
+Handoffs: `core.md` for auth/config/output/exit; `stack-commands.md` for stack gates; `galeno` for local skill authoring/validation; `go`/`do` for delegation instead of `gh agent-task` unless explicitly requested.
 
 ## Discovery
 
@@ -38,7 +38,7 @@ Extensions can execute arbitrary local code and perform remote writes. NEVER pip
 ## `gh agent-task`, `gh skill`, and Copilot
 
 - `gh agent-task`: flags, availability, and account permissions can change. Inspect `gh help agent-task` only when command is present. Separate task creation, cancellation, and result reads. Creation/cancellation MUST be explicitly authorized; use `go`/`do` for local delegation by default.
-- `gh skill`: preview/subject to change as stated by installed manual. List installed skills before invocation. NEVER install or trust a skill from an unreviewed publisher. Route local skill creation, structure validation, evals, and packaging to `skill-creator`, not recursive implementation here.
+- `gh skill`: preview/subject to change as stated by installed manual. List installed skills before invocation. NEVER install or trust a skill from an unreviewed publisher. Route local skill creation, structure validation, evals, and packaging to `galeno`, not recursive implementation here.
 - `gh copilot`: preview/subject to change as stated by installed manual; may send repository or prompt content remotely. Before use inspect `gh help copilot`, account scope, privacy, billing, and permission implications. NEVER send secrets, private prompts, or unapproved source. Treat configuration/account changes as writes.
 
 Missing command, preview 404, or denied permission: availability result. NEVER silently substitute another agent, install an extension, or claim equivalent behavior.

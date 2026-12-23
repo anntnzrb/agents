@@ -68,9 +68,9 @@ Run these checks from the agents repository checkout after you change the skill:
 
 ```text
 bun run --cwd skills/current/clankctl effect:diagnostics
-uv run --script skills/current/skill-creator/scripts/cli.py gates skills/current/clankctl --tests
-uv run --script skills/current/skill-creator/scripts/cli.py quick-validate skills/current/clankctl
-uv run --script skills/current/skill-creator/scripts/cli.py lint skills/current/clankctl
+uv run --script skills/current/galeno/scripts/cli.py gates skills/current/clankctl --tests
+uv run --script skills/current/galeno/scripts/cli.py quick-validate skills/current/clankctl
+uv run --script skills/current/galeno/scripts/cli.py lint skills/current/clankctl
 ```
 
 The end-to-end tests need no Devin or Pi account and no network.

@@ -64,6 +64,6 @@ Empty input is a no-op. The script does not emit an empty OSC 52 sequence, so it
 ## Validation
 
 ```text
-uv run --script skills/current/skill-creator/scripts/cli.py gates skills/current/clip --tests
-uv run --script skills/current/skill-creator/scripts/cli.py quick-validate skills/current/clip
+uv run --script skills/current/galeno/scripts/cli.py gates skills/current/clip --tests
+uv run --script skills/current/galeno/scripts/cli.py quick-validate skills/current/clip
 ```

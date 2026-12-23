@@ -69,4 +69,4 @@ Cover at least:
 - One human-mode failure: empty stdout, message on stderr, exit `1`.
 - One usage error: exit `2`, empty stdout.
 
-Run `uv run --script <skill-creator-dir>/scripts/cli.py gates <skill-dir> --tests`, then `quick-validate` and `lint` with the same `cli.py` on the changed skill. Verify that every documented flag and output key traces to executable behavior.
+Run `uv run --script <galeno-dir>/scripts/cli.py gates <skill-dir> --tests`, then `quick-validate` and `lint` with the same `cli.py` on the changed skill. Verify that every documented flag and output key traces to executable behavior.

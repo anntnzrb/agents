@@ -35,7 +35,7 @@ SKILL_COST = {
     "git-worktrees": 2,
     "monid": 2,
     "ship": 2,
-    "skill-creator": 2,
+    "galeno": 2,
     "weather-live": 2,
 }
 
@@ -112,7 +112,7 @@ def plan(root: Path, base: str | None) -> dict[str, list[str]]:
     paths = changed_paths(root, base)
     shared_ci = any(path.parts[0] == ".github" for path in paths)
     shared_skills = shared_ci or any(
-        path.is_relative_to("skills/current/skill-creator")
+        path.is_relative_to("skills/current/galeno")
         or path.as_posix() in {"docs/skills.md", "HARNESS.md"}
         for path in paths
     )
@@ -149,7 +149,7 @@ def metadata(root: Path) -> None:
     )
     if not skills:
         raise ValueError("No active skills found")
-    validator = "skills/current/skill-creator/scripts/cli.py"
+    validator = "skills/current/galeno/scripts/cli.py"
     relative = [str(skill.relative_to(root)) for skill in skills]
     for command in ("quick-validate", "lint"):
         run(["uv", "run", "--script", validator, command, *relative], cwd=root)
@@ -216,7 +216,7 @@ def run_owners(
                 "uv",
                 "run",
                 "--script",
-                "skills/current/skill-creator/scripts/cli.py",
+                "skills/current/galeno/scripts/cli.py",
                 "gates",
                 f"skills/current/{name}",
                 "--tests",
@@ -368,7 +368,7 @@ def main() -> int:
                             for name in names
                             for file in ("scripts/cli.py", "pyproject.toml")
                         ]
-                        inputs.append("skills/current/skill-creator/scripts/*.py")
+                        inputs.append("skills/current/galeno/scripts/*.py")
                         shards.append(
                             {
                                 "id": index,

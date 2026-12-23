@@ -64,7 +64,7 @@ jobs:
           cache-dependency-glob: |
             .github/**/*.py
             .github/pyproject.toml
-            skills/current/skill-creator/scripts/*.py
+            skills/current/galeno/scripts/*.py
       - name: Check introduced whitespace
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
