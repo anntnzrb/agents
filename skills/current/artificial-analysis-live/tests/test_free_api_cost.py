@@ -306,3 +306,53 @@ def test_fetch_uses_advertised_manifest_despite_valid_partial_rows(
     assert {row["model_slug"] for row in endpoints} == {"model-1", "model-2"}
     sources = as_dict(as_dict(payload["meta"])["sources"])
     assert as_dict(sources["provider_manifest"])["sha256"] == "manifest-digest"
+
+
+def _release_row(label: str, release: str, *, reasoning: bool) -> dict[str, object]:
+    return {
+        "id": label,
+        "label": label,
+        "host": {"slug": "host", "name": "Host"},
+        "model": {"release": {"slug": release}, "reasoningModel": reasoning},
+        "pricing": {"price1mInputTokens": 4, "cacheHitPrice": 0.2},
+        "performance": {"outputSpeed": 125.0, "timeToFirstToken": 9.9},
+        "features": {"contextWindowTokens": 1000},
+    }
+
+
+def test_release_rows_resolve_only_unique_variants() -> None:
+    official: list[dict[str, object]] = [
+        {"slug": "nova-2", "name": "Nova 2 (Max, Default Fallback)"},
+        {"slug": "nova-2-low", "name": "Nova 2 (Low, Default Fallback)"},
+        {"slug": "nova-2-pro", "name": "Nova 2 Pro (Low)"},
+        {"slug": "kimi", "name": "Kimi (Reasoning)"},
+        {"slug": "kimi-non-reasoning", "name": "Kimi (Non-reasoning)"},
+    ]
+    rows: list[object] = [
+        _release_row("Nova 2 (low) (FP8)", "nova-2", reasoning=True),
+        _release_row("Kimi", "kimi", reasoning=False),
+        _release_row("Nova 2 (high)", "nova-2", reasoning=True),
+        _release_row("Nova 2", "nova-2", reasoning=True),
+    ]
+    resolved = rsc.resolve_release_rows(rows, official)
+    assert resolved is not None
+    sections, unresolved = resolved
+    models, hosts, endpoints = rsc.extract_lists([("provider_manifest", sections)])
+    assert {row["slug"] for row in endpoints} == {
+        "host_nova-2-low",
+        "host_kimi-non-reasoning",
+    }
+    assert unresolved == ["Nova 2 (high)", "Nova 2"]
+    assert [host["slug"] for host in hosts] == ["host"]
+    nova = next(row for row in endpoints if row["slug"] == "host_nova-2-low")
+    assert as_dict(nova["timescaleData"])["median_output_speed"] == 125.0
+    assert nova["price_1m_cached_input_tokens"] == 0.2
+    raw = as_dict(models[0]["raw_fields"])
+    assert raw["effort"] == {"slug": "low", "label": "low"}
+
+
+def test_release_rows_leave_variant_rows_to_the_existing_parser() -> None:
+    rows: list[object] = [
+        {"host": {"slug": "host"}, "model": {"slug": "model-1"}, "label": "Model"}
+    ]
+    assert rsc.resolve_release_rows(rows, []) is None

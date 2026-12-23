@@ -7,6 +7,7 @@ import gzip
 import hashlib
 import json
 import os
+import re
 import ssl
 import tempfile
 from collections.abc import Callable, Iterable, Mapping
@@ -30,6 +31,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from .contracts import (
+    as_dict,
     is_object_list,
     is_str_dict,
     is_str_mapping,
@@ -1021,6 +1023,143 @@ def fetch_provider_manifest(
         "byte_length": len(raw),
         "population": "manifest_endpoints",
     }
+
+
+_EFFORT_LABELS = frozenset(
+    {
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+        "reasoning",
+        "non-reasoning",
+    }
+)
+_LABEL_GROUP = re.compile(r"\(([^()]*)\)")
+
+
+def _label_parts(label: str) -> tuple[str, frozenset[str]]:
+    """Split a published label into its base name and effort terms."""
+    terms = {
+        term.strip().casefold()
+        for match in _LABEL_GROUP.finditer(label)
+        for term in match[0].strip("()").split(",")
+    }
+    base = " ".join(_LABEL_GROUP.sub(" ", label).split()).casefold()
+    return base, frozenset(terms & _EFFORT_LABELS)
+
+
+def _release_model_slug(
+    row: dict[str, object], official_models: list[dict[str, object]]
+) -> str | None:
+    """Return the one model variant that a release-scoped row can describe."""
+    model = row.get("model")
+    label = row.get("label")
+    if not is_str_dict(model) or not isinstance(label, str):
+        return None
+    release = model.get("release")
+    release_slug = release.get("slug") if is_str_dict(release) else None
+    if not isinstance(release_slug, str) or not release_slug:
+        return None
+    base, efforts = _label_parts(label)
+    fallback = "reasoning" if model.get("reasoningModel") is True else "non-reasoning"
+    accepted = {efforts} if efforts else {frozenset({fallback}), frozenset[str]()}
+    matches: set[str] = set()
+    for official in official_models:
+        slug = official.get("slug")
+        name = official.get("name")
+        if not isinstance(slug, str) or not isinstance(name, str):
+            continue
+        if slug != release_slug and not slug.startswith(f"{release_slug}-"):
+            continue
+        official_base, official_efforts = _label_parts(name)
+        if official_base == base and official_efforts in accepted:
+            matches.add(slug)
+    return matches.pop() if len(matches) == 1 else None
+
+
+def _release_model(
+    row: dict[str, object], slug: str, name: object
+) -> dict[str, object]:
+    """Carry the release and effort that a provider row publishes."""
+    model = as_dict(row.get("model"))
+    label = str(row.get("label"))
+    _, efforts = _label_parts(label)
+    levels = sorted(efforts - {"reasoning", "non-reasoning"})
+    record: dict[str, object] = {
+        "slug": slug,
+        "name": name,
+        "release": {
+            **as_dict(model.get("release")),
+            "name": " ".join(_LABEL_GROUP.sub(" ", label).split()),
+        },
+        "isReasoning": model.get("reasoningModel") is True,
+    }
+    if len(levels) == 1:
+        record["effort"] = {"slug": levels[0], "label": levels[0]}
+    return record
+
+
+def resolve_release_rows(
+    rows: list[object], official_models: list[dict[str, object]]
+) -> tuple[dict[str, object], list[str]] | None:
+    """Map release-scoped provider rows to model slugs, or None for other shapes.
+
+    The page publishes a release slug and a display label, not a variant slug.
+    Rows without exactly one matching variant are left out and returned by label.
+    """
+    models: dict[str, object] = {}
+    hosts: dict[str, object] = {}
+    resolved: list[object] = []
+    unresolved: list[str] = []
+    names = {row.get("slug"): row.get("name") for row in official_models}
+    release_scoped = False
+    for row in rows:
+        if not is_str_dict(row):
+            continue
+        model, host = row.get("model"), row.get("host")
+        if not is_str_dict(model) or not is_str_dict(host) or "slug" in model:
+            continue
+        release_scoped = True
+        slug = _release_model_slug(row, official_models)
+        host_slug = host.get("slug")
+        if slug is None or not isinstance(host_slug, str):
+            unresolved.append(str(row.get("label")))
+            continue
+        pricing, performance = row.get("pricing"), row.get("performance")
+        resolved.append(
+            {
+                **row,
+                "model": {**model, "slug": slug, "name": names[slug]},
+                "pricing": {
+                    **pricing,
+                    "price1mCachedInputTokens": pricing.get("cacheHitPrice"),
+                }
+                if is_str_dict(pricing)
+                else pricing,
+                "performance": {
+                    **performance,
+                    "medianOutputTokensPerSecond": performance.get("outputSpeed"),
+                    "medianTimeToFirstTokenSeconds": performance.get(
+                        "timeToFirstToken"
+                    ),
+                }
+                if is_str_dict(performance)
+                else performance,
+            }
+        )
+        models[slug] = _release_model(row, slug, names[slug])
+        hosts[host_slug] = host
+    if not release_scoped:
+        return None
+    sections: dict[str, object] = {
+        "rows": resolved,
+        "models": list(models.values()),
+        "hosts": list(hosts.values()),
+    }
+    return sections, unresolved
 
 
 def fetch_manifest_models(

@@ -96,6 +96,7 @@ from .rsc import (
     normalize_official_models,
     parse_json_frames,
     parse_next_payload,
+    resolve_release_rows,
     sanity_check,
     save_cache,
     save_last_good_snapshot,
@@ -763,6 +764,7 @@ def _fetch_payload(args: argparse.Namespace) -> dict[str, object]:
                 os.environ.get("ARTIFICIAL_ANALYSIS_API_BASE_URL") or MODEL_API_URL
             ),
         )
+        official_models = normalize_official_models(official_result.body)
         body = result.body
         frames = parse_json_frames(body)
         provider_manifest_source: dict[str, object] | None = None
@@ -772,7 +774,15 @@ def _fetch_payload(args: argparse.Namespace) -> dict[str, object]:
             provider_rows, provider_manifest_source = fetch_provider_manifest(
                 manifest, base_url=BASE_URL, timeout_seconds=timeout_seconds
             )
-            frames.append(("provider_manifest", {"rows": provider_rows}))
+            release_rows = resolve_release_rows(provider_rows, official_models)
+            if release_rows is None:
+                frames.append(("provider_manifest", {"rows": provider_rows}))
+            else:
+                sections, unresolved = release_rows
+                frames.clear()
+                frames.append(("provider_manifest", sections))
+                provider_manifest_source["unresolved_labels"] = sorted(set(unresolved))
+                provider_manifest_source["unresolved_rows"] = len(unresolved)
         try:
             raw_models, raw_hosts, raw_hosts_models = extract_lists(frames)
         except ExtractionError as exc:
@@ -801,7 +811,6 @@ def _fetch_payload(args: argparse.Namespace) -> dict[str, object]:
         models = _as_list(raw_models)
         hosts = _as_list(raw_hosts)
         hosts_models = _as_list(raw_hosts_models)
-        official_models = normalize_official_models(official_result.body)
         slugs = endpoint_slugs(hosts_models)
         sanity_check(
             slugs=slugs,
