@@ -1,4 +1,4 @@
-# PydanticAI Reference (v1.x, 2026)
+# Pydantic AI reference (v2)
 
 
 ## Section index
@@ -23,8 +23,8 @@
 
 Read the section whose heading matches the task; use heading search before loading unrelated detail.
 
-> Canonical patterns for wiring PydanticAI agents. Target: production usage, late-2025 / 2026.
-> Source: [ai.pydantic.dev](https://ai.pydantic.dev) and [pydantic/pydantic-ai@`cad9569`](https://github.com/pydantic/pydantic-ai/blob/cad956910079737ea0886b50cef15777208f92e6).
+> Canonical patterns for wiring Pydantic AI agents, checked against v2.84.
+> Source: [ai.pydantic.dev](https://ai.pydantic.dev) and its [upgrade guide](https://ai.pydantic.dev/changelog/).
 
 ---
 
@@ -34,21 +34,18 @@ Read the section whose heading matches the task; use heading search before loadi
 from pydantic_ai import Agent
 
 agent = Agent(
-    "openai:gpt-5.5",  # model (str | Model | None)
+    "openai:gpt-6.2-sol",  # model (str | Model | None)
     output_type=MyOutputModel,  # structured output type; default=str
     instructions="You are a...",  # static or callable instructions
     system_prompt="Be concise.",  # static system prompt(s)
     deps_type=MyDeps,  # dependency type for type-checking only
     name="my-agent",  # optional, inferred from var name if omitted
-    retries=1,  # default retries for tools + output validation
-    output_retries=None,  # override retries for output validation only
+    retries=1,  # int, or AgentRetries to set tool and output retries separately
     tools=[my_tool],  # list of Tool objects or plain functions
     defer_model_check=False,  # set True to skip env-var check at init time
-    end_strategy="early",  # 'early' | 'graceful' | 'exhaustive'
+    end_strategy="graceful",  # default; 'early' skips tools requested with the output
 )
 ```
-
-**Breaking change (v1.88.0)**: `result_type` was renamed to `output_type`. Use `output_type`.
 
 ---
 
@@ -58,17 +55,18 @@ Format: `provider:model-name`. The framework infers the provider from the prefix
 
 |Provider prefix|Example|
 |---|---|
-|`openai:`|`'openai:gpt-5.5'`, `'openai:gpt-4o'`|
-|`anthropic:`|`'anthropic:claude-sonnet-4-6'`, `'anthropic:claude-opus-4-1'`|
-|`google-gla:`|`'google-gla:gemini-3-flash-preview'`|
-|`google-vertex:`|`'google-vertex:gemini-3-pro-preview'`|
-|`bedrock:`|`'bedrock:anthropic.claude-sonnet-4-6'`|
-|`xai:` / `grok:`|`'xai:grok-3'`, `'grok:grok-3-fast'`|
+|`openai:`|`'openai:gpt-6.2-sol'` (Responses API; `openai-chat:` selects Chat Completions)|
+|`anthropic:`|`'anthropic:claude-opus-5-6'`, `'anthropic:claude-sonnet-5-6'`|
+|`google:`|`'google:gemini-4-neon'` (Gemini API)|
+|`google-cloud:`|`'google-cloud:gemini-4-neon'`|
+|`bedrock:`|`'bedrock:global.anthropic.claude-sonnet-5-6'`|
+|`xai:`|`'xai:grok-4.7'`|
 |`deepseek:`|`'deepseek:deepseek-chat'`|
-|`cohere:`|`'cohere:command-r-08-2024'`|
-|`gateway/...`|`'gateway/openai:gpt-5.5'` (PydanticAI Gateway)|
+|`gateway/...`|`'gateway/openai:gpt-6.2-sol'` (Pydantic AI Gateway)|
 
-Model can also be omitted at construction and passed per-run: `agent.run(prompt, model='openai:gpt-5.5')`.
+The default install covers OpenAI, Anthropic, and Google. Add an extra for the others, for example `pydantic-ai-slim[bedrock]` or `pydantic-ai-slim[xai]`. V2 removed the `google-gla:`, `google-vertex:`, and `grok:` prefixes.
+
+Model can also be omitted at construction and passed per-run: `agent.run(prompt, model='openai:gpt-6.2-sol')`.
 
 ---
 
@@ -79,7 +77,7 @@ Model can also be omitted at construction and passed per-run: `agent.run(prompt,
 ```python
 from pydantic_ai import Agent, RunContext
 
-agent = Agent("openai:gpt-5.5", deps_type=str)
+agent = Agent("openai:gpt-6.2-sol", deps_type=str)
 
 
 @agent.tool  # default: receives RunContext as first arg
@@ -124,13 +122,11 @@ class City(BaseModel):
     population_millions: float
 
 
-agent = Agent("openai:gpt-5.5", output_type=City)
+agent = Agent("openai:gpt-6.2-sol", output_type=City)
 result = agent.run_sync("Tell me about Tokyo")
 print(result.output)  # City(name='Tokyo', country='Japan', ...)
 print(result.output.name)  # 'Tokyo'
 ```
-
-**Note**: `result.data` was renamed; the canonical accessor is `result.output`.
 
 ---
 
@@ -179,7 +175,7 @@ class Deps:
     http_client: httpx2.AsyncClient
 
 agent = Agent(
-    "openai:gpt-5.5",
+    "openai:gpt-6.2-sol",
     deps_type=Deps,
 )
 
@@ -208,7 +204,7 @@ async def main() -> None:
 ```python
 from pydantic_ai import Agent, ModelRetry, UnexpectedModelBehavior, capture_run_messages
 
-agent = Agent("openai:gpt-5.5", retries=3)
+agent = Agent("openai:gpt-6.2-sol", retries=3)
 
 
 @agent.tool_plain
@@ -244,11 +240,7 @@ logfire.configure()  # reads token from .logfire directory
 logfire.instrument_pydantic_ai()  # auto-traces all agent runs
 ```
 
-Alternatively, set `instrument=True` on the agent:
-
-```python
-agent = Agent("openai:gpt-5.5", instrument=True)
-```
+Without Logfire, call `Agent.instrument_all()` to emit OpenTelemetry spans for every agent. V2 removed the `instrument=` constructor argument.
 
 ---
 
@@ -266,7 +258,7 @@ class City(BaseModel):
     country: str
 
 
-agent = Agent("openai:gpt-5.5", output_type=City)
+agent = Agent("openai:gpt-6.2-sol", output_type=City)
 result = agent.run_sync("Tell me about Paris")
 print(result.output)  # City(name='Paris', country='France')
 ```
@@ -283,7 +275,7 @@ class Deps:
     api_key: str
 
 
-agent = Agent("openai:gpt-5.5", deps_type=Deps)
+agent = Agent("openai:gpt-6.2-sol", deps_type=Deps)
 
 
 @agent.tool
@@ -303,7 +295,7 @@ print(result.output)
 import anyio
 from pydantic_ai import Agent
 
-agent = Agent("openai:gpt-5.5")
+agent = Agent("openai:gpt-6.2-sol")
 
 
 async def main() -> None:
@@ -319,6 +311,6 @@ anyio.run(main)
 
 ## Version Notes
 
-- **V1** reached API stability in September 2025. Breaking changes are reserved for V2 (earliest April 2026)
-- **v1.88.0** renamed `result_type` → `output_type` and `result_tool_name` / `result_tool_description` were removed. Use `output_type`
-- The canonical accessor for run results is `result.output` (not `result.data`)
+- V2 is the stable line. Features deprecated in a V2 release keep working until V3. Read the [upgrade guide](https://ai.pydantic.dev/changelog/) before moving a V1 project
+- V1 code to migrate on sight: `result_type`, `result.data`, `output_retries=`, `instrument=`, and the removed provider prefixes above
+- `end_strategy` now defaults to `'graceful'`: function tools requested in the same response as the output tool run, including their side effects
