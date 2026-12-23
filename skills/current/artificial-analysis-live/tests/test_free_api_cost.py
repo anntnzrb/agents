@@ -102,6 +102,32 @@ def test_cost_prices_cache_and_marks_assumptions() -> None:
     )
 
 
+def test_cost_prefers_the_published_total() -> None:
+    from artificial_analysis.eval_cost import derive_eval_cost
+
+    rows: list[dict[str, object]] = [
+        {
+            "slug": "model",
+            "score": 0.5,
+            "tokenCounts": {"inputTokens": 1000000, "outputTokens": 200000},
+            "evalCost": {"total": 99.0},
+            "price1mInputTokens": 2,
+        }
+    ]
+    priced = derive_eval_cost(
+        rows,
+        "score",
+        198,
+        {},
+        source_url="https://example.test/evaluation",
+        manifest_hash=None,
+    )
+    assert priced[0]["total_cost_usd"] == 99.0
+    assert priced[0]["cost_per_task_usd"] == pytest.approx(0.5)
+    assert priced[0]["total_cost_status"] == "published"
+    assert priced[0]["cache_pricing"] == "published_total"
+
+
 def test_provider_manifest_decodes_complete_endpoint_population() -> None:
     import gzip
     import hashlib

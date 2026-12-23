@@ -57,9 +57,12 @@ def derive_eval_cost(  # noqa: PLR0913
         answer = _number(counts.get("answer"))
         reasoning = _number(counts.get("reasoning"))
         cacheable = _number(counts.get("cacheableInput"))
-        total = None
+        published = row.get("evalCost")
+        total = _number(published.get("total")) if is_str_dict(published) else None
+        measured = total is not None
         if (
-            token_input is not None
+            not measured
+            and token_input is not None
             and answer is not None
             and reasoning is not None
             and cacheable is not None
@@ -81,12 +84,13 @@ def derive_eval_cost(  # noqa: PLR0913
                 "score": float(score),
                 "score_status": "published",
                 "metric": metric,
-                "tokens": counts,
+                "tokens": counts or row.get("tokenCounts") or {},
                 "attempts": attempts,
                 "total_cost_usd": float(total) if total is not None else None,
                 "cost_per_task_usd": float(total / attempts)
                 if total is not None
                 else None,
+                "total_cost_status": "published" if measured else "derived",
                 "value_status": "derived",
                 "source_url": source_url,
                 "manifest_hash": manifest_hash,
@@ -102,7 +106,9 @@ def derive_eval_cost(  # noqa: PLR0913
                     if cache_price is not None
                     else None,
                 },
-                "cache_pricing": "cache_hit_assumed"
+                "cache_pricing": "published_total"
+                if measured
+                else "cache_hit_assumed"
                 if cache_price is not None
                 else "input_rate_fallback",
             }

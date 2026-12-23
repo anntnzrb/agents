@@ -82,7 +82,7 @@ Snapshot JSON v2 structures data under four top-level keys: `meta`, `models`, `h
 
 `hosts_models` is a provider-endpoint table. Each row includes `model_slug` to join the canonical model and contains endpoint pricing, speed, latency, context size, features, and classifications. Rows in `hosts_models` MUST NOT embed full `model` objects.
 
-API metadata records the Intelligence Index version and per-page hashes. `eval-cost` records derived totals and per-attempt costs, token counts, price sources, page URL, manifest hash, and pricing snapshot hash. It assumes full cache hits for cacheable input; this is not AA measured spend. Missing inputs produce null costs.
+API metadata records the Intelligence Index version and per-page hashes. `eval-cost` records totals with `total_cost_status` (`published` or `derived`), derived per-attempt costs, token counts, price sources, page URL, manifest hash, and pricing snapshot hash. A derived total assumes full cache hits for cacheable input; it is not AA measured spend. Missing inputs produce null costs.
 
 ## Evidence, statuses, eligibility
 

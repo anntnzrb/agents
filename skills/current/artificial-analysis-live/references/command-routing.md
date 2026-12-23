@@ -78,10 +78,10 @@ Estimate per-variant evaluation cost. Use the page metric and the total rollout 
 ```bash
 uv run --script <skill-dir>/scripts/cli.py eval-cost \
   https://artificialanalysis.ai/evaluations/frontiercode-2-0 \
-  --metric frontierCode20 --attempts 396 --snapshot <temp-dir>/full-data.json
+  --metric score --attempts 396 --snapshot <temp-dir>/full-data.json
 ```
 
-The calculation assumes all cacheable input is cached and uses the manifest cache-hit price, then the snapshot cache-hit price, and falls back to input pricing when neither is available. It is derived, not AA's measured cost. Missing inputs yield null. Snapshot pricing is optional and joined by exact slug. This command is CLI-only.
+A published `evalCost.total` wins and is AA's measured cost. Without it, the calculation assumes all cacheable input is cached and uses the manifest cache-hit price, then the snapshot cache-hit price, and falls back to input pricing when neither is available. That fallback is derived, not measured. Missing inputs yield null. Snapshot pricing is optional and joined by exact slug. This command is CLI-only.
 
 ### stats
 Display snapshot counts and top providers.

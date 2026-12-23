@@ -98,10 +98,10 @@ The free API supplies model identity, nine capability indices, Intelligence Inde
 ```bash
 uv run --script <skill-dir>/scripts/cli.py eval-cost \
   https://artificialanalysis.ai/evaluations/frontiercode-2-0 \
-  --metric frontierCode20 --attempts 396 --snapshot <temp-dir>/full-data.json
+  --metric score --attempts 396 --snapshot <temp-dir>/full-data.json
 ```
 
-The command estimates USD per variant from published score and token counts. It prices input and output using the manifest prices, falling back to the snapshot by exact slug. It uses manifest cache-hit pricing, then snapshot cache-hit pricing; otherwise it prices cacheable input at the input rate. It assumes every cacheable token is a cache hit, an upper bound on cache hits, not observed spend. Missing or invalid counts or prices produce null costs. Output retains the page URL, manifest hash, snapshot hash, rates, and pricing sources. `--snapshot` is optional; without it cacheable input uses the manifest cache price or the input rate.
+When a page row publishes `evalCost.total`, the command returns that measured total and sets `total_cost_status: "published"`; only the per-task division is derived. Otherwise it estimates USD per variant from published score and token counts and sets `total_cost_status: "derived"`. It prices input and output using the manifest prices, falling back to the snapshot by exact slug. It uses manifest cache-hit pricing, then snapshot cache-hit pricing; otherwise it prices cacheable input at the input rate. It assumes every cacheable token is a cache hit, an upper bound on cache hits, not observed spend. Missing or invalid counts or prices produce null costs. Output retains the page URL, manifest hash, snapshot hash, rates, and pricing sources. `--snapshot` is optional; without it cacheable input uses the manifest cache price or the input rate.
 
 `--attempts` is the total number of rollouts, not the number of unique tasks. FrontierCode 2.0 uses 132 tasks and three attempts each. The resulting per-task field is cost per attempt. Verify the count for other evaluations in [AA's methodology](https://artificialanalysis.ai/methodology/intelligence-benchmarking). AA uses measured typical cache-hit rates in its own cost methodology; this estimate does not reproduce them. This command is CLI-only.
 

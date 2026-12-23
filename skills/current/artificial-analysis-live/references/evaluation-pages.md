@@ -37,13 +37,14 @@ This command returns source metadata, frame and row counts, applied filters, and
 ## Extraction
 
 - Parse Next.js `self.__next_f.push(...)` payloads and standard colon-delimited RSC frames.
-- Current evaluation pages publish an initial model subset and a public catalog manifest. Live `evaluation` runs follow the same-origin HTTPS manifest and decode the frontend AES-GCM/gzip payload to retrieve the full catalog.
+- Current evaluation pages embed a model subset, each row with a generic `score`, `tokenCounts`, and `evalCost`, and report `coverage: embedded_rows`. Treat the rows as a subset, not the full catalog.
+- When a page publishes a catalog manifest, live `evaluation` runs follow the same-origin HTTPS manifest and decode the frontend AES-GCM/gzip payload to retrieve the full catalog.
 - Set `coverage: manifest_models` when catalog retrieval succeeds. Record the manifest URL, retrieval timestamp, and SHA-256 hash in `population_source` separately from the page payload.
 - Replaying saved HTML never makes network requests. A saved page containing a manifest but only initial rows reports `coverage: initial_models_only`. Present this accurately as a partial subset rather than the full population.
 - Legacy embedded score rows remain supported. Generic extraction cannot guarantee unannounced future page layouts.
 - Preserve unknown fields in the output payload. Field preservation does not establish units or benchmark semantics.
 - If no recognizable rows exist, raise an extraction error. If manifest decoding fails, raise an error; do not silently fall back to initial rows.
-- Select published metric paths explicitly. Supported examples include `terminalbenchV40`, `automationBenchPartialScore`, and `automationBenchBreakdown.strictScore`. The `automationBenchBreakdown.strictScore` metric measures full workflow success, whereas `completion` measures partial attempt progress.
+- Select published metric paths explicitly. Read the row keys first: current pages use `score`, and older payloads use names such as `automationBenchPartialScore` and `automationBenchBreakdown.strictScore`. The `automationBenchBreakdown.strictScore` metric measures full workflow success, whereas `completion` measures partial attempt progress.
 - Keep missing metrics recorded as missing even when their model appears in the catalog. Fail sorting requests when values are missing or incomparable instead of returning an unsorted list as a ranking.
 
 ## Comparability
