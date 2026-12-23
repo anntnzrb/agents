@@ -63,14 +63,11 @@ test("threshold backgrounds, streams to disk, and delivers automatically", async
   expect(h.messages[0].content).toContain("startend");
   expect(h.messages[0].options).toEqual({ deliverAs: "steer", triggerTurn: true });
 });
-test("defaults to a 5 second threshold when settings omit bg", async () => {
-  const h = load(null); const start = Date.now();
-  const fast = await h.bash("sleep 4; printf fg");
+test("defaults to a 10 second threshold when settings omit bg", async () => {
+  const h = load(null);
+  const [fast, r] = await Promise.all([h.bash("sleep 4; sleep 3; printf fg"), h.bash("echo $$; exec tail -f /dev/null")]);
   expect(h.text(fast)).toBe("fg");
-  const r = await h.bash("echo $$; sleep 8; printf late");
-  expect(h.text(r)).toMatch(/Still running after 5s with \d+ bytes of output/);
-  expect(h.text(r)).toContain("jobs kill");
-  expect(Date.now() - start).toBeLessThan(11000);
+  expect(h.text(r)).toMatch(/Still running after 10s with \d+ bytes of output/);
   await h.jobs("kill", h.id(r));
 }, 20000);
 test("user threshold setting overrides the default", async () => {

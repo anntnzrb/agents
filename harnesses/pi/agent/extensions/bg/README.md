@@ -97,7 +97,7 @@ extension loaded via `-e <absolute path to index.ts>` and keep stdin open until 
 completion has been delivered. Check three scenarios in the JSONL events:
 
 1. A wasteful command, such as a per-line `grep` loop over a multi-million-line file, returns after
-   five seconds; the agent stops it with `jobs kill` and runs a faster command.
+   the threshold; the agent stops it with `jobs kill` and runs a faster command.
 2. A legitimately slow command keeps running while the agent completes other calls.
 3. A `background: true` command whose agent ended its turn produces one `bg-result` message that
    starts a new turn.
