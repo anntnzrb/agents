@@ -110,7 +110,7 @@ Do not let low price override acquisition evidence.
 
 ## Configuration and environment
 
-Use the tracked `.env.example` as the variable-name reference. Never print secret values. Environment discovery may use the explicit environment file, skill-root `.env`, `$SKILLS_DIR/game-deals-live/.env`, or `<ancestor>/skills/game-deals-live/.env`; it must not scan arbitrary unrelated files.
+Use the variable names defined in `lib/game_deals/env.py` and provider constants as the reference. Never print secret values. Environment discovery may use the explicit environment file, skill-root `.env`, `$SKILLS_DIR/game-deals-live/.env`, or `<ancestor>/skills/game-deals-live/.env`; it must not scan arbitrary unrelated files.
 
 ## Handoff when blocked
 
