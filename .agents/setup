@@ -7,8 +7,8 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-# sync's pinned environment; uv fetches Python >=3.12 (the image has 3.11)
-uv sync --frozen --project sync
+# sync's dependencies; hooks and CI run its gates with Bun
+bun install --cwd sync --frozen-lockfile
 
 # the sync quality gates on commit and push (.githooks/README)
 git config --local core.hooksPath .githooks
