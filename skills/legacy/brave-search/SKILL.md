@@ -27,7 +27,7 @@ Credential check: MUST run the documented CLI entrypoint first. It auto-loads th
 3. `$SKILLS_DIR/brave-search/.env`
 4. nearest ancestor `skills/brave-search/.env`
 
-Keep `.env` beside this skill. Tracked template: `.env.example`.
+Keep `.env` beside this skill with `BRAVE_API_KEY=<key>` in it. No template is tracked in this repository.
 
 ## Use
 

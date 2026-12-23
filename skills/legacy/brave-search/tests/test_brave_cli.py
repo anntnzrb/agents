@@ -1,4 +1,4 @@
-"""Contract tests for skills/current/brave-search/scripts/cli.py.
+"""Contract tests for skills/legacy/brave-search/scripts/cli.py.
 
 These tests do not hit live APIs. They load the CLI via importlib, monkeypatch
 ``urllib.request.urlopen`` to capture calls and return canned bodies, and then

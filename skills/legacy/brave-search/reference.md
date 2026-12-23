@@ -9,7 +9,7 @@ Read this before consuming projected fields, raw payloads, or provider-error env
 
 ## Credentials
 
-Keep `.env` beside this skill and populate it from `.env.example`.
+Keep `.env` beside this skill with `BRAVE_API_KEY=<key>` in it. No template is tracked in this repository.
 
 Supported lookup order in `scripts/cli.py`:
 
