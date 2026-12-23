@@ -69,7 +69,6 @@
   "update": "disable",
   "websearch": false,
   "experimental": {
-    "idle_compaction": true,
     "compaction_jobs": true,
     "sqlite_fts": true,
   },
