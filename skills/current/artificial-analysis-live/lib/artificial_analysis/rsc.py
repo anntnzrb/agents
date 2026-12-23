@@ -420,7 +420,7 @@ def fetch_all_models(api_key: str, *, timeout_seconds: float = 60.0) -> FetchRes
             )
         if (
             payload.get("tier") != "free"
-            or not isinstance(current_version, int)
+            or not isinstance(current_version, (int, float))
             or isinstance(current_version, bool)
             or current_version != version
             or pagination.get("page") != page

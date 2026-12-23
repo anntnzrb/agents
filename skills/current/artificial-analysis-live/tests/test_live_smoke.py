@@ -87,7 +87,7 @@ def test_live_fetch_and_stats_smoke_are_shape_only(tmp_path: Path) -> None:
     metadata = as_dict(saved["meta"])
     saved_sources = as_dict(metadata["sources"])
     api_source = as_dict(saved_sources["official_api"])
-    assert isinstance(api_source["intelligence_index_version"], int)
+    assert isinstance(api_source["intelligence_index_version"], (int, float))
     assert api_source["pages"]
     assert "/api/v2/data/" not in json.dumps(saved_sources)
     evidence: dict[str, object] = {

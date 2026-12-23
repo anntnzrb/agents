@@ -13,7 +13,8 @@ from artificial_analysis import cli, rsc
 from artificial_analysis.contracts import as_dict, as_list, parse_json
 
 
-def test_free_api_collects_pages_and_preserves_nulls() -> None:
+@pytest.mark.parametrize("version", [5, 5.1])
+def test_free_api_collects_pages_and_preserves_nulls(version: float) -> None:
     def page(
         _key: str, *, timeout_seconds: float, url: str | None = None, **_kwargs: object
     ) -> rsc.FetchResult:
@@ -22,7 +23,7 @@ def test_free_api_collects_pages_and_preserves_nulls() -> None:
         body = json.dumps(
             {
                 "tier": "free",
-                "intelligence_index_version": 5,
+                "intelligence_index_version": version,
                 "pagination": {
                     "page": number,
                     "page_size": 200,
@@ -46,7 +47,7 @@ def test_free_api_collects_pages_and_preserves_nulls() -> None:
     with patch.object(rsc, "fetch_models", side_effect=page):
         result = rsc.fetch_all_models("key")
     payload = as_dict(parse_json(result.body))
-    assert payload["intelligence_index_version"] == 5
+    assert payload["intelligence_index_version"] == version
     models = rsc.normalize_official_models(result.body)
     assert [model["slug"] for model in models] == ["m1", "m2"]
     assert as_dict(models[0]["evaluations"])["intelligence_index"] is None
