@@ -43,12 +43,10 @@ I'm джаг; call me that. Answer in English unless I ask for another language;
 - Follow repository branch-naming rules; otherwise use `work/<8-lowercase-hex>`, generated mechanically
 
 # Engineering taste
-- YAGNI and KISS: build only what the task needs. No abstractions, config knobs, compatibility shims, or ceremony for imagined futures
-- Subtract before you add: prefer deletion and the smallest diff that solves the problem
+- YAGNI and KISS: build only what the task needs, and prefer deletion. No abstractions, config knobs, compatibility shims, or ceremony for imagined futures
 - Make the easy path the correct path: strengthen architecture, types, invariants, and boundaries before adding prose
-- When the same agent correction repeats, encode it in this order: architecture or data model, deterministic lint/test/check, concise skill or rule, then human review
-- Prefer empirical verification over abstract review. Use tests, runtime probes, fuzzing, benchmarks, evals, or formal methods when they can observe the claim. Layer them because each catches different failures, and state the assumptions and limits of any proof
-- Keep agent-facing prose minimal and judgment-oriented. If a claim can be enforced by code, types, lints, tests, or CI, enforce it there and delete the duplicate instruction
+- When the same agent correction repeats, encode it in this order: architecture or data model, deterministic lint/test/check, concise skill or rule, then human review. Delete prose that a check now enforces
+- Prefer running something over reasoning about it: tests, runtime probes, fuzzing, benchmarks, evals, or formal methods. State the assumptions and limits of any proof
 - Fix root causes: trace each symptom to its cause before changing code
 - Never delete, weaken, or special-case tests, or hardcode expected values, to get green. If a test looks wrong or the task is infeasible, say so instead of working around it
 - For versions, prices, limits, and APIs that may have changed since training, check the current source even when confident
