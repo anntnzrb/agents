@@ -17,24 +17,6 @@
       "settings": {
         "apiKey": "keyless",
       },
-      // Compact at 400K tokens: the window less OpenCode's default 15% reserve. OpenCode caps 1M Claude
-      // models at a 432K window (367K trigger); only limit.context overrides that cap, limit.input does not.
-      // Recalculate if compaction.buffer is set.
-      "models": {
-        "claude-fable-5": { "limit": { "context": 470588 } },
-        "claude-fable-5-1": { "limit": { "context": 470588 } },
-        "claude-fable-5-2": { "limit": { "context": 470588 } },
-        "claude-haiku-5-5": { "limit": { "context": 470588 } },
-        "claude-opus-4-6": { "limit": { "context": 470588 } },
-        "claude-opus-4-7": { "limit": { "context": 470588 } },
-        "claude-opus-4-8": { "limit": { "context": 470588 } },
-        "claude-opus-5": { "limit": { "context": 470588 } },
-        "claude-opus-5-5": { "limit": { "context": 470588 } },
-        "claude-opus-5-6": { "limit": { "context": 470588 } },
-        "claude-sonnet-5": { "limit": { "context": 470588 } },
-        "claude-sonnet-5-5": { "limit": { "context": 470588 } },
-        "claude-sonnet-5-6": { "limit": { "context": 470588 } },
-      },
     },
   },
 
