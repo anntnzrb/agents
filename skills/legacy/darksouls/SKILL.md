@@ -20,7 +20,7 @@ Run the one public entry point:
 uv run --script <skill-dir>/scripts/cli.py ...
 ```
 
-Use the directory containing this file (normally `C:/Users/Nil/.config/agents/skills/current/darksouls`). Do not require a PATH alias, executable bit, shell profile, or ask the user to install a second CLI.
+Use the directory containing this file. Do not require a PATH alias, executable bit, shell profile, or ask the user to install a second CLI.
 
 1. Classify the request: deterministic mechanic/catalog, current/save state, route/guide, achievement, source-backed/current, or mod support
 2. Run the narrowest applicable CLI command first. `ds1_core.py` owns mechanics, spoiler gates, source/cache, and guide-search interfaces; `ds1_catalog.py` owns item lookup and deterministic AR/compare helpers; `ds1_save.py` is read-only and must report unsupported categories explicitly; `cli.py` composes these APIs
