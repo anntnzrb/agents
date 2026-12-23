@@ -80,7 +80,7 @@ Commands:
 - `videos info <video>...`: title, channel, ISO 8601 duration, publishedAt;
   ids batch 50 per API call, same id/URL forms as `playlists add`.
 - `search <query> [--limit N]`: video search, default 5 results, cap 25.
-  Expensive: 100 quota units per call; prefer `videos info` for known ids.
+  Limited to 100 calls per day per project; prefer `videos info` for known ids.
 
 ## Required follow-up reads
 

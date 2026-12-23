@@ -26,22 +26,19 @@ List endpoints paginate with `pageToken`/`nextPageToken`, `maxResults` cap 50.
 
 ## Quota costs
 
-Default allocation: 10,000 units/day/project, resetting midnight Pacific.
-Numbers below come from the official quota table; treat them as approximate
-because Google revised the model recently and may revise it again.
+Default daily allocation per project, resetting at midnight Pacific: 100
+`search.list` calls, 100 `videos.insert` calls, and 10,000 units combined for
+every other method. Source: the
+[official quota table](https://developers.google.com/youtube/v3/determine_quota_cost),
+updated 2026-12-03.
 
 - Most `list` reads: 1 unit per call (each page of a paged call counts).
 - Writes on playlists, playlistItems, comments, subscriptions: 50 units each,
   so `playlistItems.insert` and `playlistItems.delete` cost 50 units per video.
-- `search.list`: historically 100 units per call. Under the revised model it
-  sits in its own bucket capped at roughly 100 calls/day per project. Either
-  way it is the most expensive read by two orders of magnitude; prefer
-  `videos.list` whenever ids are already known.
-- `captions`: `insert` 400, `update` 450, `list`/`delete` 50; `download` was
-  around 200 historically and is absent from the current published table
-  (approximate).
-- `videos.insert` (upload): historically 1600 units; now also in its own
-  bucket of roughly 100 calls/day (approximate).
+- `search.list`: its own bucket of 100 calls per day. Each page of results is
+  another call. Prefer `videos.list` whenever ids are already known.
+- `captions`: `insert` 400, `update` 450, `download` 200, `list`/`delete` 50.
+- `videos.insert` (upload): its own bucket of 100 calls per day.
 
 ## Hard limits and gotchas
 

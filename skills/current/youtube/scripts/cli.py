@@ -768,7 +768,7 @@ def cmd_videos_info(args: _Args) -> None:
 
 
 def cmd_search(args: _Args) -> None:
-    """Search videos; historically 100 quota units, subject to current quota rules."""
+    """Search videos; the API allows 100 search calls per project per day."""
     limit = max(1, min(args.limit, 25))
     token = access_token(load_config())
     data = api(
@@ -860,8 +860,8 @@ def arguments() -> _Args:
         "search",
         help="search videos by query text",
         epilog=(
-            "quota warning: each search call costs 100 units of the daily"
-            " project quota (default 10000 units/day); prefer videos info"
+            "quota warning: a project gets 100 search calls per day by default,"
+            " separate from its other quota; prefer videos info"
             " when ids are already known"
         ),
     )
