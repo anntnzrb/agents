@@ -49,7 +49,6 @@ Pass Grep.app filters as query params:
 
 ## Environment
 
-- Tracked template: `.env.example`
 - Optional override: `GREP_APP_BASE_URL`
 
 ## Failure handling

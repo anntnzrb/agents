@@ -2,7 +2,7 @@
 
 Base URL: `https://grep.app/api/search`; public searches require no auth.
 
-Environment: tracked template `.env.example`; optional override `GREP_APP_BASE_URL`.
+Environment: optional override `GREP_APP_BASE_URL`.
 
 Parameters
 - Required: `q`; literal or regex pattern.
