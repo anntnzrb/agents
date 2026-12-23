@@ -89,6 +89,6 @@ uv run --script <skill-dir>/scripts/cli.py ORIGINAL [REWRITE]
 ## Validation
 
 ```text
-uv run --script skills/current/galeno/scripts/cli.py gates skills/current/register-shift --tests
-uv run --script skills/current/galeno/scripts/cli.py quick-validate skills/current/register-shift
+uv run --script <galeno-dir>/scripts/cli.py gates <skill-dir> --tests
+uv run --script <galeno-dir>/scripts/cli.py quick-validate <skill-dir>
 ```

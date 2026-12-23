@@ -50,9 +50,9 @@ Explicit semantic versions; including future minor, patch, prerelease, and major
 From repository root, run the smallest relevant checks after a release or runtime change:
 
 ```text
-uv run --script skills/current/deepswe-live/scripts/cli.py --help
-uv run --script skills/current/galeno/scripts/cli.py gates skills/current/deepswe-live --tests
-uv run --script skills/current/galeno/scripts/cli.py quick-validate skills/current/deepswe-live
+uv run --script <skill-dir>/scripts/cli.py --help
+uv run --script <galeno-dir>/scripts/cli.py gates <skill-dir> --tests
+uv run --script <galeno-dir>/scripts/cli.py quick-validate <skill-dir>
 git diff --check
 ```
 

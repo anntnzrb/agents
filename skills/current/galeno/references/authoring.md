@@ -52,6 +52,10 @@ skill-name/
     └── assets/     - Files used in output (templates, icons, fonts)
 ```
 
+### Keep the skill independent of its location and state
+
+Write each skill as if it is always in use. Its text NEVER says that the skill itself is active, archived, or replaced, and NEVER gives steps to restore it. The directory that holds the skill is the only record of that state. Refer to the skill's own files with `<skill-dir>`, so that moving the directory changes nothing inside it. These words remain fine for external products, APIs, and data.
+
 ### Safety and surprise
 
 Skills MUST match the user's stated intent. They NEVER contain malware, exploit code, unauthorized-access workflows, data exfiltration, or misleading behavior. Roleplay and harmless persona skills are acceptable when accurately described.

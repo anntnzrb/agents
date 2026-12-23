@@ -9,7 +9,7 @@ Current release displayed as `26.05` → normalized skill ID `nix-clan-2605`. Ta
 1. Plan first. Default dry-run; target neither created nor modified:
 
 ```text
-uv run --script skills/current/nix-clan-2605/scripts/cli.py update --to-branch 26.11
+uv run --script <skill-dir>/scripts/cli.py update --to-branch 26.11
 ```
 
 Use `--json` when a machine-readable SHA/count/delta summary is useful. Use `--source-dir` and `--target-dir` only outside normal sibling layout; target name MUST match normalized release ID.
@@ -19,7 +19,7 @@ Use `--json` when a machine-readable SHA/count/delta summary is useful. Use `--s
 3. Apply only after review:
 
 ```text
-uv run --script skills/current/nix-clan-2605/scripts/cli.py update --to-branch 26.11 --apply
+uv run --script <skill-dir>/scripts/cli.py update --to-branch 26.11 --apply
 ```
 
 Updater resolves exact branch SHA, shallow-clones and verifies that SHA, stages a complete sibling copy, validates transforms, reserves `nix-clan-2611`, rechecks that the branch did not move, and publishes the staged tree there; it refuses an existing target. Source `nix-clan-2605` remains intact.

@@ -1,4 +1,4 @@
-"""Contract tests for skills/current/reddit/scripts/cli.py.
+"""Contract tests for <skill-dir>/scripts/cli.py.
 
 These tests do not hit live APIs. They load the CLI via importlib, monkeypatch
 ``urllib.request.urlopen`` to capture calls and return canned JSON, and then

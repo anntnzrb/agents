@@ -17,10 +17,10 @@ The standalone Swift script is not a dependency and is not modified by this skil
 Run from the agents repository root:
 
 ```text
-uv run --script skills/current/galeno/scripts/cli.py quick-validate skills/legacy/macos-network-repair
-uv run --script skills/current/galeno/scripts/cli.py gates skills/legacy/macos-network-repair --tests
-uv run --script skills/legacy/macos-network-repair/scripts/cli.py --help
-uv run --script skills/legacy/macos-network-repair/scripts/cli.py diagnose --telemetry
+uv run --script <galeno-dir>/scripts/cli.py quick-validate <skill-dir>
+uv run --script <galeno-dir>/scripts/cli.py gates <skill-dir> --tests
+uv run --script <skill-dir>/scripts/cli.py --help
+uv run --script <skill-dir>/scripts/cli.py diagnose --telemetry
 git diff --check
 ```
 

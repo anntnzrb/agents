@@ -431,6 +431,39 @@ def test_checkout_relative_public_invocation_is_reported(tmp_path: Path) -> None
     ]
 
 
+@pytest.mark.parametrize("state", ["current", "legacy"])
+def test_own_checkout_path_is_reported_even_in_maintenance(
+    tmp_path: Path, state: str
+) -> None:
+    """A skill that names its own directory breaks when the directory moves."""
+    skill = make_skill(tmp_path / "s")
+    _ = write(
+        skill,
+        "MAINTENANCE.md",
+        f"# Upkeep\n\n    lint skills/{state}/s\n\nSee skills/{state}/s-other.\n",
+    )
+    assert messages(lint_skill(skill)) == [
+        "MAINTENANCE.md:3: skill names its own checkout path; use <skill-dir>"
+    ]
+
+
+def test_own_lifecycle_state_is_reported(tmp_path: Path) -> None:
+    """Moving the directory is the only record of a skill's state."""
+    skill = make_skill(tmp_path / "s", "# Fixture\n\nWhile this skill is archived.\n")
+    assert messages(lint_skill(skill)) == [
+        "SKILL.md:8: skill states its own lifecycle state; remove it"
+    ]
+
+
+def test_lifecycle_words_about_other_things_pass(tmp_path: Path) -> None:
+    """External products, APIs, and data may be archived or legacy."""
+    body = (
+        "# Fixture\n\nThis skill is used for archived releases and legacy APIs.\n"
+        "The repository is archived. Inactive accounts are retired.\n"
+    )
+    assert lint_skill(make_skill(tmp_path / "s", body)) == []
+
+
 def test_checkout_relative_validation_command_is_exempt(tmp_path: Path) -> None:
     """Repository validation prose may intentionally name the source checkout."""
     body = (

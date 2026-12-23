@@ -54,7 +54,7 @@ Use only when the user asks to update, audit, refresh, or research the Go skill 
 7. **Validate**
 
    ```bash
-   uv run --script skills/current/galeno/scripts/cli.py quick-validate skills/current/golang
+   uv run --script <galeno-dir>/scripts/cli.py quick-validate <skill-dir>
    ```
 
 8. **Sources ledger**

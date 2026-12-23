@@ -86,6 +86,12 @@ _MARKDOWN_LINK: Final[re.Pattern[str]] = re.compile(
 _CHECKOUT_ENTRYPOINT: Final[re.Pattern[str]] = re.compile(
     r"skills/current/[^/\s`]+/scripts/cli\.py"
 )
+# A skill text that states its own state goes stale when the directory moves.
+_LIFECYCLE_STATE: Final[re.Pattern[str]] = re.compile(
+    r"""\bthis\ skill\ (?:is|was|has\ been)\ (?:now\ |currently\ )?
+    (?:archived|legacy|inactive|retired)\b""",
+    flags=re.IGNORECASE | re.VERBOSE,
+)
 _TABLE_PIPE: Final[re.Pattern[str]] = re.compile(r"(?<!\\)\|")
 _CODE_SPAN: Final[re.Pattern[str]] = re.compile(r"`([^`]+)`")
 _URI_SCHEME: Final[re.Pattern[str]] = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
@@ -280,6 +286,22 @@ def _checkout_entrypoint(path: Path, rel: Path, text: str) -> list[Finding]:
                 "checkout-relative public invocation; use <skill-dir>/scripts/cli.py",
             )
         )
+    return findings
+
+
+def _location_and_state(path: Path, skill: str, text: str) -> list[Finding]:
+    """Report text that ties a skill to its directory or lifecycle state."""
+    own_path = re.compile(rf"skills/(?:current|legacy)/{re.escape(skill)}(?![\w-])")
+    findings = [
+        Finding(path, number, "skill names its own checkout path; use <skill-dir>")
+        for number, line in enumerate(text.splitlines(), start=1)
+        if own_path.search(line)
+    ]
+    findings.extend(
+        Finding(path, number, "skill states its own lifecycle state; remove it")
+        for number, line in _prose_lines(text)
+        if _LIFECYCLE_STATE.search(line)
+    )
     return findings
 
 
@@ -490,6 +512,8 @@ def _text_findings(
         findings.extend(_dashes(path, text))
         findings.extend(_markdown_links(path, text))
         findings.extend(_checkout_entrypoint(path, rel, text))
+        skill_dir = path.parents[len(rel.parts) - 1]
+        findings.extend(_location_and_state(path, skill_dir.resolve().name, text))
         findings.extend(_section_index(path, rel, text, rules))
     return findings
 

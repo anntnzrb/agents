@@ -73,11 +73,11 @@ Preserve these defaults during a refresh. Report upstream changes that warrant r
 Run from the repository root:
 
 ```bash
-uv run --script skills/current/galeno/scripts/cli.py quick-validate skills/current/python
+uv run --script <galeno-dir>/scripts/cli.py quick-validate <skill-dir>
 git diff --check
-rg -n '\x{2013}|\x{2014}' skills/current/python harnesses/omp/agent/rules
+rg -n '\x{2013}|\x{2014}' <skill-dir> harnesses/omp/agent/rules
 ```
 
 - Execute every changed snippet on the newest released interpreter with warnings treated as errors. Replace `3.N` with that interpreter's version and `file.py` with the snippet path: `PYTHONWARNINGS=error uv run --no-project --python 3.N --with anyio --with httpx2 --script file.py`. Delete throwaway files.
-- For every skill whose code changed, run `uv run --script skills/current/galeno/scripts/cli.py gates skills/current/<name> --tests` and its `--help`
+- For every skill whose code changed, run `uv run --script <galeno-dir>/scripts/cli.py gates skills/current/<name> --tests` and its `--help`
 - Follow the skill gate in `docs/skills.md`

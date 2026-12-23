@@ -127,6 +127,7 @@ uv run --script skills/current/galeno/scripts/cli.py lint skills/current/<name>
 - Every relative Markdown link resolves from its containing file.
 - Reference files over 100 lines open with a `## Contents`, `## Table of contents`, or `## Section index` heading within their first 50 lines.
 - No checkout-relative `skills/current/<name>/scripts/cli.py` invocation outside maintenance or validation documentation.
+- No path in a skill's Markdown to its own directory under `skills/current/` or `skills/legacy/`, maintenance files included, and no sentence that states the skill's own lifecycle state.
 - No symlinks in the skill; copy the file instead.
 - No `.sh`, `.bash`, or `.ps1` files; see [Portability constraints](#portability-constraints).
 - A `NOTICE.md` at the skill root when the root holds `UPSTREAM.json`.
@@ -210,7 +211,7 @@ Never install a port's upstream copy through its vendor's installer. Those insta
 
 - Open with `Maintainer procedure, not loaded by SKILL.md. Run it when <trigger>.` Name the concrete trigger, such as a drift issue, a tool release, or a probe failure.
 - Keep only skill-specific steps: smoke tests, extra review targets, files that move together. Link to [Track upstream ports](#track-upstream-ports) instead of restating the drift workflow. A skill without specific steps has no `MAINTENANCE.md`.
-- Repository-checkout commands such as `skills/current/<name>/scripts/cli.py` are allowed here.
+- Refer to the skill's own files as `<skill-dir>` and to the gate runner as `<galeno-dir>/scripts/cli.py`. Other repository paths are allowed here.
 - `SKILL.md` MAY route `MAINTENANCE.md` from its reads table when an agent using the skill can detect staleness, such as a failed version gate.
 - Never add a root `README.md`. Agent-facing material goes in `references/` and is routed from `SKILL.md`; maintainer material goes in `MAINTENANCE.md`.
 - A settled design decision that agents keep reverting MAY get an entry in `DECISIONS.md` with Decision, Why, and Evidence, linked from `MAINTENANCE.md`.
@@ -263,7 +264,7 @@ The next sync removes the managed copy from harness homes. Sync does not publish
   - Reference files over 100 lines MUST start with a table of contents or equivalent section index, so a partial read still shows the file's scope. Verbatim upstream bytes are exempt.
   - Do not place large always-loaded docs in skill-package `AGENTS.md`; use `references/` and route to them from `SKILL.md`.
 - In `SKILL.md`, define the exact runnable entrypoint under `## Public entrypoint`. Worked examples in `## Common calls` and CLI `--help` text SHOULD use clean shorthand (e.g. `<command> <args>`) to minimize noise.
-- Public invocation examples MUST NOT use checkout-relative paths such as `skills/current/<name>/scripts/cli.py`; use `<skill-dir>/scripts/cli.py` or an explicitly defined installed-path variable. Repository-checkout commands belong only in maintenance documentation that names that audience.
+- Public invocation examples MUST NOT use checkout-relative paths such as `skills/current/<name>/scripts/cli.py`; use `<skill-dir>/scripts/cli.py` or an explicitly defined installed-path variable. Maintenance documentation follows [Maintainer documentation](#maintainer-documentation).
 
 ## Metadata budget
 

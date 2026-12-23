@@ -131,8 +131,8 @@ Install rustup from https://rustup.rs on your platform. Install the required Car
 
 ```text
 cargo install --locked cargo-nextest cargo-deny cargo-machete
-uv run --script skills/current/rust/scripts/cli.py verify-fixtures
-uvx zizmor skills/current/rust/assets/ci.yml
+uv run --script <skill-dir>/scripts/cli.py verify-fixtures
+uvx zizmor <skill-dir>/assets/ci.yml
 ```
 
 `verify-fixtures` copies `assets/rust-toolchain.toml` into each temporary fixture repository, and rustup installs that pinned toolchain. The conditional unsafe check also needs nightly Miri when exercised.
@@ -148,10 +148,10 @@ uvx zizmor skills/current/rust/assets/ci.yml
 ## Verify the package
 
 ```text
-uv run --script skills/current/galeno/scripts/cli.py quick-validate skills/current/rust
-uv run --script skills/current/galeno/scripts/cli.py lint
-uv run --script skills/current/galeno/scripts/cli.py gates skills/current/rust --tests
-uv run --script skills/current/rust/scripts/cli.py --help
+uv run --script <galeno-dir>/scripts/cli.py quick-validate <skill-dir>
+uv run --script <galeno-dir>/scripts/cli.py lint
+uv run --script <galeno-dir>/scripts/cli.py gates <skill-dir> --tests
+uv run --script <skill-dir>/scripts/cli.py --help
 git diff --check
 ```
 

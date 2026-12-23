@@ -16,10 +16,10 @@ Default filter saved from chat:
   IFBench >= 0.55
 
 Run:
-  uv run --script skills/current/artificial-analysis-live/scripts/filter_agent_models.py
+  uv run --script <skill-dir>/scripts/filter_agent_models.py
 
 Fresh data first:
-  uv run --script skills/current/artificial-analysis-live/scripts/filter_agent_models.py
+  uv run --script <skill-dir>/scripts/filter_agent_models.py
   --fetch
 """
 

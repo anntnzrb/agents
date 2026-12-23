@@ -67,7 +67,7 @@ A request such as "Tern updated" is enough to start this procedure. Run it to co
    ```
 
    Every changelog entry an agent would act on, new or removed command, flag, event kind, JSON key, ACP agent, or browser op, and every changed manual page in the map is a lead.
-3. Run `uv run --script skills/current/tern/scripts/cli.py probe` on macOS or Linux with the new release installed. Each drifted check is a lead.
+3. Run `uv run --script <skill-dir>/scripts/cli.py probe` on macOS or Linux with the new release installed. Each drifted check is a lead.
 4. Resolve each lead. Read the changed source and manual. Confirm any behavior an agent would act on in a disposable `tern new session` that you kill afterwards. Then edit the files that state it:
    - New capability an agent needs: add it to the routed reference. Add it to `SKILL.md` only when it changes a rule or the core recipe.
    - Changed behavior: rewrite the statement and its row in the fact table.
@@ -83,7 +83,7 @@ A request such as "Tern updated" is enough to start this procedure. Run it to co
 Run from the agents repository checkout after changing the skill:
 
 ```text
-uv run --script skills/current/galeno/scripts/cli.py gates skills/current/tern --tests
-uv run --script skills/current/galeno/scripts/cli.py quick-validate skills/current/tern
-uv run --script skills/current/galeno/scripts/cli.py lint skills/current/tern
+uv run --script <galeno-dir>/scripts/cli.py gates <skill-dir> --tests
+uv run --script <galeno-dir>/scripts/cli.py quick-validate <skill-dir>
+uv run --script <galeno-dir>/scripts/cli.py lint <skill-dir>
 ```
