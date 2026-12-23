@@ -173,13 +173,15 @@ Check benchmark population, task count, repeat counts, test harness details, and
 
 ```bash
 # model across providers
-uv run --script <skill-dir>/scripts/cli.py query --model claude-opus-5-6 --sort-by price_blended --order asc --limit 10
+uv run --script <skill-dir>/scripts/cli.py query --model claude-opus-5-6 --sort-by speed --order desc --limit 10
 
 # provider view
 uv run --script <skill-dir>/scripts/cli.py query --provider deepinfra --sort-by intelligence --order desc --limit 20
 ```
 
-Returns provider endpoint rows joined to canonical model metrics, including endpoint pricing, speed, latency, and context window limits.
+Returns provider endpoint rows joined to canonical model metrics, including endpoint pricing, speed, latency, and context window limits. `price_blended` and `e2e` are null when the provider page does not publish them; sort by `price_input` or `price_output` instead. `qa` ranks "cheapest" by `price_output`.
+
+The provider page identifies each endpoint by release and display label. `fetch` joins it to a model variant only when exactly one variant has the same name and effort. `meta.sources.provider_manifest` counts and lists the rows left out in `unresolved_rows` and `unresolved_labels`.
 
 ## QA (minimum natural-language command)
 
@@ -252,7 +254,7 @@ printf '%s\n' \
   '{"id":"1","type":"ping"}' \
   '{"id":"2","type":"fetch","args":{"min_endpoints":700,"min_providers":40}}' \
   '{"id":"3","type":"stats","args":{"top":5}}' \
-  '{"id":"4","type":"query","args":{"model":"claude-opus-5-6","sort_by":"price_blended","order":"asc","limit":5}}' \
+  '{"id":"4","type":"query","args":{"model":"claude-opus-5-6","sort_by":"speed","order":"desc","limit":5}}' \
   '{"id":"5","type":"qa","args":{"question":"best provider for claude opus 5.6 by speed top 3"}}' \
   | uv run --script <skill-dir>/scripts/cli.py --mode rpc
 ```

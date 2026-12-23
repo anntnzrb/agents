@@ -155,6 +155,8 @@ QUERY_OPTIONS = (
             "agentic",
             "coding",
             "math",
+            "price_input",
+            "price_output",
             "price_blended",
             "speed",
             "ttfc",

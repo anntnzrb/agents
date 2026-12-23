@@ -1513,7 +1513,13 @@ def _resolve_reverse(*, sort_key: str, order: str) -> bool:
         return False
     if order == "desc":
         return True
-    return sort_key not in {"price_blended", "ttfc", "e2e"}
+    return sort_key not in {
+        "price_input",
+        "price_output",
+        "price_blended",
+        "ttfc",
+        "e2e",
+    }
 
 
 def _sort_metric(
@@ -1704,7 +1710,7 @@ def _infer_sort(question: str) -> tuple[str, str]:
     rules = (
         (
             ("cheap", "cheapest", "lowest price", "low price", "precio", "barato"),
-            ("price_blended", "asc"),
+            ("price_output", "asc"),
         ),
         (
             (
