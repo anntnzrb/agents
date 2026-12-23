@@ -49,11 +49,11 @@ myapi/
 ## Dependencies
 
 ```bash
-uv add fastapi 'sqlalchemy[asyncio]>=2.0' asyncpg 'pydantic[email]>=2' pydantic-settings 'uvicorn[standard]' orjson
+uv add fastapi 'sqlalchemy[asyncio]>=2.0' asyncpg 'pydantic[email]>=2' pydantic-settings 'uvicorn[standard]'
 uv add --dev httpx2 pytest alembic
 ```
 
-`orjson` is mandatory: set `default_response_class=ORJSONResponse` on the FastAPI app. Pydantic-typed responses bypass it (Pydantic v2's `model_dump_json` is already Rust-backed); raw `dict` / `list` returns are accelerated. For SSE / NDJSON streams, call `orjson.dumps(...)` per chunk inside `StreamingResponse`. See `orjson-stack.md` for the decision tree, flag reference, and benchmarks.
+Declare a return type or `response_model` on every route: FastAPI then serializes to JSON bytes through Pydantic. `ORJSONResponse` is deprecated. Add `orjson` only for NDJSON streams or other JSON outside response models; see `orjson-stack.md`.
 
 ## Configuration (`config.py`)
 
@@ -74,20 +74,10 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()  # type: ignore[call-arg]  # pydantic populates from env
+    return Settings.model_validate({})  # field values come from the environment
 ```
 
-Wait; that comment violates the no-excuse rule. Use proper field defaults instead. Real version:
-
-```python
-class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_prefix="MYAPI_")
-    database_url: PostgresDsn
-    debug: bool = False
-    cors_origins: list[str] = Field(default_factory=list)
-```
-
-Construct via `Settings(_env_file=".env")` if needed in tests; in production it reads from env.
+In tests, construct `Settings(_env_file=".env")` when needed.
 
 ## Database (`db.py`)
 
@@ -228,7 +218,6 @@ from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
 
 from fastapi import FastAPI
-from fastapi.responses import ORJSONResponse
 
 from myapi.config import get_settings
 from myapi.routers import users
@@ -250,7 +239,6 @@ def create_app() -> FastAPI:
         title="My API",
         debug=settings.debug,
         lifespan=lifespan,
-        default_response_class=ORJSONResponse,
     )
     app.include_router(users.router)
     return app

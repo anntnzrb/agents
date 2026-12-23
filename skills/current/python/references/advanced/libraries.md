@@ -111,7 +111,7 @@ with httpx2.Client(
 
 ## JSON: stdlib `json` (default) or `orjson` (hot paths)
 
-Use stdlib `json` for cold paths/configs; use `orjson` when JSON is hot: cache layers, queue payloads, streaming responses, structured logs, or FastAPI raw `dict`/`list` responses. `orjson.dumps` returns `bytes`. For Pydantic v2, use `model_dump_json()`; pydantic-core (Rust) beats the `orjson + default=` bridge for Pydantic-shaped responses. FastAPI: `app = FastAPI(default_response_class=ORJSONResponse)`; Pydantic-typed responses correctly bypass it, while raw `dict`/`list` responses use orjson. See `orjson-stack.md` for the decision tree, flags, FastAPI, Redis/queue/logging patterns, and benchmark.
+Use stdlib `json` for cold paths/configs; use `orjson` when JSON is hot: cache layers, queue payloads, streaming responses, or structured logs. `orjson.dumps` returns `bytes`. For Pydantic v2, use `model_dump_json()`; pydantic-core (Rust) beats the `orjson + default=` bridge for Pydantic-shaped responses. FastAPI: declare a response model or return type; `ORJSONResponse` is deprecated. See `orjson-stack.md` for the decision tree, flags, Redis/queue/logging patterns, and benchmark.
 
 ```python
 import orjson
@@ -178,10 +178,9 @@ Type-hint-driven HTTP framework; Pydantic models automatically become OpenAPI sc
 
 ```python
 from fastapi import FastAPI
-from fastapi.responses import ORJSONResponse
 from pydantic import BaseModel
 
-app = FastAPI(default_response_class=ORJSONResponse)
+app = FastAPI()
 
 
 class CreateUser(BaseModel):

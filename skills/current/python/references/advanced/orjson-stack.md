@@ -8,10 +8,8 @@
 - [3. Basic usage](#3-basic-usage)
 - [4. The option flags you actually use](#4-the-option-flags-you-actually-use)
 - [5. orjson + FastAPI](#5-orjson-fastapi)
-  - [5.1 The legacy pattern: `ORJSONResponse`](#51-the-legacy-pattern-orjsonresponse)
-  - [5.2 The 2026 reality: Pydantic v2 vs orjson](#52-the-2026-reality-pydantic-v2-vs-orjson)
-  - [5.3 Recommended setup](#53-recommended-setup)
-  - [5.4 Streaming responses](#54-streaming-responses)
+  - [5.1 Responses: use a response model](#51-responses-use-a-response-model)
+  - [5.2 Streaming responses](#52-streaming-responses)
 - [6. orjson + Pydantic v2 (no FastAPI)](#6-orjson-pydantic-v2-no-fastapi)
   - [Custom `default=` callback: the universal extension point](#custom-default-callback-the-universal-extension-point)
 - [7. Caching, queues, logging; the prime orjson use cases](#7-caching-queues-logging-the-prime-orjson-use-cases)
@@ -45,17 +43,10 @@ Are you serializing/deserializing JSON in a hot path?
   ├─ NO  → stdlib `json` is fine. Stop here.
   └─ YES ↓
 
-Is the project FastAPI?
-  ├─ YES ↓
-  │
-  │   Is your response body fully described by a Pydantic v2 model?
-  │     ├─ YES → Use FastAPI's default JSON response (uses Pydantic's
-  │     │       Rust-backed serializer; orjson saves nothing in this path).
-  │     │       Adopt orjson only for *non-Pydantic* responses below.
-  │     └─ NO  → Use `ORJSONResponse` for endpoints that return dicts,
-  │             lists, or arbitrary structures.
-  │
-  └─ NOT FastAPI ↓
+Is it a FastAPI response body?
+  ├─ YES → Declare a return type or response model. FastAPI serializes it
+  │        through Pydantic's Rust core; orjson saves nothing here.
+  └─ NO  ↓
 
 Are you serializing Pydantic v2 models repeatedly?
   ├─ YES → Use `model.model_dump_json()` directly; backed by pydantic-core
@@ -68,7 +59,7 @@ Are you serializing dicts / lists / dataclasses / datetime / UUID?
   └─ NO  → stdlib `json`.
 ```
 
-**The crucial 2026 fact**: with Pydantic v2's `model_dump_json()`, **Pydantic-shaped responses no longer need orjson**. Adopt orjson where you are still going through `dict` / `list` / `dataclass`.
+With Pydantic v2's `model_dump_json()`, **Pydantic-shaped responses no longer need orjson**. Adopt orjson where you are still going through `dict` / `list` / `dataclass`.
 
 ---
 
@@ -131,62 +122,21 @@ The flag combination above is a sensible "production default" for application co
 
 ## 5. orjson + FastAPI
 
-### 5.1 The legacy pattern: `ORJSONResponse`
+### 5.1 Responses: use a response model
+
+FastAPI serializes a declared return type or `response_model` straight to JSON bytes through Pydantic. It deprecated `ORJSONResponse` for that reason. Declare the type and return the object:
 
 ```python
-from fastapi import FastAPI
-from fastapi.responses import ORJSONResponse
-
-app = FastAPI(default_response_class=ORJSONResponse)
-
-
-@app.get("/items")
-async def get_items() -> dict[str, list[dict[str, int]]]:
-    return {"items": [{"id": i, "qty": i * 2} for i in range(1000)]}
-```
-
-`default_response_class=ORJSONResponse` swaps the global JSON encoder for orjson. **This affects only the response body serialization**, not request parsing; for request parsing, FastAPI still uses Pydantic.
-
-### 5.2 The 2026 reality: Pydantic v2 vs orjson
-
-With FastAPI 0.100+ on Pydantic v2:
-
-- If your response is annotated with a Pydantic model, FastAPI calls `model_dump_json()` directly. **orjson is bypassed** even with `default_response_class=ORJSONResponse`, because the Pydantic serializer is already Rust-backed
-- If your response is a raw `dict` / `list` / Python object, `ORJSONResponse` does kick in and saves real time
-
-The benchmark in `tiangolo/fastapi#11728` (Apr 2024) showed `model_dump_json()` is ~10-15% faster than `ORJSONResponse + model_dump()` for Pydantic-shaped responses. The shape of the data matters; on mixed-shape APIs, keep `ORJSONResponse` as the default and trust Pydantic's path for typed responses.
-
-### 5.3 Recommended setup
-
-```python
-from fastapi import FastAPI
-from fastapi.responses import ORJSONResponse
-
-app = FastAPI(
-    default_response_class=ORJSONResponse,  # benefits dict/list returns
-    # Pydantic-typed returns automatically use pydantic-core serialization
-)
-```
-
-**Do NOT** wrap Pydantic models manually:
-
-```python
-# BAD: defeats Pydantic's optimized path
-@app.get("/users/{id}", response_class=ORJSONResponse)
-async def get_user(id: int) -> ORJSONResponse:
-    user = await fetch_user(id)
-    return ORJSONResponse(content=user.model_dump())  # extra dict trip
-
-
-# GOOD: let FastAPI serialize the model
 @app.get("/users/{id}")
 async def get_user(id: int) -> User:
     return await fetch_user(id)
 ```
 
-### 5.4 Streaming responses
+Use a custom `Response` subclass only when you need specific orjson options. See [custom responses](https://fastapi.tiangolo.com/advanced/custom-response/).
 
-`ORJSONResponse` does not stream; it buffers the whole response. For SSE, NDJSON, or chunked JSON, use `StreamingResponse` and call `orjson.dumps` per chunk:
+### 5.2 Streaming responses
+
+For NDJSON or chunked JSON, use `StreamingResponse` and call `orjson.dumps` per chunk:
 
 ```python
 from fastapi.responses import StreamingResponse
@@ -390,7 +340,7 @@ By default, orjson treats naive `datetime` as the system local timezone; almost 
 
 ## 9. Benchmark; should I actually adopt this?
 
-The numbers below are 2024-2026 averages from `tiangolo/fastapi#11728` and orjson's own benchmark suite, on Python 3.13, modern x86_64:
+Approximate speedups from `fastapi/fastapi` discussion 11728 and orjson's own benchmark suite. Measure your own payload before adopting it:
 
 | Payload | stdlib `json` | `orjson` | `model_dump_json()` (Pydantic v2) |
 |---|---|---|---|
@@ -405,8 +355,6 @@ The takeaways:
 - For raw dict/list/datetime, **orjson is dramatically faster**
 - For Pydantic models, **`model_dump_json()` is already faster than orjson+bridge**
 - For numpy, orjson is the only sane choice
-
-In production, the actual measured win on a FastAPI app with mixed payloads is typically 5-15% reduction in p99 latency. Worth the one-line `default_response_class=ORJSONResponse` switch.
 
 ---
 
@@ -425,6 +373,6 @@ If the choice is "add a dependency that does 5-10× the speed on serialization f
 
 - orjson: https://github.com/ijl/orjson
 - Pydantic v2 `model_dump_json`: https://docs.pydantic.dev/latest/concepts/serialization/#modelmodel_dump_json
-- FastAPI `ORJSONResponse`: https://fastapi.tiangolo.com/advanced/custom-response/#use-orjsonresponse
+- FastAPI custom responses: https://fastapi.tiangolo.com/advanced/custom-response/
 - "FastAPI + orjson vs Pydantic v2" benchmark: https://github.com/fastapi/fastapi/discussions/11728
 - structlog JSON rendering: https://www.structlog.org/en/stable/api.html#structlog.processors.JSONRenderer
