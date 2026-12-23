@@ -165,14 +165,6 @@ function toLimit(gateway: GatewayLimits | undefined, fallback: Model.Info["limit
 	};
 }
 
-// Claude Code compacts its 1M-context models near 400K tokens. OpenCode compacts at the input limit
-// less a 15% reserve, so this limit gives the same trigger while the context window stays 1M.
-const CLAUDE_INPUT_LIMIT = 470_588;
-
-function withClaudeTrigger(id: string, limit: Model.Info["limit"]): Model.Info["limit"] {
-	return id.startsWith("claude-") && limit.context >= 1_000_000 ? { ...limit, input: CLAUDE_INPUT_LIMIT } : limit;
-}
-
 function toModel(model: GatewayModel, entry: Model.Info | undefined): Model.Info {
 	// Multi-segment gateway ids are <pool>/<vendor>/<model>; the pool
 	// distinguishes upstreams that vend the same model. Single-segment ids
@@ -192,7 +184,7 @@ function toModel(model: GatewayModel, entry: Model.Info | undefined): Model.Info
 			output: ["text"],
 		},
 		variants: toVariants(model.efforts, entry),
-		limit: withClaudeTrigger(model.id, toLimit(model.limits, entry?.limit ?? base.limit)),
+		limit: toLimit(model.limits, entry?.limit ?? base.limit),
 		cost: entry ? structuredClone([...entry.cost]) : base.cost,
 	};
 }
