@@ -175,12 +175,56 @@ test("signal and timeout foreground failures preserve built-in behavior", async 
   await expect(h.bash("echo nope", false, undefined, -1)).rejects.toThrow("Invalid timeout");
   await expect(h.jobs("output", "missing")).rejects.toThrow("Unknown");
 });
-test("completions during a run steer into it once, without waiting for the run to settle", async () => {
+const turnEnd = (stopReason = "toolUse") => ({ type: "turn_end", message: { role: "assistant", stopReason } });
+test("a completion during a run steers into it once, at the turn boundary", async () => {
   const h = load(); await h.emit("agent_start");
   await h.bash("echo live", true);
-  await until(() => h.messages.length > 0); await pause(1200);
+  await pause(1500); expect(h.messages).toHaveLength(0);
+  await h.emit("turn_end", turnEnd());
   expect(h.messages).toHaveLength(1); expect(h.messages[0].content).toContain("live");
   expect(h.messages[0].options).toEqual({ deliverAs: "steer", triggerTurn: true });
+  await h.emit("turn_end", turnEnd("stop")); await h.emit("agent_settled"); await pause(1200);
+  expect(h.messages).toHaveLength(1);
+});
+test("a wait called after the job finished mid-turn returns the report, and the turn end does not repeat it", async () => {
+  const h = load(); await h.emit("agent_start");
+  const id = h.id(await h.bash("echo raced", true));
+  await pause(1500);
+  expect(h.text(await h.jobs("wait", id))).toContain("raced");
+  await h.emit("turn_end", turnEnd()); await h.emit("agent_settled"); await pause(1200);
+  expect(h.messages).toHaveLength(0);
+});
+test("a result held by an aborted turn is delivered once the run settles", async () => {
+  const h = load(); await h.emit("agent_start");
+  await h.bash("echo held", true); await pause(300);
+  await h.emit("turn_end", turnEnd("aborted")); expect(h.messages).toHaveLength(0);
+  await h.emit("agent_settled"); await until(() => h.messages.length > 0);
+  expect(h.messages).toHaveLength(1); expect(h.messages[0].content).toContain("held");
+});
+test("a job killed by its own timeout or the job limit says so", async () => {
+  const h = load({ maxJobMs: 600 });
+  const timed = h.id(await h.bash("exec sleep 20", false, undefined, 0.3));
+  expect(h.text(await h.jobs("wait", timed))).toContain("exit 137 (timed out after 0.3s");
+  const limited = h.id(await h.bash("exec sleep 20", true));
+  expect(h.text(await h.jobs("wait", limited))).toContain("exit 137 (reached the 0.6s job limit");
+});
+test("a wait without an ID covers a sibling command that has not moved to the background yet", async () => {
+  const h = load({ thresholdMs: 600 });
+  const wait = h.jobs("wait"); const command = h.bash("sleep 1; echo sibling");
+  expect(h.text(await wait)).toContain("sibling"); expect(h.text(await command)).toContain("moved to the background");
+  const quick = h.bash("sleep 0.1; echo direct");
+  expect(h.text(await h.jobs("wait"))).toContain("No jobs to wait for");
+  expect(h.text(await quick)).toBe("direct\n");
+});
+test("a wait timeout shows only output that is new since the last look", async () => {
+  const h = load(); const id = h.id(await h.bash("echo first; sleep 0.8; echo second; exec sleep 20", true));
+  await pause(300);
+  expect(h.text(await h.jobs("wait", id, { timeout: 0.05 }))).toContain("first");
+  expect(h.text(await h.jobs("wait", id, { timeout: 0.05 }))).toContain("no new output");
+  await pause(900);
+  const later = h.text(await h.jobs("wait", id, { timeout: 0.05 }));
+  expect(later).toContain("second"); expect(later).not.toContain("first");
+  await h.jobs("kill", id);
 });
 test("a result read by wait is never delivered again, and a delivered result is not waited on", async () => {
   const h = load();

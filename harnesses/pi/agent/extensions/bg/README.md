@@ -1,26 +1,32 @@
 # Background Bash
 
 Overrides `bash` using Pi's own definition and result formatter so the main agent is never blocked
-by a long command. A command still running after the threshold (default five seconds) moves to the
+by a long command. A command still running after the threshold (default ten seconds) moves to the
 background with its process group intact; fast commands return the ordinary Bash result. No
 widgets, dependencies, persistent PID adoption, or polling loop are involved.
 
 The short threshold is deliberate. A command that runs long is often the wrong approach (a per-line
-shell loop, a scan of a binary); handing control back after five seconds lets the agent judge it
-and replace it instead of blocking on it.
+shell loop, a scan of a binary); handing control back lets the agent judge it and replace it instead
+of blocking on it. A much shorter one backfires: commands that finish within a few more seconds then
+cost an extra `jobs wait` turn, because the agent's next step usually needs their result.
 
 ## Use
 
 Let Bash run normally, or add `background: true` to start immediately. A backgrounded call returns
 Bash's normal result shape: the output so far, the session-local job ID, the full log path, and
-the output size, with an instruction to judge the command and stop it if a faster approach exists.
-Its exit code describes the acknowledgement, not the still-running command.
+the output size. An automatic move also tells the agent to stop the command if a faster approach
+exists, unless it writes, pushes, or deploys. A `timeout` set on the call still applies in the
+background. The exit code describes the acknowledgement, not the still-running command.
 
 When a job exits, its report is sent as a `bg-result` steering message: it reaches a working agent
-at its next turn boundary and starts a new turn when the agent is idle. Reports that settle together
-are coalesced. A report carries the actual exit code, duration, and head/tail output with exact
-omitted byte and newline counts; it reads only both ends of the log, never the whole file. Process
-output is fenced as untrusted data, with terminal escape sequences and control bytes removed.
+at its next turn boundary and starts a new turn when the agent is idle. While the agent works, the
+extension holds the report until `turn_end`, just before Pi polls steering, because a queued message
+cannot be withdrawn: a `jobs wait` in the same turn can still claim it. A result held by an aborted
+or failed turn is delivered at `agent_settled`. Reports that settle together are coalesced. A report
+carries the actual exit code, whether the call's timeout or the job limit killed it, the duration,
+and head/tail output with exact omitted byte and newline counts; it reads only both ends of the log,
+never the whole file. Process output is fenced as untrusted data, with terminal escape sequences and
+control bytes removed.
 
 `jobs` accepts `action: "list" | "output" | "kill" | "wait"` and an optional `id`:
 
@@ -31,8 +37,10 @@ output is fenced as untrusted data, with terminal escape sequences and control b
   after three seconds.
 - `wait`: blocks without inference until the named job, or any unconsumed job, settles. Optional
   `timeout` is in seconds, default 30, at most 270, just under a five-minute prompt cache lifetime;
-  on timeout it returns each job's runtime and output size so the agent can re-judge it, and tells
-  an agent with nothing else to do to end its turn. It returns early when a steering message is
+  on timeout it returns each job's runtime, output size, and last lines written since the previous
+  look so the agent can re-judge it, and tells an agent with nothing else to do to end its turn.
+  Without an ID it also covers Bash calls from the same batch that have not moved to the background
+  yet. It returns early when a steering message is
   queued; the jobs keep running. A follow-up does not end a wait: Pi holds it until the run settles,
   so waking for it would end every later wait at once. Pi exposes only whether any message is
   pending, so the extension counts steering from the `input` event's `streamingBehavior` and
