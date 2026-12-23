@@ -260,8 +260,8 @@ def overlap_metadata() -> tuple[list[dict[str, object]], str]:
         {
             "source": "artificial-analysis",
             "index_name": "Coding Agent Index",
-            "benchmark": "DeepSWE",
-            "canonical_benchmark_id": "deepswe:source-defined",
+            "benchmark": "FrontierCode-AA 2.0",
+            "canonical_benchmark_id": "frontiercode-aa:2.0",
             "relationship": "direct_component",
             "population": None,
             "release": None,
@@ -271,8 +271,8 @@ def overlap_metadata() -> tuple[list[dict[str, object]], str]:
         {
             "source": "artificial-analysis",
             "index_name": "Coding Agent Index",
-            "benchmark": "Terminal-Bench v2",
-            "canonical_benchmark_id": "terminal-bench:v2",
+            "benchmark": "Terminal-Bench 4.1",
+            "canonical_benchmark_id": "terminal-bench:4.1",
             "relationship": "direct_component",
             "population": None,
             "release": None,
@@ -282,8 +282,8 @@ def overlap_metadata() -> tuple[list[dict[str, object]], str]:
         {
             "source": "artificial-analysis",
             "index_name": "Coding Agent Index",
-            "benchmark": "SWE-Atlas-QnA",
-            "canonical_benchmark_id": "swe-atlas-qna:source-defined",
+            "benchmark": "SWE-Atlas-QnA-AA",
+            "canonical_benchmark_id": "swe-atlas-qna-aa:source-defined",
             "relationship": "direct_component",
             "population": None,
             "release": None,
