@@ -48,9 +48,10 @@ Discovery:
    The family lets OpenCode pick a small model for session titles (`gpt-luna`, then `gemini-flash-lite`,
    `gemini-flash`, `claude-haiku`) instead of the session's own model.
 3. Unknown ids keep the `Model.Info.default` limits and no cost.
-4. `opencode.jsonc` lowers `limit.input` for each `claude-*` model with a 1M context window, so
-   automatic compaction starts near 400K tokens. Configured limits merge over the discovered model and
-   match exact ids, so a new 1M Claude model needs its own entry.
+4. OpenCode caps Claude models with a 1M context window at 432K, so they compact near 367K tokens.
+   `opencode.jsonc` sets `limit.context` for each direct `claude-*` id to move that to 400K. Configured
+   limits merge over the discovered model and match exact ids, so a new 1M Claude model needs its own
+   entry; without one it keeps OpenCode's cap.
 
 Every reasoning model ships `variants` so `variant_cycle` (`ctrl+t`) and the variant list work through
 the proxy. The gateway's effort list decides them when it publishes one (see discovery). Without one,
