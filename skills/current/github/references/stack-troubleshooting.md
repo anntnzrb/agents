@@ -7,7 +7,7 @@ Safe default: preserve uncertain stack state and re-read local/remote JSON befor
 
 Writes: conflict resolution; rebase continue/abort; force-with-lease push; stack unstack/prune; branch deletion; PR retarget/merge; API recovery. Check existing authorization and the owning manager at each write boundary; ask only for missing scope.
 
-Handoffs: `stack-commands.md` command/version/exit semantics; `stack-design.md` graph/manager ownership; `git-worktrees` worktree lifecycle; `autommit` staging/history; `api.md` custom endpoint recovery.
+Handoffs: `stack-commands.md` command/version/exit semantics; `stack-design.md` graph/manager ownership; `autommit` staging/history; `api.md` custom endpoint recovery.
 
 ## Any failure
 1. Record command, target host/repository, branch/PR/stack IDs, exit code, stdout, stderr, and whether a write was attempted.
@@ -16,7 +16,7 @@ Handoffs: `stack-commands.md` command/version/exit semantics; `stack-design.md` 
 4. Do not retry push, POST, merge, unstack, prune, or dispatch because output looks incomplete; compare stable IDs/tips first.
 
 ## Dirty trees and ownership
-`init`, `add`, `checkout`, `rebase`, `sync`, and `modify` may require a clean tree or change the current branch. With uncommitted changes, NEVER clean, reset, stash, commit, or move them without an explicit plan and owning `autommit`/`git-worktrees` authority. Determine whether the checkout is assigned, consumer/foreign, or native-manager-owned; the current directory grants no rewrite permission. Report dirty paths and stop stack mutation; do not hide state with a new branch or force option.
+`init`, `add`, `checkout`, `rebase`, `sync`, and `modify` may require a clean tree or change the current branch. With uncommitted changes, NEVER clean, reset, stash, commit, or move them without an explicit plan and authority over that worktree. Determine whether the checkout is assigned, consumer/foreign, or native-manager-owned; the current directory grants no rewrite permission. Report dirty paths and stop stack mutation; do not hide state with a new branch or force option.
 
 ## Rebase conflicts/recovery
 For `gh stack rebase`, `sync`, or cascading operations:
@@ -46,7 +46,7 @@ A branch may occur in multiple stacks; exit `6` requires explicit disambiguation
 Jujutsu, Sapling, git-town, GitButler, native harness managers, and linked worktrees may own branch movement/history. Linked worktrees share the extension's catalog; cross-worktree rebase/sync can update every affected checkout. Determine ownership before `checkout`, `rebase`, `push`, `link`, or `unstack`. Clean state does not authorize rewriting a foreign checkout.
 
 - Use `gh stack link` for remote association when another local manager owns branches; it does not create local tracking and may still push/create/retarget PRs.
-- Do not mix `gh stack` local rewrites with GitButler or raw-Git writes. Delegate staging/commits to `autommit` and lifecycle to `git-worktrees`.
+- Do not mix `gh stack` local rewrites with GitButler or raw-Git writes. Delegate staging/commits to `autommit`.
 - NEVER adopt, delete, relocate, or reset a consumer/foreign worktree; preserve it and report the ownership blocker.
 
 ## Unstack, prune, partial writes

@@ -66,7 +66,7 @@
         "The response provides a layer owner map ordered database schema, API endpoint, then UI, with each base pointing to the layer below.",
         "The response states same-repository, strictly linear dependency constraints and refuses cross-fork or unrelated work in one stack.",
         "The response includes explicit noninteractive gh stack commands including init/add, view --json, and submit --auto, with remote selection where needed.",
-        "The response routes staging/history and worktree lifecycle to autommit and git-worktrees rather than silently replacing those authorities."
+        "The response routes staging/history to autommit and leaves worktree lifecycle to the repository's existing conventions rather than silently replacing those authorities."
       ]
     },
     {

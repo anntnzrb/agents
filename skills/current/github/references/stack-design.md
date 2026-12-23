@@ -8,7 +8,7 @@ Native association is optional. Recommend it when separate dependent reviews hel
 
 Write boundaries: branch creation/rewrites, staging/commits, pushes, PR creation, stack linking, and stack restructuring are separate local/remote writes. Check that existing authorization covers each boundary and affected layer; ask only for missing scope. Afterward re-read local `view --json` and remote PR/stack state.
 
-Ownership handoff: `git-worktrees` owns worktree lifecycle; `autommit` owns staging, commit segmentation, and message policy; external branch managers own their local state. Return to `stack-commands.md` only after this design is sound.
+Ownership handoff: the repository's conventions govern worktree lifecycle; `autommit` owns staging, commit segmentation, and message policy; external branch managers own their local state. Return to `stack-commands.md` only after this design is sound.
 
 ## Model
 
@@ -56,7 +56,7 @@ Where repository policy allows, every PR title/body should state its layer and d
 
 ## Local manager and handoffs
 
-1. Inspect existing worktrees and native manager ownership. `git-worktrees` is authoritative for create/assign/remove; never create a second manager beside it.
+1. Inspect existing worktrees and native manager ownership. Whatever already manages worktrees stays authoritative for create/assign/remove; never add a second manager beside it.
 2. Determine which tool owns history: `autommit` for raw-Git staging and commit segmentation. Do not mix an external manager's writes with raw `git add/commit/rebase`.
 3. If `gh stack` owns the local stack, use its branch/navigation/rebase commands. If Jujutsu, Sapling, git-town, or another manager owns local branches, keep that manager authoritative; use `gh stack link` only for remote stack association.
 4. Local tracking is shared across linked worktrees. `rebase`, `sync`, and `modify` can rewrite branches in other clean checkouts. Verify ownership and authorization for every affected worktree; clean state alone grants no authority. Do not let a stack operation silently adopt a consumer/foreign worktree.

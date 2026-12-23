@@ -20,8 +20,7 @@ archive`, `repo delete`, gist creation/edit/delete, org membership/settings, and
 Codespaces creation/deletion are writes. Require authorization and re-read after
 remote writes. Do not delete or archive as a discovery shortcut.
 
-**Adjacent handoff:** use `core.md` for target/auth/output rules; use `git-worktrees`
-for worktree lifecycle and
+**Adjacent handoff:** use `core.md` for target/auth/output rules and
 `collaboration.md` for issues/PRs/projects/labels.
 
 ## Repository and local context
@@ -38,7 +37,7 @@ status --repo [HOST/]OWNER/REPO` summarizes issues, PRs, and notifications for a
 repository; it is not a substitute for resource-specific JSON.
 
 - `gh repo clone OWNER/REPO [directory]` writes a local checkout. Do not overwrite a
-  directory or choose a worktree location when `git-worktrees` owns that lifecycle.
+  directory, and follow the repository's convention for worktree locations.
 - `gh repo fork` creates or configures a fork and may clone it; treat both remote and
   local effects as explicit writes.
 - `gh repo list OWNER` reads repositories with filters; ask for `--json` fields when

@@ -28,7 +28,7 @@ Discover fields with `--json` without a field list when installed options drift.
 - Required-check machine route: `gh pr checks NUMBER --repo OWNER/REPO --json ... --jq ...`. Separate pending, failed, skipped, successful; NEVER claim CI green from a human summary.
 - `gh pr view --json reviews,reviewDecision,statusCheckRollup,latestReviews` (fields available in installed CLI) exposes review/check state. If thread-level anchors or unresolved conversations matter, use the GitHub API reference and preserve file/line identity.
 - `gh pr diff --patch` remains a read.
-- `gh pr checkout` changes local branch/worktree state; route lifecycle decisions to `git-worktrees` and inspect current worktree ownership first.
+- `gh pr checkout` changes local branch/worktree state; inspect current worktree ownership first and follow the repository's worktree conventions.
 - Writes: `gh pr create`, `edit`, `close`, `reopen`, `comment`, `review`, `ready`, `lock`, `unlock`, `update-branch`, `merge`. Before execution, confirm base/head/repository, draft state, body, reviewers, and requested authorization.
 - `gh pr merge` is an ordinary PR path. Ordinary dependent chains need no extension and land bottom-up after their parents. Requested native stacks or known membership route to `stack-commands.md`, which owns merge scope and queue state.
 

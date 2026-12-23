@@ -15,7 +15,7 @@ Native stacks are generally available on github.com. Enterprise Server availabil
 
 Writes: `add` staging/commit, checkout/rebase/navigation, submit, sync, push, link, unstack, and merge change local or remote state. Honor existing authorization for the operation and every affected layer/worktree; ask only for missing scope. Afterward re-read local `view --json`, remote branch tips, PRs, and stack state.
 
-Handoff: complete `stack-design.md`; use `stack-troubleshooting.md` for failures. `git-worktrees` and `autommit` remain authorities for local lifecycle and staging/history.
+Handoff: complete `stack-design.md`; use `stack-troubleshooting.md` for failures. The repository's worktree conventions govern local lifecycle; `autommit` owns staging/history.
 
 ## Capability and target gate
 
@@ -73,7 +73,7 @@ GH_PROMPT_DISABLED=1 gh stack trunk
 - `init` records local tracking and can adopt/create explicit branches; default trunk is the repository default unless `--base` is set; it is not a remote write.
 - `add` creates/checks out a branch. Its `-A/-u/-m` staging/commit options are a write boundary owned by `autommit`; do not use them to bypass staging policy.
 - `view --json` is the canonical refresh before and after any stack operation; avoid default pager/human output in automation.
-- `checkout` may fetch a remote stack and change the active worktree. Route lifecycle and ownership through `git-worktrees`; never adopt a foreign/consumer worktree.
+- `checkout` may fetch a remote stack and change the active worktree. Check worktree ownership first; never adopt a foreign/consumer worktree.
 - Navigation changes local branch state. `switch` is interactive and is not an agent default.
 
 Git 2.36+ is required. From extension v0.2.0, linked worktrees share `<common-dir>/gh-stack` and recovery journals. Nonconflicting legacy catalogs migrate automatically with backups; conflicting definitions stop. Do not mix old and new writers in one clone or edit recovery journals.
