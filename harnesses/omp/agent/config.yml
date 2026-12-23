@@ -78,7 +78,7 @@ recap:
   enabled: true
 
 advisor:
-  enabled: true
+  enabled: false
 
 secrets:
   enabled: on
