@@ -315,4 +315,4 @@ providers:
 #   - RULER COLM 2024 (https://arxiv.org/abs/2404.06654)
 # - DeepSeek V4.1 Flash:
 #   - DeepSeek V4.1-Flash announcement, `deepseek-flash` model ID (https://api-docs.deepseek.com/news/news260910/)
-#   - 1M context / 384K max output, low/high/max thinking per
+#   - 1M context / 384K max output; low/high/max thinking (https://api-docs.deepseek.com/guides/thinking_mode)
