@@ -24,6 +24,14 @@ Actions:
 3. Inspect the current public RSC payload and official API response.
 4. Add offline legacy, current, and negative fixtures. After rotating credentials, validate one gated live command only.
 
+### Provider rows without a model slug
+
+Signal: `fetch` fails with `Missing sections in RSC payload: models, hosts, hostsModels; candidate_sizes={}`.
+
+Cause: the provider page and its endpoint manifest publish `model.release.slug` and a display `label`, but no `model.slug`. A release slug covers several effort variants, and labels do not match the API's names exactly, so an endpoint cannot be joined to one canonical model without guessing.
+
+Until the source publishes an identifier again, use `evaluation` and `eval-cost`, which do not need the provider page. Do not join endpoints by label. An existing snapshot still works as explicit historical input.
+
 ## 304, validator, or artifact-integrity failure
 
 Signals: `Upstream returned 304 but no cached payload is available`; validator mismatch against cached bytes; missing or tampered immutable artifact or manifest.

@@ -51,14 +51,14 @@ For dedicated benchmark comparisons, discover variants with `compare`, then read
 Filter and sort snapshot rows deterministically.
 
 ```bash
-uv run --script <skill-dir>/scripts/cli.py query --model claude-opus-4-7 --sort-by speed --order desc --limit 5
+uv run --script <skill-dir>/scripts/cli.py query --model claude-opus-5-6 --sort-by speed --order desc --limit 5
 ```
 
 ### qa
 Translate a natural-language question into query arguments.
 
 ```bash
-uv run --script <skill-dir>/scripts/cli.py qa "best provider for claude opus 4.7 by speed top 3"
+uv run --script <skill-dir>/scripts/cli.py qa "best provider for claude opus 5.6 by speed top 3"
 ```
 
 ### evaluation

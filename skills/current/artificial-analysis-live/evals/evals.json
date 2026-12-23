@@ -14,7 +14,7 @@
     },
     {
       "id": 2,
-      "prompt": "For model claude-opus-4-7, compare providers by speed and latency and include price_blended.",
+      "prompt": "For model claude-opus-5-6, compare providers by speed and latency and include price_blended.",
       "expected_output": "JSON rows sorted by speed with provider/model/price/speed/ttfc/e2e fields, separate endpoint pricing and model quality evidence, and comparison eligibility.",
       "files": [],
       "expectations": [

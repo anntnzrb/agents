@@ -20,7 +20,7 @@ This tool extracts data from the Artificial Analysis model catalog and provider 
 - [RPC mode](#rpc-mode-jsonl)
 - [Contracts and recovery](#contracts-and-recovery)
 - [Released additive contracts](#released-additive-contracts)
-- [Lightweight tests](#lightweight-tests)
+- [Offline checks](#offline-checks)
 
 Live `fetch` combines two required sources:
 
@@ -173,7 +173,7 @@ Check benchmark population, task count, repeat counts, test harness details, and
 
 ```bash
 # model across providers
-uv run --script <skill-dir>/scripts/cli.py query --model claude-opus-4-7 --sort-by price_blended --order asc --limit 10
+uv run --script <skill-dir>/scripts/cli.py query --model claude-opus-5-6 --sort-by price_blended --order asc --limit 10
 
 # provider view
 uv run --script <skill-dir>/scripts/cli.py query --provider deepinfra --sort-by intelligence --order desc --limit 20
@@ -185,7 +185,7 @@ Returns provider endpoint rows joined to canonical model metrics, including endp
 
 ```bash
 # model + metric inferred from question
-uv run --script <skill-dir>/scripts/cli.py qa "best provider for claude opus 4.7 by speed top 3"
+uv run --script <skill-dir>/scripts/cli.py qa "best provider for claude opus 5.6 by speed top 3"
 
 # provider + cheapest inferred
 uv run --script <skill-dir>/scripts/cli.py qa "cheapest deepinfra top 5"
@@ -252,8 +252,8 @@ printf '%s\n' \
   '{"id":"1","type":"ping"}' \
   '{"id":"2","type":"fetch","args":{"min_endpoints":700,"min_providers":40}}' \
   '{"id":"3","type":"stats","args":{"top":5}}' \
-  '{"id":"4","type":"query","args":{"model":"claude-opus-4-7","sort_by":"price_blended","order":"asc","limit":5}}' \
-  '{"id":"5","type":"qa","args":{"question":"best provider for claude opus 4.7 by speed top 3"}}' \
+  '{"id":"4","type":"query","args":{"model":"claude-opus-5-6","sort_by":"price_blended","order":"asc","limit":5}}' \
+  '{"id":"5","type":"qa","args":{"question":"best provider for claude opus 5.6 by speed top 3"}}' \
   | uv run --script <skill-dir>/scripts/cli.py --mode rpc
 ```
 
@@ -289,8 +289,9 @@ Raw source bytes are content addressed under `<cache>/artifacts/<sha256>.raw` al
 
 `filter_agent_models.py` reads canonical v2 `models` first, joins endpoint observations on `model_slug`, and emits diagnostics for missing joins. JSON and source artifacts preserve unknown fields. Markdown and TSV formats provide fixed named views. Public `evaluation` URLs require HTTPS and strip query parameters containing credentials. Use `--input` for deterministic local HTML or RSC replay.
 
-## Lightweight tests
+## Offline checks
 
 ```bash
-uv run --with pytest pytest -q tests
+uv run --script <skill-dir>/scripts/cli.py schema
+uv run --script <skill-dir>/scripts/cli.py diagnose --snapshot <temp-dir>/full-data.json
 ```
