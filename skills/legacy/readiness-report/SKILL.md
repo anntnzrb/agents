@@ -10,7 +10,7 @@ metadata:
 
 # Agent Readiness Report
 
-Evaluate how well a repository supports autonomous AI development by analyzing it across eight technical pillars and five maturity levels.
+Evaluate how well a repository supports autonomous AI development by analyzing it across nine technical pillars and five maturity levels.
 
 ## Quick Start
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 """Repository Readiness Analyzer
 
-Analyzes a repository across eight technical pillars to determine
+Analyzes a repository across nine technical pillars to determine
 agent readiness. Outputs a JSON file with detailed criteria evaluation.
 
 Usage:
