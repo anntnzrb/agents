@@ -15,6 +15,8 @@ from .contracts import (
 from .diagnostics import make_diagnostic
 from .extraction import ParsedDocument, extract_artifact
 
+OVERALL_WEIGHTS_KEY = "_overall_weights"
+
 
 @dataclass(frozen=True, slots=True)
 class ParsedReleaseAssets:
@@ -29,6 +31,7 @@ class ParsedReleaseAssets:
     artifacts: dict[str, RawArtifact]
     diagnostics: list[Diagnostic] = field(default_factory=list)
     raw_fields: dict[str, object] = field(default_factory=dict)
+    overall_weights: dict[str, float] = field(default_factory=dict)
 
 
 def parse_release_assets(
@@ -59,6 +62,7 @@ def parse_release_assets(
         table_doc, "model", table
     )
     categories = _category_map(category_doc.root, category)
+    overall_weights = _overall_weights(category_doc.root, categories)
     cost_rows: list[dict[str, object]] = []
     cost_headers: list[str] = []
     cost_unknown: dict[str, object] = {}
@@ -149,6 +153,7 @@ def parse_release_assets(
         artifacts,
         diagnostics,
         raw_fields,
+        overall_weights,
     )
 
 
@@ -212,6 +217,8 @@ def _category_map(root: object, artifact: RawArtifact) -> dict[str, list[str]]:
     result: dict[str, list[str]] = {}
     for raw_label, task_values in root.items():
         label = str(raw_label)
+        if label == OVERALL_WEIGHTS_KEY:
+            continue
         if not is_sequence(task_values):
             raise_expected(
                 "MALFORMED_PAYLOAD",
@@ -230,6 +237,30 @@ def _category_map(root: object, artifact: RawArtifact) -> dict[str, list[str]]:
             {"source_url": artifact.source_url},
         )
     return result
+
+
+def _overall_weights(
+    root: object, categories: dict[str, list[str]]
+) -> dict[str, float]:
+    """Return the weights a release publishes; unlisted categories count once."""
+    published = root.get(OVERALL_WEIGHTS_KEY) if is_mapping(root) else None
+    if not is_mapping(published):
+        return {}
+    weights: dict[str, float] = {}
+    for label, value in published.items():
+        if (
+            str(label) not in categories
+            or not isinstance(value, (int, float))
+            or isinstance(value, bool)
+            or not 0 < value < float("inf")
+        ):
+            raise_expected(
+                "SCHEMA_DRIFT",
+                "Overall weights must be positive numbers for known categories.",
+                {"category": str(label), "weight": str(value)},
+            )
+        weights[str(label)] = float(value)
+    return weights
 
 
 def parse_release_list(document: object) -> list[dict[str, object]]:

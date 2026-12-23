@@ -1,4 +1,5 @@
 # Copyright (c) 2026
+import json
 import tempfile
 import unittest
 from hashlib import sha256
@@ -448,6 +449,70 @@ class LiveBenchFixtures(unittest.TestCase):
             "category": "https://livebench.ai/categories_{release}.json",
             "cost": "https://livebench.ai/cost_{release}.csv",
         }
+
+    def test_27_two_generation_bundle_plans_and_weights_current_release(self) -> None:
+        bundle = (
+            'const ids=["20261014","20261216"],all=[...["2026-01-08","2026-06-25"]'
+            '.map(e=>({id:e,gen:"v1"})),...ids.map(e=>({id:e,gen:"v2"}))];'
+            'const r="./v1";fetch(`${r}/table_${a}.csv`).then(e=>{if(!e.ok)'
+            "throw new Error(`table_${a}.csv failed`)});"
+            "fetch(`${r}/categories_${a}.json`);fetch(`${r}/cost_${a}.csv`);"
+            "const d=`./data/${e}`;fetch(`${d}/table.csv`);"
+        )
+        base = "https://livebench.ai/data/20261216"
+        with tempfile.TemporaryDirectory() as directory:
+            context = load_context(
+                release_selector="latest",
+                snapshot=None,
+                cache_dir=Path(directory),
+                allow_stale=False,
+                timeout=1,
+                opener=QueueOpener(
+                    Response(
+                        '<script src="/static/js/main.js"></script>',
+                        final_url="https://livebench.ai/",
+                    ),
+                    Response(
+                        bundle, final_url="https://livebench.ai/static/js/main.js"
+                    ),
+                    Response(
+                        "model,agentic,coding\nmodel-a,80,50\n",
+                        headers={"Content-Type": "text/csv"},
+                        final_url=f"{base}/table.csv",
+                    ),
+                    Response(
+                        json.dumps(
+                            {
+                                "Agentic": ["agentic"],
+                                "Coding": ["coding"],
+                                "_overall_weights": {"Agentic": 2.0},
+                            }
+                        ),
+                        headers={"Content-Type": "application/json"},
+                        final_url=f"{base}/categories.json",
+                    ),
+                    Response(
+                        "model,agentic,nq_agentic,coding,nq_coding\nmodel-a,6,2,1,5\n",
+                        headers={"Content-Type": "text/csv"},
+                        final_url=f"{base}/cost.csv",
+                    ),
+                ),
+            )
+        assert [entry["id"] for entry in context.discovery.releases] == [
+            "2026-01-08",
+            "2026-06-25",
+            "2026-10-14",
+            "2026-12-16",
+        ]
+        archived = _as_dict(context.discovery.releases[1]["assets"])
+        assert archived["table"] == "https://livebench.ai/v1/table_2026_06_25.csv"
+        assert context.release.release_id == "2026-12-16"
+        row = context.rows[0]
+        assert list(_as_dict(row["categories"])) == ["agentic", "coding"]
+        assert _as_dict(row["overall"])["normalized_value"] == pytest.approx(70.0)
+        derived = _as_dict(_as_dict(row["cost"])["derived"])
+        selected = _as_dict(derived["selected_scope"])
+        assert selected["normalized_value"] == pytest.approx(7 / 7 / 70 * 100)
 
     def test_27_broken_release_asset_has_no_older_release_fallback(self) -> None:
         with pytest.raises(SkillError) as raised:

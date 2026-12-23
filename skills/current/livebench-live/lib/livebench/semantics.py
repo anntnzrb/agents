@@ -8,9 +8,14 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
 
 OVERALL_FORMULA = "mean_of_category_averages"
+WEIGHTED_OVERALL_FORMULA = "weighted_mean_of_category_averages"
 CATEGORY_FORMULA = "mean_available_subtask_values"
 COST_FORMULA = "(sum cost / sum questions / selected score) * 100"
 OVERALL_DEFINITION = "Overall — mean of category averages"
+WEIGHTED_OVERALL_DEFINITION = (
+    "Overall: weighted mean of the categories that have a score, "
+    "with weights published by the release"
+)
 
 # This registry is keyed by semantic signals, never by today's
 # release/category/model names.
@@ -72,14 +77,28 @@ def derive_mean(
     *,
     formula: str,
     definition_source_path: str | None,
+    weights: Mapping[str, float] | None = None,
 ) -> dict[str, object]:
-    """Derive mean for the LiveBench adapter."""
+    """Derive a mean; ``weights`` maps input paths and defaults to one each."""
     usable = [
         (path, value)
         for path, value in values
         if value.get("normalized_value") is not None
     ]
-    normalized = mean_available(value["normalized_value"] for _, value in usable)
+    if weights:
+        numbers = [
+            (float(number), weights.get(path, 1.0))
+            for path, value in usable
+            if isinstance(number := value["normalized_value"], (int, float))
+        ]
+        total = sum(weight for _, weight in numbers)
+        normalized = (
+            sum(number * weight for number, weight in numbers) / total
+            if numbers
+            else None
+        )
+    else:
+        normalized = mean_available(value["normalized_value"] for _, value in usable)
     return {
         "raw_value": normalized,
         "normalized_value": normalized,
@@ -94,6 +113,11 @@ def derive_mean(
             "formula": formula,
             "input_paths": [path for path, _ in usable],
             "definition_source_path": definition_source_path,
+            **(
+                {"weights": {path: weights.get(path, 1.0) for path, _ in usable}}
+                if weights
+                else {}
+            ),
         },
         "comparison_eligibility": "eligible" if normalized is not None else "blocked",
     }
@@ -138,8 +162,8 @@ def derive_selected_cost(
                 "score": selected_score,
             },
         }
-    weighted_cost = sum((cost * questions for _, cost, questions in costs), Decimal(0))
-    result = (weighted_cost / total_questions / score) * Decimal(100)
+    total_cost = sum((cost for _, cost, _ in costs), Decimal(0))
+    result = (total_cost / total_questions / score) * Decimal(100)
     return {
         "raw_value": str(result),
         "normalized_value": float(result),

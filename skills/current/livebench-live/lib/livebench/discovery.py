@@ -27,6 +27,13 @@ if TYPE_CHECKING:
 
 APP_URL = "https://livebench.ai/"
 _DATE_RE = re.compile(r"(?<!\d)(20\d{2}-\d{2}-\d{2})(?!\d)")
+# The selector maps its archive dates into objects: ["2024-06-24",...].map(
+_MAPPED_LIST_RE = re.compile(
+    r"\[((?:\"20\d{2}-\d{2}-\d{2}\",?)+)\]\.map\(",
+)
+# Newer releases are compact dates in their own array: =["20261014",...]
+_COMPACT_LIST_RE = re.compile(r"=\[((?:\"20\d{6}\",?)+)\]")
+_DIRECTORY_BASE_RE = re.compile(r"\./data/\$\{")
 _SCRIPT_RE = re.compile(
     r"<script[^>]+src=[\"']([^\"']+\.js(?:\?[^\"']*)?)[\"']", re.IGNORECASE
 )
@@ -103,6 +110,7 @@ def discover_releases(
     )
     bundle = fetch_target(bundle_target, store, timeout=timeout, opener=opener)
     source = bundle.body.decode("utf-8", errors="replace")
+    dated_ids = _dated_directory_ids(source)
     release_ids = _release_ids(source)
     if not release_ids:
         raise_expected(
@@ -118,6 +126,7 @@ def discover_releases(
             {"attempted_url": bundle_url, "templates": templates},
         )
     releases = [_release_entry(identifier, templates) for identifier in release_ids]
+    releases.extend(_directory_entry(identifier) for identifier in dated_ids)
     warning = make_diagnostic(
         "RELEASE_DISCOVERY_LIMITED",
         (
@@ -131,7 +140,7 @@ def discover_releases(
     )
     return ReleaseDiscovery(
         releases,
-        release_ids[-1],
+        str(releases[-1]["id"]),
         bundle_url,
         bundle.sha256,
         bundle.observed_at,
@@ -214,7 +223,33 @@ def _discover_snapshot(path: Path) -> ReleaseDiscovery:
     )
 
 
+def _dated_directory_ids(bundle: str) -> list[str]:
+    """Return compact release IDs served as ``data/<YYYYMMDD>/`` directories."""
+    if not (_DIRECTORY_BASE_RE.search(bundle) and "/table.csv" in bundle):
+        return []
+    match = _COMPACT_LIST_RE.search(bundle)
+    return re.findall(r"\d{8}", match.group(1)) if match else []
+
+
+def _directory_entry(identifier: str) -> dict[str, object]:
+    date = f"{identifier[:4]}-{identifier[4:6]}-{identifier[6:]}"
+    base = urljoin(APP_URL, f"data/{identifier}/")
+    return {
+        "id": date,
+        "date": date,
+        "assets": {
+            "table": f"{base}table.csv",
+            "category": f"{base}categories.json",
+            "cost": f"{base}cost.csv",
+        },
+    }
+
+
 def _release_ids(bundle: str) -> list[str]:
+    # An array mapped straight into release objects is the archive selector.
+    mapped = _MAPPED_LIST_RE.search(bundle)
+    if mapped:
+        return _DATE_RE.findall(mapped.group(1))
     # Prefer an array assigned to the selector's "last entry" expression.
     # Minified bundles often contain model metadata arrays with dates too;
     # those are not release IDs and must not win merely because they occur
@@ -277,7 +312,9 @@ def _asset_templates(bundle: str, base_url: str) -> dict[str, str]:
         matches = list(re.finditer(pattern, bundle))
         if not matches:
             continue
-        literal = matches[-1].group(0)
+        # Error messages repeat the bare filename; prefer the requested path.
+        paths = [match for match in matches if "/" in match.group(0)]
+        literal = _resolve_base(bundle, (paths or matches)[-1])
         normalized = re.sub(
             release_fragment,
             "{release}",
@@ -285,6 +322,19 @@ def _asset_templates(bundle: str, base_url: str) -> dict[str, str]:
         )
         result[kind] = urljoin(base_url, normalized)
     return result
+
+
+def _resolve_base(bundle: str, match: re.Match[str]) -> str:
+    """Replace a leading ``${name}/`` with the nearest earlier string assignment."""
+    literal = match.group(0)
+    prefix = re.match(r"\$\{([A-Za-z_$][A-Za-z0-9_$]*)\}/", literal)
+    if prefix is None:
+        return literal
+    assignment = re.compile(rf"""\b{re.escape(prefix.group(1))}=["']([^"']+)["']""")
+    earlier = list(assignment.finditer(bundle, 0, match.start()))
+    if not earlier:
+        return literal
+    return f"{earlier[-1].group(1).rstrip('/')}/{literal[prefix.end() :]}"
 
 
 def _release_entry(

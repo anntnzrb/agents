@@ -24,12 +24,18 @@ from .diagnostics import diagnostics_dict, make_diagnostic
 from .discovery import APP_URL, ReleaseDiscovery, discover_releases
 from .identity import canonical_token, category_id, model_id, subtask_id, variant_id
 from .normalization import numeric_value
-from .parsing import ParsedReleaseAssets, parse_release_assets
+from .parsing import (
+    OVERALL_WEIGHTS_KEY,
+    ParsedReleaseAssets,
+    parse_release_assets,
+)
 from .release import plan_targets, resolve_release
 from .semantics import (
     CATEGORY_FORMULA,
     OVERALL_DEFINITION,
     OVERALL_FORMULA,
+    WEIGHTED_OVERALL_DEFINITION,
+    WEIGHTED_OVERALL_FORMULA,
     derive_mean,
     derive_selected_cost,
 )
@@ -163,7 +169,7 @@ def load_context(  # noqa: PLR0913
     return ReleaseContext(discovery, release, parsed, rows, catalog, diagnostics)
 
 
-def normalize_rows(  # noqa: PLR0915
+def normalize_rows(  # noqa: C901, PLR0915
     parsed: ParsedReleaseAssets, release: ResolvedRelease
 ) -> list[dict[str, object]]:
     """Normalize rows for the LiveBench adapter."""
@@ -188,6 +194,7 @@ def normalize_rows(  # noqa: PLR0915
         used_category_keys: set[str] = set()
         subtasks: list[dict[str, object]] = []
         all_category_values: list[tuple[str, Mapping[str, object]]] = []
+        category_weights: dict[str, float] = {}
         for raw_label, task_keys in parsed.categories.items():
             cat_key = canonical_token(raw_label)
             if cat_key in used_category_keys:
@@ -239,7 +246,10 @@ def normalize_rows(  # noqa: PLR0915
                 "subtask_keys": cat_tasks,
                 "source_path": f"category_map[{raw_label!r}]",
             }
-            all_category_values.append((f"categories.{cat_key}.score", category_score))
+            category_path = f"categories.{cat_key}.score"
+            all_category_values.append((category_path, category_score))
+            if raw_label in parsed.overall_weights:
+                category_weights[category_path] = parsed.overall_weights[raw_label]
         metadata_columns = {
             "model",
             "provider",
@@ -275,10 +285,15 @@ def normalize_rows(  # noqa: PLR0915
             )
         overall = derive_mean(
             all_category_values,
-            formula=OVERALL_FORMULA,
-            definition_source_path="ui:Overall — mean of category averages",
+            formula=WEIGHTED_OVERALL_FORMULA if category_weights else OVERALL_FORMULA,
+            definition_source_path=(
+                f"category_map[{OVERALL_WEIGHTS_KEY!r}]"
+                if category_weights
+                else "ui:Overall — mean of category averages"
+            ),
+            weights=category_weights,
         )
-        overall["definition"] = OVERALL_DEFINITION
+        overall["definition"] = _overall_definition(parsed)
         overall["metric_id"] = "livebench:overall"
         cost_source = cost_by_identity.get((slug, provider, variant))
         if cost_source is None:
@@ -339,6 +354,10 @@ def normalize_rows(  # noqa: PLR0915
         }
         rows.append(record)
     return rows
+
+
+def _overall_definition(parsed: ParsedReleaseAssets) -> str:
+    return WEIGHTED_OVERALL_DEFINITION if parsed.overall_weights else OVERALL_DEFINITION
 
 
 def normalize_cost(
@@ -602,7 +621,7 @@ def _build_projection_scope(
         "source": "livebench",
         "release": context.release.as_dict(),
         "model_variant": None,
-        "score_definition": OVERALL_DEFINITION,
+        "score_definition": _overall_definition(context.parsed),
         "task_count": task_count_val,
         "task_count_population": task_count_pop,
         "task_count_kind": task_count_kind,
