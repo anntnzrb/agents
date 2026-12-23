@@ -17,7 +17,7 @@ metadata:
 1. **CLI**: Verify with `command -v nlm`; if absent, ask how user wants to install it.
 2. **Auth**
    - Do not rely on parent-shell environment alone. Auth may be in `~/.nlm/env`, CLI/browser state, `NLM_AUTH_TOKEN`, or `NLM_COOKIES`.
-   - `.env.example`: tracked template for local use or `~/.nlm/env`.
+   - Auth variables are documented in `reference.md`; use `~/.nlm/env` or process environment.
    - Prove auth with a real command, e.g. `nlm list`, not environment inspection alone.
    - If auth is missing, run `nlm auth --all --notebooks`.
    - If profiles are locked: `NLM_USE_ORIGINAL_PROFILE=1 nlm auth --all --notebooks --debug`.
@@ -39,7 +39,6 @@ nlm chat <notebook-id>
 
 ## Environment
 
-- Tracked template: `.env.example`.
 - Common vars: `NLM_AUTH_TOKEN`, `NLM_COOKIES`, `NLM_BROWSER_PROFILE`, `NLM_USE_ORIGINAL_PROFILE=1`.
 - If `~/.nlm/env` is already used, keep it as the active auth file; template is mainly a portable key list.
 

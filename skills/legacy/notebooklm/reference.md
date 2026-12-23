@@ -106,7 +106,7 @@ nlm add <notebook-id> file.xml -mime="text/xml"
 
 ## Environment variables
 
-Tracked template: `.env.example`
+There is no skill-local `.env.example` template; keep auth variables in `~/.nlm/env` or the process environment.
 
 ```bash
 NLM_AUTH_TOKEN
