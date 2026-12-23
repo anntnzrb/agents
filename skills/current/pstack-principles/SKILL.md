@@ -11,7 +11,7 @@ Twenty-four engineering principles from pstack (Lauren Tan, MIT). One bundled sk
 **Rules of use:**
 
 - Match the task to rows whose When column fits. Read the referenced file in full before applying. Applying from the index line alone is not allowed.
-- When you report, name each principle that shaped a decision and the specific choice it changed. A citation with no decision behind it means you skipped the leaf file.
+- When you report, explain a decision only when the reader needs the reason for it.
 - If principles conflict, the smaller change wins unless a verification principle says otherwise.
 - Ported from https://github.com/cursor/plugins/tree/main/pstack (MIT). Cross-references point to local files.
 
