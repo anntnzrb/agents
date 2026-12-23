@@ -10,7 +10,7 @@ metadata:
 
 # Jupyter Notebook Skill
 
-Claude Code can execute, inspect, and manage Jupyter notebooks directly, avoiding CLI/browser context switching.
+Notebooks can be executed, inspected, and managed directly, avoiding CLI/browser context switching.
 
 ## Workflow
 
