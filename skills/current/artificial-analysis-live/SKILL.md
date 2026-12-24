@@ -1,6 +1,6 @@
 ---
 name: artificial-analysis-live
-description: "Use when querying Artificial Analysis or comparing AI model speed, latency, throughput, or provider token pricing."
+description: "Use when querying Artificial Analysis for AI model benchmark scores, which metric measures a skill, speed, latency, or provider token pricing."
 license: AGPL-3.0-or-later
 compatibility: Requires `uv` and network access.
 metadata:
@@ -32,6 +32,15 @@ NEVER copy `.env.example` into the skill directory or generated tool home. Keep 
 uv run --script <skill-dir>/scripts/cli.py fetch
 ```
 
+## Benchmark metrics
+
+- Answer "which metric measures X" with `catalog --search "<words>"`. It covers every evaluation that Artificial Analysis lists. Report each match's `limits`, and say when a match is only an inference.
+- Answer "what does this model score" with `metrics --select "<release>:<effort>"`. It returns every number in the full model catalog for each variant and lists the unpublished ones in `missing`. Add `--metric <key>` to narrow it.
+- Read subscores, such as HealthBench themes, with `evaluation <url>`. Its `tables` list names every table on the page; pick another one with `--table <index>`.
+- NEVER report that a metric does not exist until `catalog --search` and the page's `tables` list both lack it.
+- When `catalog` reports `drift`, say that those evaluations or keys have no reviewed description.
+- These commands read public pages and need no API key.
+
 ## Model and effort comparisons
 
 - Translate natural language comparisons into repeatable `compare --select` selectors. Use `qa` only for questions about a single model or provider.
@@ -40,7 +49,7 @@ uv run --script <skill-dir>/scripts/cli.py fetch
 - Report resolved model names, efforts, source timestamp, and available variants. Output labeled "All" represents all variants present in the fetched snapshot.
 - Rely on published release and effort metadata. Do not assume maximum effort for a bare model slug. Do not assume non-reasoning mode when effort metadata is missing.
 - Resolve ambiguous model families or requested effort levels before running comparisons. MUST NOT omit a requested variant silently.
-- Preserve newly published fields without assuming units or equivalence. Free API snapshots contain indices, prices, and performance, not individual benchmark scores. Use `evaluation` for page scores.
+- Preserve newly published fields without assuming units or equivalence. Free API snapshots contain indices, prices, and performance, not individual benchmark scores. Use `metrics` or `evaluation` for those.
 - Use `eval-cost` for per-variant evaluation cost. It returns AA's published total when the page has one and a derived estimate otherwise; report `total_cost_status`. Supply the metric, total attempts, and optionally a pricing snapshot. Label the full-cache assumption and preserve provenance; AA uses measured cache-hit rates for its own costs.
 - For dedicated benchmark pages, use `evaluation` and match rows against canonical model slugs. Store benchmark scores in a separate table scoped to that source. Do not join rows solely by display name. Do not substitute alternative effort levels when a benchmark page omits one.
 - Report the Intelligence Index version recorded in the API envelope. Report other benchmark versions only when published by their source.
@@ -68,5 +77,5 @@ uv run --script <skill-dir>/scripts/cli.py fetch
 | Command routing and RPC | [references/command-routing.md](references/command-routing.md) | Choosing CLI commands, running RPC mode, or configuring cache and fallback behavior |
 | Full CLI reference and flags | [references/cli.md](references/cli.md) | Detailed command syntax, options, and full flag definitions |
 | JSON output contract and schemas | [references/output-contract.md](references/output-contract.md) | Consuming JSON envelopes, evidence fields, or freshness statuses |
-| Dedicated evaluation pages | [references/evaluation-pages.md](references/evaluation-pages.md) | Running `evaluation` or replaying standalone benchmark pages |
+| Evaluation pages and the metric catalog | [references/evaluation-pages.md](references/evaluation-pages.md) | Running `catalog`, `metrics`, or `evaluation` |
 | Troubleshooting and recovery | [references/troubleshooting.md](references/troubleshooting.md) | Resolving fetch, credential, cache, integrity, or parsing failures |

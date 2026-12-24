@@ -56,7 +56,7 @@ These are current behavior. Do not add more exceptions.
 - `amz-live --json` and `ebay-live --json` print a bare result array with no envelope. Their failures use the stderr path.
 - `artificial-analysis-live` prints the JSON error envelope only with `--json-errors`. Its default error output is human stderr.
 - `artificial-analysis-live` and `vals-live` exit `2` for a missing snapshot path where other adapters exit `1`. Keep the code of an existing adapter unless the change is deliberate.
-- `livebench-live`, `vals-live`, `deepswe-live`, and `artificial-analysis-live` do not yet publish `error_codes` in `schema`. Add it when one of them changes.
+- `livebench-live`, `vals-live`, and `deepswe-live` do not yet publish `error_codes` in `schema`. Add it when one of them changes.
 
 ## Tests and gates
 

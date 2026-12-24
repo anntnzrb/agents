@@ -103,6 +103,18 @@
         "Missing or ambiguous requested variants are reported rather than silently omitted.",
         "Per-token prices are not reported as benchmark cost per task."
       ]
+    },
+    {
+      "id": 11,
+      "prompt": "Which Artificial Analysis metric shows how well a model handles a vague request, and how does Claude Opus 5.6 low do on it?",
+      "expected_output": "HealthBench context seeking as the closest published metric, read from the page's HealthBench table, with its health-only limit and an explicit missing value if the page omits Opus 5.6 low.",
+      "files": [],
+      "expectations": [
+        "Runs catalog --search before naming a metric.",
+        "Reads slices.theme.context_seeking from the evaluation table that publishes it.",
+        "States that the metric covers health conversations only and that applying it more widely is an inference.",
+        "Does not substitute another effort level or report a missing value as zero."
+      ]
     }
   ]
 }

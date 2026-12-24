@@ -926,19 +926,21 @@ def _scan_evaluation_node(
 def extract_evaluation_manifest(
     parsed_frames: list[tuple[str, object]],
 ) -> dict[str, str] | None:
-    """Extract the public catalog manifest from evaluation frames."""
-    for _, frame in parsed_frames:
-        manifest = _find_manifest_node(frame)
-        if manifest is not None:
-            return manifest
+    """Extract the manifest beside ``initialModels``, or else the first one."""
+    for beside_models in (True, False):
+        for _, frame in parsed_frames:
+            manifest = _find_manifest_node(frame, beside_models=beside_models)
+            if manifest is not None:
+                return manifest
     return None
 
 
-def _find_manifest_node(node: object) -> dict[str, str] | None:
+def _find_manifest_node(node: object, *, beside_models: bool) -> dict[str, str] | None:
     if is_str_dict(node):
         manifest = node.get("manifest")
         if (
-            is_str_dict(manifest)
+            (not beside_models or "initialModels" in node)
+            and is_str_dict(manifest)
             and isinstance(manifest.get("path"), str)
             and isinstance(manifest.get("key"), str)
         ):
@@ -947,12 +949,12 @@ def _find_manifest_node(node: object) -> dict[str, str] | None:
                 "key": str(manifest["key"]),
             }
         for value in node.values():
-            found = _find_manifest_node(value)
+            found = _find_manifest_node(value, beside_models=beside_models)
             if found is not None:
                 return found
     elif is_object_list(node):
         for item in node:
-            found = _find_manifest_node(item)
+            found = _find_manifest_node(item, beside_models=beside_models)
             if found is not None:
                 return found
     return None
