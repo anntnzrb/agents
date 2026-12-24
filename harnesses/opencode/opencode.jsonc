@@ -18,6 +18,13 @@
         "apiKey": "keyless",
       },
     },
+    // Runs the installed Claude Code. Connect once per machine: `opencode auth login claude-agent`.
+    "claude-agent": {
+      "settings": {
+        "baseURL": "${CLIPROXY_CLIENT_ORIGIN}",
+        "authToken": "keyless",
+      },
+    },
   },
 
   "agents": {
