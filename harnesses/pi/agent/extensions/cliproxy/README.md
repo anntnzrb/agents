@@ -55,6 +55,8 @@ shipped catalog, which already authors them per model:
 - Only `openai-completions` models contribute compatibility metadata for Chat Completions requests.
   Models advertised with an Anthropic endpoint use `anthropic-messages` at the gateway origin instead,
   without Chat Completions compatibility flags. This preserves Claude thinking blocks and signatures.
+- Unprefixed models owned by `openai` use `openai-responses`, which replays encrypted reasoning
+  between turns. Prefixed pools stay on Chat Completions.
 - Thinking levels come from the gateway's effort list when it publishes one (see discovery). Without
   one, the shipped catalog's `thinkingLevelMap` applies, then the models.dev `reasoning_options`
   effort list for models newer than the shipped catalog.

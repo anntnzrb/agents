@@ -174,7 +174,7 @@ test("startup rejects catalogs from another endpoint, expired catalogs, and malf
       ["malformed", { ...cache, models: [null] }],
       ["input", { ...cache, models: [{ ...cache.models[0], input: null }] }],
       ["cost", { ...cache, models: [{ ...cache.models[0], cost: {} }] }],
-      ["foreign-api", { ...cache, models: [{ ...cache.models[0], api: "openai-responses" }] }],
+      ["foreign-api", { ...cache, models: [{ ...cache.models[0], api: "google-generative-ai" }] }],
     ] as const) {
       await writeFile(cacheFile, JSON.stringify(invalid));
       const next = await loadProvider(`invalid-${label}`);
@@ -329,12 +329,13 @@ test("zero catalog limits cannot poison the startup cache for every gateway mode
   });
 });
 
-test("Claude models the gateway serves natively use Anthropic Messages at the origin", async () => {
+test("native Claude and OpenAI pool models use their own protocols", async () => {
   await withGateway(async (gateway) => {
     gateway.models = [
       { id: "claude-opus-5-5", supported_endpoint_types: ["anthropic", "openai"] },
       { id: "claude-opus-5-5-high", supported_endpoint_types: ["openai"] },
-      { id: "gpt-6.1-sol" },
+      { id: "gpt-6.1-sol", owned_by: "openai" },
+      { id: "devin/gpt-6-1-sol", owned_by: "openai" },
     ];
     const models = (await (await loadProvider("routing")).refreshModels!(context(true))) as ChatModel[];
     const byId = new Map(models.map((model) => [model.id, model]));
@@ -343,7 +344,11 @@ test("Claude models the gateway serves natively use Anthropic Messages at the or
     expect(byId.get("claude-opus-5-5")?.baseUrl).not.toMatch(/\/v1$/);
     expect(byId.get("claude-opus-5-5")?.compat).toBeUndefined();
     expect(byId.get("claude-opus-5-5-high")?.api).toBeUndefined();
-    expect(byId.get("gpt-6.1-sol")?.api).toBeUndefined();
+    expect(byId.get("gpt-6.1-sol")?.api).toBe("openai-responses");
     expect(byId.get("gpt-6.1-sol")?.baseUrl).toBeUndefined();
+    expect(byId.get("gpt-6.1-sol")?.compat).toBeUndefined();
+    expect(byId.get("devin/gpt-6-1-sol")?.api).toBeUndefined();
+    const restarted = await loadProvider("routing-restart");
+    expect(restarted.models?.find((model) => model.id === "gpt-6.1-sol")?.api).toBe("openai-responses");
   });
 });

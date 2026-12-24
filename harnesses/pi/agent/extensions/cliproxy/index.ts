@@ -37,7 +37,7 @@ const MISSING_MODEL_RETRY_MS = 60 * 60 * 1000;
 const CATALOG_VERSION = 2;
 // Pi asks for the model list as soon as it starts; RPC clients such as Paseo read it before
 // discovery can finish. The last discovered catalog is cached so that first read is complete.
-const MODELS_CACHE_VERSION = 3;
+const MODELS_CACHE_VERSION = 4;
 const MODELS_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 // A model absent from this many consecutive listings is dropped; fewer is a transient gap.
 const MISSING_LISTINGS_BEFORE_DROP = 3;
@@ -170,7 +170,7 @@ async function readModelsCache(): Promise<ChatModelConfig[]> {
 					.every((cost) => Number.isFinite(cost) && cost >= 0) &&
 				Number.isFinite(model.contextWindow) && model.contextWindow > 0 &&
 				Number.isFinite(model.maxTokens) && model.maxTokens > 0 &&
-				(model.api === undefined || model.api === "anthropic-messages") &&
+				(model.api === undefined || model.api === "anthropic-messages" || model.api === "openai-responses") &&
 				(model.api === "anthropic-messages" ? model.baseUrl === GATEWAY_ORIGIN : model.baseUrl === undefined)
 			)
 		) return [];
@@ -355,6 +355,9 @@ function toModel(
 		// reasoning replay needs. The gateway marks the Claude models /v1/messages serves natively;
 		// Pi's Anthropic transport appends /v1/messages to the origin itself.
 		...(anthropic ? { api: "anthropic-messages", baseUrl: GATEWAY_ORIGIN, compat: undefined } : {}),
+		// Chat Completions cannot carry encrypted reasoning between turns; Responses replays it.
+		// Only the gateway's own OpenAI pool qualifies: prefixed pools translate to other upstreams.
+		...(ownedBy === "openai" && !id.includes("/") ? { api: "openai-responses", compat: undefined } : {}),
 	};
 }
 
