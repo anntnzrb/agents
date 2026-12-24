@@ -11,6 +11,7 @@ import math
 import os
 import re
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
@@ -20,6 +21,16 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
     from typing import NoReturn, TextIO
 
+from .catalog import (
+    EVALUATIONS_URL,
+    MODELS_URL,
+    catalog_metric_keys,
+    describe_catalog,
+    load_guide,
+    read_evaluation_index,
+    select_metrics,
+    unknown_fields,
+)
 from .comparison import compare_models
 from .contracts import (
     as_dict,
@@ -57,10 +68,12 @@ from .fetch_results import (
 )
 from .overlap import overlap_metadata
 from .requests import (
+    CATALOG_OPTIONS,
     DEFAULT_OUTPUT_ENDPOINTS,
     DEFAULT_OUTPUT_JSON,
     DEFAULT_OUTPUT_URL,
     EVALUATION_OPTIONS,
+    METRICS_OPTIONS,
     QA_OPTIONS,
     QUERY_OPTIONS,
     STATS_OPTIONS,
@@ -103,6 +116,7 @@ from .rsc import (
     snapshot_slugs,
     write_outputs,
 )
+from .tables import extract_evaluation_tables, largest_model_table
 
 
 class _Subparsers(Protocol):
@@ -114,6 +128,18 @@ PROTOCOL_VERSION = "1"
 DEFAULT_SNAPSHOT_MAX_AGE = timedelta(hours=24)
 MIN_QUOTED_VALUE_LENGTH = 2
 SCHEMA_V2 = 2
+DEEP_WORKERS = 4
+ERROR_CODES = (
+    "extraction_error",
+    "internal_error",
+    "invalid_args",
+    "invalid_json",
+    "invalid_request",
+    "io_error",
+    "missing_command",
+    "unknown_command",
+    "usage_error",
+)
 NOT_MODIFIED = 304
 
 
@@ -276,6 +302,8 @@ def build_parser() -> argparse.ArgumentParser:
     _add_diagnose_parser(subparsers)
     _add_evaluation_parser(subparsers)
     _add_eval_cost_parser(subparsers)
+    _add_metrics_parser(subparsers)
+    _add_catalog_parser(subparsers)
     _add_query_parser(subparsers)
     _add_qa_parser(subparsers)
     _add_compare_parser(subparsers)
@@ -366,6 +394,36 @@ def _add_eval_cost_parser(subparsers: _Subparsers) -> None:
     parser.set_defaults(handler=_handle_eval_cost)
 
 
+def _add_metrics_parser(subparsers: _Subparsers) -> None:
+    parser = subparsers.add_parser(
+        "metrics", help="Show every catalog metric for selected model variants."
+    )
+    _ = parser.add_argument(
+        "--select",
+        action="append",
+        required=True,
+        help="Repeatable selector: 'release' or 'release:effort1,effort2,...'",
+    )
+    _ = parser.add_argument(
+        "--metric",
+        action="append",
+        default=[],
+        help="Repeatable catalog key or dotted path; default is every metric.",
+    )
+    for option in METRICS_OPTIONS:
+        option.add(parser)
+    parser.set_defaults(handler=_handle_metrics)
+
+
+def _add_catalog_parser(subparsers: _Subparsers) -> None:
+    parser = subparsers.add_parser(
+        "catalog", help="Find which evaluation or metric measures something."
+    )
+    for option in CATALOG_OPTIONS:
+        option.add(parser)
+    parser.set_defaults(handler=_handle_catalog)
+
+
 def _add_query_parser(subparsers: _Subparsers) -> None:
     query_parser = subparsers.add_parser(
         "query",
@@ -444,6 +502,8 @@ def _normalize_argv(argv: Sequence[str] | None) -> list[str]:
         "diagnose",
         "evaluation",
         "eval-cost",
+        "metrics",
+        "catalog",
         "query",
         "qa",
         "compare",
@@ -1071,6 +1131,7 @@ def _evaluation_payload(args: argparse.Namespace) -> dict[str, object]:
     sort_by = _ns_optional_str(args, "sort_by")
     order = _ns_str(args, "order", "auto")
     limit_arg = _ns_optional_int(args, "limit")
+    table_arg = _ns_optional_int(args, "table")
 
     if input_path is not None and url_arg is not None:
         _raise_cli_usage_error("evaluation accepts either url or --input, not both")
@@ -1122,7 +1183,17 @@ def _evaluation_payload(args: argparse.Namespace) -> dict[str, object]:
     frames = parse_next_payload(body)
     manifest = extract_evaluation_manifest(frames)
     population_source: dict[str, object] | None = None
-    if manifest is not None and input_path is None:
+    tables = extract_evaluation_tables(frames)
+    selected_table = table_arg
+    if table_arg is not None:
+        if not 0 <= table_arg < len(tables):
+            _raise_cli_usage_error(
+                f"table {table_arg} does not exist; the page has {len(tables)} tables"
+            )
+        rows = tables[table_arg].rows
+        if len(rows) < min_rows:
+            _raise_extraction_error(f"Table {table_arg} has fewer than min_rows rows")
+    elif manifest is not None and input_path is None:
         rows, population_source = fetch_manifest_models(
             manifest,
             base_url=source_url,
@@ -1133,7 +1204,35 @@ def _evaluation_payload(args: argparse.Namespace) -> dict[str, object]:
                 "Evaluation manifest has fewer than min_rows models"
             )
     else:
-        rows = extract_evaluation_rows(frames, min_rows=min_rows)
+        try:
+            rows = extract_evaluation_rows(frames, min_rows=min_rows)
+            selected_table = next(
+                (i for i, table in enumerate(tables) if table.rows == rows), None
+            )
+        except ExtractionError as exc:
+            selected_table = largest_model_table(tables)
+            if selected_table is None or len(tables[selected_table].rows) < min_rows:
+                _raise_extraction_error(f"{exc} Page: {source_url}", exc)
+            rows = tables[selected_table].rows
+    table_list: list[object] = [
+        {
+            "index": index,
+            "path": table.path,
+            "row_count": len(table.rows),
+            "unreadable_rows": table.unreadable_rows,
+            "is_model_table": table.is_model_table,
+            "selected": index == selected_table,
+            "fields": list(table.fields),
+        }
+        for index, table in enumerate(tables)
+    ]
+    coverage = (
+        "manifest_models"
+        if population_source is not None
+        else "initial_models_only"
+        if manifest is not None
+        else "embedded_rows"
+    )
     rows_digest = (
         str(population_source["sha256"]) if population_source is not None else digest
     )
@@ -1209,18 +1308,13 @@ def _evaluation_payload(args: argparse.Namespace) -> dict[str, object]:
         "sort_by": sort_by,
         "order": order,
         "limit": limit_arg,
+        "table": table_arg,
     }
     payload: dict[str, object] = {
         "meta": {
             "source": source,
             "population_source": population_source,
-            "coverage": (
-                "manifest_models"
-                if population_source is not None
-                else "initial_models_only"
-                if manifest is not None
-                else "embedded_rows"
-            ),
+            "coverage": coverage,
             "filters_applied": filters,
             "freshness": {"mode": freshness, "stale": False, "fallback": False},
         },
@@ -1238,6 +1332,7 @@ def _evaluation_payload(args: argparse.Namespace) -> dict[str, object]:
         },
     }
     _ = attach_payload_evidence(payload, artifact_hash=digest)
+    payload["tables"] = table_list
     if output_json_path is not None:
         atomic_write(
             output_json_path,
@@ -1248,13 +1343,7 @@ def _evaluation_payload(args: argparse.Namespace) -> dict[str, object]:
         "value_status": "published",
         "source": source,
         "population_source": population_source,
-        "coverage": (
-            "manifest_models"
-            if population_source is not None
-            else "initial_models_only"
-            if manifest is not None
-            else "embedded_rows"
-        ),
+        "coverage": coverage,
         "filters_applied": filters,
         "freshness": {"mode": freshness, "stale": False, "fallback": False},
         "counts": {
@@ -1267,7 +1356,100 @@ def _evaluation_payload(args: argparse.Namespace) -> dict[str, object]:
         "overlap": overlap_metadata(),
         "derived": payload["derived"],
     }
-    return attach_payload_evidence(result_payload, artifact_hash=digest)
+    _ = attach_payload_evidence(result_payload, artifact_hash=digest)
+    result_payload["tables"] = table_list
+    return result_payload
+
+
+def _fetch_public_page(
+    url: str, timeout_seconds: float
+) -> tuple[list[tuple[str, object]], dict[str, object]]:
+    result = materialize_fetch_result(
+        fetch_page(url, timeout_seconds=timeout_seconds), fallback_url=url
+    )
+    return parse_next_payload(result.body), {
+        "url": url,
+        "status_code": result.status_code,
+        "fetched_at": result_fetched_at(result),
+        "sha256": result_sha256(result),
+    }
+
+
+def _fetch_model_catalog(
+    timeout_seconds: float,
+) -> tuple[list[dict[str, object]], dict[str, object], dict[str, object]]:
+    frames, source = _fetch_public_page(MODELS_URL, timeout_seconds)
+    manifest = extract_evaluation_manifest(frames)
+    if manifest is None:
+        _raise_extraction_error(f"Model catalog manifest missing. Page: {MODELS_URL}")
+    rows, population = fetch_manifest_models(
+        manifest, base_url=MODELS_URL, timeout_seconds=timeout_seconds
+    )
+    return rows, source, population
+
+
+def _metrics_payload(args: argparse.Namespace) -> dict[str, object]:
+    selectors = [str(value) for value in as_list(vars(args).get("select"))]
+    metrics = [str(value) for value in as_list(vars(args).get("metric"))]
+    rows, source, population = _fetch_model_catalog(
+        _ns_float(args, "timeout_seconds", 60.0)
+    )
+    return {
+        "value_status": "published",
+        "source": source,
+        "population_source": population,
+        "freshness": {"mode": "fresh", "stale": False, "fallback": False},
+        **select_metrics(rows, selectors, metrics, usage_error_factory=CliUsageError),
+    }
+
+
+def _catalog_payload(args: argparse.Namespace) -> dict[str, object]:
+    timeout_seconds = _ns_float(args, "timeout_seconds", 60.0)
+    search = _ns_optional_str(args, "search")
+    if search is not None and not search.strip():
+        _raise_cli_usage_error("search must contain at least one word")
+    guide = load_guide()
+    frames, source = _fetch_public_page(EVALUATIONS_URL, timeout_seconds)
+    listed = read_evaluation_index(frames)
+    if not listed:
+        _raise_extraction_error(f"No evaluations listed. Page: {EVALUATIONS_URL}")
+    rows, models_source, population = _fetch_model_catalog(timeout_seconds)
+    payload = {
+        "source": source,
+        "models_source": models_source,
+        "population_source": population,
+        "freshness": {"mode": "fresh", "stale": False, "fallback": False},
+        **describe_catalog(guide, listed, catalog_metric_keys(rows), search=search),
+    }
+    if bool(getattr(args, "deep", False)):
+        reviewed = as_dict(guide.get("evaluations"))
+
+        def inspect(slug: str) -> dict[str, object]:
+            url = as_dict(reviewed.get(slug)).get("url")
+            page_url = url if isinstance(url, str) else f"{EVALUATIONS_URL}/{slug}"
+            page: dict[str, object] = {"slug": slug, "url": page_url}
+            try:
+                page_frames, _ = _fetch_public_page(page_url, timeout_seconds)
+            except (ExtractionError, OSError) as exc:
+                return {**page, "readable": False, "error": _safe_error_text(exc)}
+            tables = extract_evaluation_tables(page_frames)
+            if largest_model_table(tables) is None:
+                error = "No model table recognized."
+                return {**page, "readable": False, "error": error}
+            return {
+                **page,
+                "readable": True,
+                "model_tables": [
+                    len(table.rows) for table in tables if table.is_model_table
+                ],
+                "unknown_fields": unknown_fields(guide, slug, tables),
+            }
+
+        with ThreadPoolExecutor(DEEP_WORKERS) as executor:
+            payload["pages"] = list(
+                executor.map(inspect, sorted(set(reviewed) | set(listed)))
+            )
+    return payload
 
 
 def _nested_sort_metric(
@@ -1783,6 +1965,16 @@ def _handle_evaluation(args: argparse.Namespace) -> int:
     return 0
 
 
+def _handle_metrics(args: argparse.Namespace) -> int:
+    _emit_json(_envelope("metrics", _metrics_payload(args)), stdout=sys.stdout)
+    return 0
+
+
+def _handle_catalog(args: argparse.Namespace) -> int:
+    _emit_json(_envelope("catalog", _catalog_payload(args)), stdout=sys.stdout)
+    return 0
+
+
 def _handle_eval_cost(args: argparse.Namespace) -> int:
     attempts = _ns_int(args, "attempts")
     metric = _ns_str(args, "metric")
@@ -1934,6 +2126,7 @@ def _capability_schema() -> dict[str, object]:
             },
         },
         "required_for": ["fetch"],
+        "error_codes": list(ERROR_CODES),
         "commands": {
             "fetch": {
                 "description": (
@@ -1989,8 +2182,28 @@ def _capability_schema() -> dict[str, object]:
                     "metric": "published evaluation field",
                     "attempts": "positive rollout count",
                     "snapshot": "optional pricing snapshot",
+                    "table": "optional table index from evaluation",
                 },
                 "value_status": "derived",
+            },
+            "metrics": {
+                "description": (
+                    "Return every published catalog metric for selected model "
+                    "variants and name the missing ones."
+                ),
+                "flags": {
+                    "select": "Repeatable selector: 'release' or 'release:effort,...'",
+                    "metric": "Repeatable catalog key or dotted path",
+                    **schema_options(METRICS_OPTIONS),
+                },
+                "value_status": "published",
+            },
+            "catalog": {
+                "description": (
+                    "Describe what each evaluation measures and report evaluations "
+                    "and metric keys that the reviewed guide lacks."
+                ),
+                "flags": schema_options(CATALOG_OPTIONS),
             },
             "query": {
                 "description": (
@@ -2203,17 +2416,34 @@ def _qa_namespace(args: dict[str, object]) -> argparse.Namespace:
     )
 
 
+def _request_strings(args: dict[str, object], key: str, message: str) -> list[str]:
+    value = _arg_value(args, key)
+    if value is None:
+        return []
+    values = value if is_object_list(value) else [value]
+    strings = [item for item in values if isinstance(item, str)]
+    if len(strings) != len(values):
+        _raise_cli_usage_error(message)
+    return strings
+
+
+def _metrics_namespace(args: dict[str, object]) -> argparse.Namespace:
+    selectors = _request_strings(args, "select", "metrics selectors must be strings")
+    if not selectors:
+        _raise_cli_usage_error("metrics requires at least one --select selector")
+    return argparse.Namespace(
+        select=selectors,
+        metric=_request_strings(args, "metric", "metrics metric must be strings"),
+        **_request_options(METRICS_OPTIONS, args),
+    )
+
+
+def _catalog_namespace(args: dict[str, object]) -> argparse.Namespace:
+    return argparse.Namespace(**_request_options(CATALOG_OPTIONS, args))
+
+
 def _compare_namespace(args: dict[str, object]) -> argparse.Namespace:
-    select_val = _arg_value(args, "select")
-    selectors: list[str] = []
-    if isinstance(select_val, str):
-        selectors = [select_val]
-    elif is_object_list(select_val):
-        if any(not isinstance(value, str) for value in select_val):
-            _raise_cli_usage_error("compare selectors must be strings")
-        selectors = [value for value in select_val if isinstance(value, str)]
-    elif select_val is not None:
-        _raise_cli_usage_error("compare selectors must be strings")
+    selectors = _request_strings(args, "select", "compare selectors must be strings")
     if not selectors:
         _raise_cli_usage_error("compare requires at least one --select selector")
     return argparse.Namespace(
@@ -2324,6 +2554,18 @@ def run_rpc(*, stdin: TextIO | None = None, stdout: TextIO | None = None) -> int
                     command,
                     _evaluation_payload(_evaluation_namespace(args_payload)),
                 )
+            elif command == "metrics":
+                response = _success_response(
+                    request_id,
+                    command,
+                    _metrics_payload(_metrics_namespace(args_payload)),
+                )
+            elif command == "catalog":
+                response = _success_response(
+                    request_id,
+                    command,
+                    _catalog_payload(_catalog_namespace(args_payload)),
+                )
             elif command == "query":
                 response = _success_response(
                     request_id,
@@ -2409,6 +2651,8 @@ def _command_from_argv(values: Sequence[str]) -> str:
         "diagnose",
         "evaluation",
         "eval-cost",
+        "metrics",
+        "catalog",
         "query",
         "qa",
         "compare",

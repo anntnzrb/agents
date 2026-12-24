@@ -63,6 +63,8 @@ class TestCliDefaultPaths(unittest.TestCase):
             "diagnose",
             "evaluation",
             "eval-cost",
+            "metrics",
+            "catalog",
             "query",
             "qa",
             "compare",
