@@ -188,6 +188,25 @@ EVALUATION_OPTIONS = (
         help="Read this table from the output's tables list instead of the default.",
     ),
 )
+METRICS_OPTIONS = (FETCH_OPTIONS[3],)
+CATALOG_OPTIONS = (
+    Option(
+        "search",
+        str,
+        None,
+        "words to find in names, descriptions, fields, and limits",
+        help="Words to find; entries that match more words come first.",
+    ),
+    Option(
+        name="deep",
+        convert=str,
+        default=False,
+        description="bool read every evaluation page and report unknown fields",
+        action="store_true",
+        help="Also read every evaluation page and report unknown fields.",
+    ),
+    FETCH_OPTIONS[3],
+)
 QA_OPTIONS = (
     replace(
         QUERY_OPTIONS[0],
