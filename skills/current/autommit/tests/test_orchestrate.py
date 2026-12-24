@@ -894,6 +894,29 @@ class ProgressAndEfficiencyTests(_Sandbox):
         self.assertNotIn("-line 40\n", trimmed)
         self.assertIn("[160 more deleted line(s) omitted]", trimmed)
 
+    def test_planner_diff_omits_binary_patch_payloads(self) -> None:
+        payload = bytes(range(256)) * 40
+        _ = (self.repo / "blob.bin").write_bytes(payload)
+        _ = (self.repo / "gone.bin").write_bytes(b"\x00gone" * 2_000)
+        _ = self.git("add", ".")
+        _ = self.git("commit", "-m", "add blobs")
+        (self.repo / "gone.bin").unlink()
+        _ = (self.repo / "blob.bin").write_bytes(payload[::-1])
+        _ = (self.repo / "new.bin").write_bytes(payload)
+        _ = (self.repo / "tracked.txt").write_text("next\n", encoding="utf-8")
+        _ = self.git("add", ".")
+        diff = self.git("diff", "--cached", "--binary")
+        self.assertIn("GIT binary patch\n", diff)
+
+        trimmed = planner_diff(diff, frozenset())
+
+        self.assertNotRegex(trimmed, r"(?m)^(literal|delta) \d+$")
+        self.assertEqual(trimmed.count("[binary content omitted]"), 3)
+        self.assertIn("diff --git a/blob.bin b/blob.bin\n", trimmed)
+        self.assertIn("diff --git a/gone.bin b/gone.bin\n", trimmed)
+        self.assertIn("diff --git a/new.bin b/new.bin\n", trimmed)
+        self.assertIn("+next\n", trimmed)
+
     def test_planner_diff_truncates_long_diff_content_lines(self) -> None:
         initial = "initial " + "a" * 50_000 + "\n"
         _ = (self.repo / "minified.js").write_text(initial, encoding="utf-8")

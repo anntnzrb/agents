@@ -252,13 +252,19 @@ def _truncate_diff_lines(content: str) -> str:
     return "\n".join(result)
 
 
+def _without_binary_payload(content: str) -> str:
+    # Hunk lines carry a prefix, so a bare marker line is always Git's own.
+    head, marker, _payload = content.partition("\nGIT binary patch\n")
+    return f"{head}\n[binary content omitted]" if marker else content
+
+
 def planner_diff(diff: str, drop: frozenset[str]) -> str:
-    """Render the model's diff: drop `drop` paths, bound line lengths, and keep deletion heads."""
+    """Render the model's diff without `drop` paths, binary payloads, or long bodies."""
     return "\n".join(
         _truncate_diff_lines(
-            _deleted_head(file.content)
+            _deleted_head(_without_binary_payload(file.content))
             if "\ndeleted file mode " in file.content
-            else file.content
+            else _without_binary_payload(file.content)
         )
         for file in parse_file_diffs(diff)
         if file.filename not in drop
