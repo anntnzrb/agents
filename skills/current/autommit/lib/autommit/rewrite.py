@@ -701,7 +701,7 @@ def _review(
         details=first.details,
         staged_count=len(evidence.staged_files),
         hunk_count=changed_hunk_count(evidence.diff),
-        diff=evidence.diff,
+        diff=planner_diff(evidence.diff, frozenset()),
     )
     decision: dict[str, object] | None = None
     for attempt in range(1, MAX_CRITIC_ATTEMPTS + 1):
