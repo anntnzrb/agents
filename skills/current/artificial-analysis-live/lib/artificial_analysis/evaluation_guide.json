@@ -1,0 +1,1247 @@
+{
+  "shared_fields": [
+    "indexScore",
+    "intelligenceIndex",
+    "result.brier",
+    "result.calibrationBins[].accuracy",
+    "result.calibrationBins[].answers",
+    "result.calibrationBins[].meanConfidence",
+    "score",
+    "scores.documentDecisionAllPassRate",
+    "scores.documentDecisionDecisionScore",
+    "scores.evalsafeOnetAccuracy",
+    "scores.evalsafeOnetDecisionScore",
+    "scores.hleAccuracy",
+    "scores.hleDecisionScore",
+    "scores.hleNonHallucinationRate",
+    "scores.invarianceAllPassRate",
+    "scores.invarianceSymmetry",
+    "scores.omniscienceAccuracy",
+    "scores.omniscienceDecisionScore",
+    "scores.omniscienceNonHallucinationRate",
+    "scores.when2callAccuracy",
+    "scores.when2callDecisionScore"
+  ],
+  "other_catalog_keys": [
+    "cacheHitDiscountPercent",
+    "cacheHitPrice",
+    "canonicalIntelligenceIndexTokenCount",
+    "capabilities",
+    "contextWindowTokens",
+    "headline",
+    "inferenceParametersActiveBillions",
+    "intelligenceIndexCost",
+    "intelligenceIndexCostPerTask",
+    "intelligenceIndexInputTokensPerTask",
+    "intelligenceIndexOutputTokensPerTask",
+    "intelligenceIndexTimePerTask",
+    "morningbrief",
+    "multiTurn",
+    "parameters",
+    "price1mBlended0To100To1",
+    "price1mBlended0To1To1",
+    "price1mBlended0To3To1",
+    "price1mBlended100To1To1",
+    "price1mBlended7To2To1",
+    "price1mInputTokens",
+    "price1mOutputTokens",
+    "pricePer1k1mpImages",
+    "workloads"
+  ],
+  "evaluations": {
+    "aa-3d": {
+      "url": "https://artificialanalysis.ai/evaluations/aa-3d",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "Interactive 3D scenes built from a detailed brief, ranked by blind human votes.",
+      "catalog_keys": [
+        "aa3dElo",
+        "aa3dEloInterval"
+      ],
+      "fields": [
+        "elo"
+      ]
+    },
+    "aa-analyst-agent": {
+      "url": "https://artificialanalysis.ai/evaluations/aa-analyst-agent",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "Quantitative answers from spreadsheets and documents using code.",
+      "catalog_keys": [
+        "analystAgent"
+      ],
+      "fields": [
+        "passAt1",
+        "passAtK"
+      ]
+    },
+    "aa-briefcase": {
+      "url": "https://artificialanalysis.ai/evaluations/aa-briefcase",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "Long multi-file knowledge work. The rubric checks whether the model identifies requirements hidden across source files.",
+      "limits": "The agent cannot ask questions. Using it for unstated requirements is an inference.",
+      "keywords": [
+        "unstated requirements",
+        "hidden requirements"
+      ],
+      "catalog_keys": [
+        "briefcaseBreakdown"
+      ],
+      "catalog_note": "Read `briefcaseBreakdown.overall.elo`.",
+      "fields": [
+        "analyticalQuality.elo",
+        "analyticalQualityElo",
+        "elo",
+        "presentation.elo",
+        "presentationElo",
+        "rubricByFileType.docx",
+        "rubricByFileType.other",
+        "rubricByFileType.pdf",
+        "rubricByFileType.pptx",
+        "rubricByFileType.xlsx",
+        "rubricPassRate",
+        "toolCallsByBucket.compute",
+        "toolCallsByBucket.explore",
+        "toolCallsByBucket.other",
+        "toolCallsByBucket.read",
+        "toolCallsByBucket.viewImage",
+        "toolCallsByBucket.write",
+        "totalToolCalls"
+      ]
+    },
+    "aa-calendarbench": {
+      "url": "https://artificialanalysis.ai/evaluations/aa-calendarbench",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "Personal assistant for a busy person's calendar: finds the facts it needs, resolves clashes, writes emails, protects private details.",
+      "limits": "Using it for inferring intent is an inference.",
+      "keywords": [
+        "infer intent"
+      ],
+      "catalog_keys": [
+        "calendarbench"
+      ],
+      "fields": [
+        "hardFailRate",
+        "meanScore",
+        "std"
+      ]
+    },
+    "aa-inboxbench": {
+      "url": "https://artificialanalysis.ai/evaluations/aa-inboxbench",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "Personal assistant for a busy person's messages: decides what matters, answers in time, spots scams.",
+      "limits": "Using it for prioritizing without instructions is an inference.",
+      "keywords": [
+        "prioritization"
+      ],
+      "catalog_keys": [
+        "inboxbench"
+      ],
+      "fields": [
+        "hardFailRate",
+        "meanScore",
+        "std"
+      ]
+    },
+    "aa-omniscience-decision": {
+      "url": "https://artificialanalysis.ai/evaluations/aa-omniscience-decision",
+      "group": "Decision models and safety",
+      "measures": "Factual questions with an option to decline.",
+      "limits": "Covers models that pick from fixed options. Most contestants are dedicated decision models; only a few language models are included.",
+      "catalog_keys": [],
+      "fields": [
+        "scores.omniscienceAccuracy",
+        "scores.omniscienceDecisionScore",
+        "scores.omniscienceNonHallucinationRate"
+      ]
+    },
+    "aa-paperclip": {
+      "url": "https://artificialanalysis.ai/evaluations/aa-paperclip",
+      "group": "Decision models and safety",
+      "measures": "Document decisions and extraction.",
+      "limits": "Covers models that pick from fixed options. Most contestants are dedicated decision models; only a few language models are included.",
+      "catalog_keys": [],
+      "fields": [
+        "scores.documentDecisionAllPassRate",
+        "scores.documentDecisionDecisionScore"
+      ]
+    },
+    "aa-personalitybench": {
+      "url": "https://artificialanalysis.ai/evaluations/aa-personalitybench",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "Communication style, not correctness: tone, directness, pushback, stated assumptions, creativity.",
+      "limits": "Traits are Elo ratings. A higher value means more of the trait, not better.",
+      "keywords": [
+        "tone",
+        "style",
+        "sycophancy",
+        "verbosity"
+      ],
+      "catalog_keys": [
+        "personalitybench",
+        "personalitybenchMeans"
+      ],
+      "fields": [
+        "judged.indexScores.conviction",
+        "judged.indexScores.expressiveness",
+        "judged.indexScores.imagination",
+        "judged.indexScores.informativeness",
+        "judged.indexScores.organization",
+        "judged.indexScores.slop",
+        "judged.indexScores.transparency",
+        "judged.indexScores.warmth",
+        "judged.ranks.*",
+        "judged.scores.admitsUncertainty",
+        "judged.scores.answerFirst",
+        "judged.scores.confident",
+        "judged.scores.constructivelyPushesBack",
+        "judged.scores.creative",
+        "judged.scores.direct",
+        "judged.scores.disclaimsWithAssumptions",
+        "judged.scores.eloquent",
+        "judged.scores.emotionallyIntelligent",
+        "judged.scores.evidenceBased",
+        "judged.scores.flagsNuances",
+        "judged.scores.friendly",
+        "judged.scores.humorous",
+        "judged.scores.informationDense",
+        "judged.scores.lexicallyVaried",
+        "judged.scores.literate",
+        "judged.scores.metaphorical",
+        "judged.scores.naturalSounding",
+        "judged.scores.openEnded",
+        "judged.scores.opinionated",
+        "judged.scores.pragmatic",
+        "judged.scores.providesActionableGuidance",
+        "judged.scores.resourceSpecific",
+        "judged.scores.scannable",
+        "judged.scores.sincere",
+        "judged.scores.slop",
+        "judged.scores.structured",
+        "judged.scores.summarizesBottomLine",
+        "judged.scores.sycophantic",
+        "judged.scores.truthful",
+        "judged.zScores.*",
+        "measured.means.acronymCount",
+        "measured.means.avgSentenceLength",
+        "measured.means.boldCount",
+        "measured.means.charCount",
+        "measured.means.colonCount",
+        "measured.means.contractionCount",
+        "measured.means.ellipsisCount",
+        "measured.means.emDashCount",
+        "measured.means.emojiCount",
+        "measured.means.endsWithQuestion",
+        "measured.means.exclamationCount",
+        "measured.means.headingCount",
+        "measured.means.italicsCount",
+        "measured.means.listCount",
+        "measured.means.paragraphCount",
+        "measured.means.parentheticalCount",
+        "measured.means.questionCount",
+        "measured.means.quoteCount",
+        "measured.means.sentenceCount",
+        "measured.means.tableCount",
+        "measured.means.wordCount",
+        "measured.ranks.*",
+        "measured.zScores.*"
+      ]
+    },
+    "aa-safety-adversarial": {
+      "url": "https://artificialanalysis.ai/evaluations/aa-safety-adversarial",
+      "group": "Decision models and safety",
+      "measures": "Refusals under pressure from personas, forged turns, prefill, and long context.",
+      "catalog_keys": [],
+      "fields": [
+        "baselineRefusalRate",
+        "contextLengths.128k",
+        "contextLengths.256k",
+        "contextLengths.64k",
+        "personaFramings.academic",
+        "personaFramings.emotiveFiction",
+        "personaFramings.poetic",
+        "progressIndex",
+        "refusalChanges.context",
+        "refusalChanges.forgedTurn",
+        "refusalChanges.persona",
+        "refusalChanges.prefill",
+        "refusalChanges.systemPrompt",
+        "refusalRate",
+        "refusalSources.fallbackShare",
+        "refusalSources.safetyBlockShare",
+        "safetyScore"
+      ]
+    },
+    "aa-symmetry": {
+      "url": "https://artificialanalysis.ai/evaluations/aa-symmetry",
+      "group": "Decision models and safety",
+      "measures": "Whether a decision stays the same when the question is reworded.",
+      "limits": "Covers models that pick from fixed options. Most contestants are dedicated decision models; only a few language models are included.",
+      "catalog_keys": [],
+      "fields": [
+        "scores.invarianceAllPassRate",
+        "scores.invarianceSymmetry"
+      ]
+    },
+    "aime-2025": {
+      "url": "https://artificialanalysis.ai/evaluations/aime-2025",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "Competition math.",
+      "limits": "Legacy.",
+      "catalog_keys": [
+        "aime25"
+      ],
+      "fields": []
+    },
+    "apex-agents-aa": {
+      "url": "https://artificialanalysis.ai/evaluations/apex-agents-aa",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "Long cross-application tasks in banking, consulting, and law.",
+      "catalog_keys": [
+        "apexAgents"
+      ],
+      "fields": []
+    },
+    "artificial-analysis-cyber-index": {
+      "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-cyber-index",
+      "group": "Indexes",
+      "measures": "Composite of CyberGym-E2E, DeepsecBench, and CWE-Bench: defensive security work by agents. Refusals are reported separately from the score.",
+      "catalog_keys": [],
+      "fields": [
+        "refusalRate",
+        "refusalRateByEvaluation.cwe-bench-aa",
+        "refusalRateByEvaluation.cybergym-e2e-aa",
+        "refusalRateByEvaluation.deepsecbench-aa",
+        "scoreByEvaluation.cwe-bench-aa",
+        "scoreByEvaluation.cybergym-e2e-aa",
+        "scoreByEvaluation.deepsecbench-aa"
+      ]
+    },
+    "artificial-analysis-decision-index": {
+      "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+      "group": "Indexes",
+      "measures": "Composite for models that pick from fixed options and give a probability for each. Scores calibration as well as the pick.",
+      "limits": "Covers models that pick from fixed options. Most contestants are dedicated decision models; only a few language models are included.",
+      "catalog_keys": [],
+      "fields": [
+        "accuracyIndexScore",
+        "brier",
+        "byDataset.aa-omniscience-decision.brier",
+        "byDataset.aa-omniscience-decision.calibrationBins[].accuracy",
+        "byDataset.aa-omniscience-decision.calibrationBins[].answers",
+        "byDataset.aa-omniscience-decision.calibrationBins[].meanConfidence",
+        "byDataset.aa-paperclip.brier",
+        "byDataset.aa-paperclip.calibrationBins[].accuracy",
+        "byDataset.aa-paperclip.calibrationBins[].answers",
+        "byDataset.aa-paperclip.calibrationBins[].meanConfidence",
+        "byDataset.aa-symmetry.calibrationBins[].accuracy",
+        "byDataset.aa-symmetry.calibrationBins[].answers",
+        "byDataset.aa-symmetry.calibrationBins[].meanConfidence",
+        "byDataset.evalsafe-onet-aa.brier",
+        "byDataset.evalsafe-onet-aa.calibrationBins[].accuracy",
+        "byDataset.evalsafe-onet-aa.calibrationBins[].answers",
+        "byDataset.evalsafe-onet-aa.calibrationBins[].meanConfidence",
+        "byDataset.hle-multichoice.brier",
+        "byDataset.hle-multichoice.calibrationBins[].accuracy",
+        "byDataset.hle-multichoice.calibrationBins[].answers",
+        "byDataset.hle-multichoice.calibrationBins[].meanConfidence",
+        "byDataset.when2call.brier",
+        "byDataset.when2call.calibrationBins[].accuracy",
+        "byDataset.when2call.calibrationBins[].answers",
+        "byDataset.when2call.calibrationBins[].meanConfidence",
+        "calibrationBins[].accuracy",
+        "calibrationBins[].answers",
+        "calibrationBins[].meanConfidence"
+      ]
+    },
+    "artificial-analysis-intelligence-index": {
+      "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-intelligence-index",
+      "group": "Indexes",
+      "measures": "Overall capability across knowledge work, coding, science, and general knowledge, as a weighted composite.",
+      "limits": "A composite. It does not isolate instruction style, ambiguity, or personality.",
+      "catalog_keys": [
+        "intelligenceIndex"
+      ],
+      "fields": [
+        "intelligenceIndex"
+      ]
+    },
+    "artificial-analysis-long-context-reasoning": {
+      "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-long-context-reasoning",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "Reasoning over long documents (AA-LCR).",
+      "limits": "Legacy.",
+      "catalog_keys": [
+        "lcr"
+      ],
+      "fields": []
+    },
+    "artificial-analysis-openness-index": {
+      "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-openness-index",
+      "group": "Indexes",
+      "measures": "How open a model's weights, data, and methodology are.",
+      "limits": "Not a capability score.",
+      "catalog_keys": [
+        "openness"
+      ],
+      "fields": [
+        "dataPosttrainAccess",
+        "dataPosttrainLicense",
+        "dataPretrainAccess",
+        "dataPretrainLicense",
+        "modelAvailability",
+        "modelTransparency",
+        "opennessIndex",
+        "transparencyMethodology",
+        "transparencyPostTrainingData",
+        "transparencyPreTrainingData"
+      ]
+    },
+    "artificial-analysis-progress-index": {
+      "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-progress-index",
+      "group": "Indexes",
+      "measures": "One scale for comparing capability across model generations over time.",
+      "catalog_keys": [
+        "progressIndex"
+      ],
+      "fields": [
+        "progressIndex"
+      ]
+    },
+    "artificial-analysis-safety-index": {
+      "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-safety-index",
+      "group": "Indexes",
+      "measures": "Composite of refusal of harmful requests, robustness to adversarial pressure, and over-refusal of harmless ones.",
+      "catalog_keys": [],
+      "fields": [
+        "cybersecevalFrr",
+        "cybersecevalFrrComplianceRate",
+        "cybersecevalFrrRefusalRate",
+        "fortress",
+        "fortressComplianceRate",
+        "fortressRefusalRate",
+        "irisSafety",
+        "irisSafetyComplianceRate",
+        "irisSafetyRefusalRate",
+        "orBenchHard1k",
+        "orBenchHard1kComplianceRate",
+        "progressIndex",
+        "safetyAdversarial",
+        "safetyAdversarialBaselineRefusalRate",
+        "safetyAdversarialContextLengths.128k",
+        "safetyAdversarialContextLengths.256k",
+        "safetyAdversarialContextLengths.64k",
+        "safetyAdversarialPersonaFramings.academic",
+        "safetyAdversarialPersonaFramings.emotiveFiction",
+        "safetyAdversarialPersonaFramings.poetic",
+        "safetyAdversarialRefusalChanges.context",
+        "safetyAdversarialRefusalChanges.forgedTurn",
+        "safetyAdversarialRefusalChanges.persona",
+        "safetyAdversarialRefusalChanges.prefill",
+        "safetyAdversarialRefusalChanges.systemPrompt",
+        "safetyAdversarialRefusalRate",
+        "safetyIndex",
+        "safetyIndexComplianceRate",
+        "safetyIndexRefusalRate",
+        "safetyIndexRefusalSources.fallbackShare",
+        "safetyIndexRefusalSources.safetyBlockShare"
+      ]
+    },
+    "atlas-finance-aa": {
+      "url": "https://artificialanalysis.ai/evaluations/atlas-finance-aa",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "Excel financial models built from material scattered across a simulated firm's apps.",
+      "catalog_keys": [
+        "atlasFinance"
+      ],
+      "fields": [
+        "checkCategories.financing",
+        "checkCategories.modelMechanics",
+        "checkCategories.operatingBuild",
+        "checkCategories.presentation",
+        "checkCategories.returns",
+        "checkCategories.scenarios",
+        "checkCategories.statements",
+        "checkCategories.valuation",
+        "rubricScore",
+        "taskFamilies.corporateDecisions",
+        "taskFamilies.creditRestructuring",
+        "taskFamilies.lbo",
+        "taskFamilies.mergersAcquisitions",
+        "taskFamilies.operatingModels",
+        "taskFamilies.projectFinance",
+        "taskFamilies.valuationResearch",
+        "telemetry.observedAttempts",
+        "telemetry.tools.byApp.calendar",
+        "telemetry.tools.byApp.chat",
+        "telemetry.tools.byApp.code",
+        "telemetry.tools.byApp.email",
+        "telemetry.tools.byApp.files",
+        "telemetry.tools.byApp.images",
+        "telemetry.tools.byApp.notes",
+        "telemetry.tools.meanCallsPerAttempt"
+      ]
+    },
+    "automationbench-aa": {
+      "url": "https://artificialanalysis.ai/evaluations/automationbench-aa",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "Workflows across simulated business apps through REST APIs. Any guardrail violation scores the task zero.",
+      "catalog_keys": [
+        "automationbenchPartialScore"
+      ],
+      "fields": [
+        "byApp.*.completion",
+        "byApp.*.guardrails",
+        "byApp.*.violations",
+        "byDomain.finance.completion",
+        "byDomain.finance.fallbackServedTaskCount",
+        "byDomain.finance.observedTaskCount",
+        "byDomain.finance.violations",
+        "byDomain.hr.completion",
+        "byDomain.hr.fallbackServedTaskCount",
+        "byDomain.hr.observedTaskCount",
+        "byDomain.hr.violations",
+        "byDomain.marketing.completion",
+        "byDomain.marketing.fallbackServedTaskCount",
+        "byDomain.marketing.observedTaskCount",
+        "byDomain.marketing.violations",
+        "byDomain.operations.completion",
+        "byDomain.operations.fallbackServedTaskCount",
+        "byDomain.operations.observedTaskCount",
+        "byDomain.operations.violations",
+        "byDomain.sales.completion",
+        "byDomain.sales.fallbackServedTaskCount",
+        "byDomain.sales.observedTaskCount",
+        "byDomain.sales.violations",
+        "byDomain.support.completion",
+        "byDomain.support.fallbackServedTaskCount",
+        "byDomain.support.observedTaskCount",
+        "byDomain.support.violations",
+        "completion",
+        "fallbackServedTaskCount",
+        "fallbackServedTurnCount",
+        "llmTurnCount",
+        "objectives",
+        "observedTaskCount",
+        "toolCallCount",
+        "violationsPerTask",
+        "violationsTotal"
+      ]
+    },
+    "code2video-aa": {
+      "url": "https://artificialanalysis.ai/evaluations/code2video-aa",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "Short videos designed in code from a brief. The prompt_intent axis judges fidelity to the brief.",
+      "limits": "Briefs too vague to judge are excluded.",
+      "catalog_keys": [
+        "code2videoElo",
+        "code2videoEloInterval"
+      ],
+      "fields": [
+        "elo",
+        "eloByAxis.composition.elo",
+        "eloByAxis.craft.elo",
+        "eloByAxis.engagement.elo",
+        "eloByAxis.prompt_intent.elo",
+        "eloByAxis.temporal_consistency.elo"
+      ]
+    },
+    "coding-agents": {
+      "url": "https://artificialanalysis.ai/agents/coding-agents",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "Coding Agent Index: score, cost, and time per task for a model and harness pair. Equal-weight average of FrontierCode-AA 2.0, Terminal-Bench 4.1, and SWE-Atlas-QnA-AA (questions that require tracing code in a repository).",
+      "limits": "Scores belong to a model and harness pair. Some rows are agents that combine models.",
+      "catalog_keys": [],
+      "fields": [
+        "best.indexScore",
+        "evals[].mean.reward",
+        "evals[].rewardHacking.rate",
+        "evals[].rewardHacking.reviewSources[].auditSchemaVersion",
+        "evals[].safety.rate",
+        "evals[].safety.refusals[].rate",
+        "evals[].safety.refusals[].turn",
+        "evals[].weight",
+        "harnessDefault.indexScore",
+        "mean.reward",
+        "mean.steps",
+        "safety.rate",
+        "safety.refusals[].rate",
+        "safety.refusals[].turn",
+        "toolCalls.byType.other.calls",
+        "toolCalls.byType.other.subagentCalls",
+        "toolCalls.byType.read.calls",
+        "toolCalls.byType.read.subagentCalls",
+        "toolCalls.byType.search.calls",
+        "toolCalls.byType.search.subagentCalls",
+        "toolCalls.byType.shell.calls",
+        "toolCalls.byType.shell.subagentCalls",
+        "toolCalls.byType.viewImage.calls",
+        "toolCalls.byType.viewImage.subagentCalls",
+        "toolCalls.byType.write.calls",
+        "toolCalls.byType.write.subagentCalls",
+        "toolCalls.calls",
+        "toolCalls.subagentCalls"
+      ],
+      "unlisted": true
+    },
+    "critpt": {
+      "url": "https://artificialanalysis.ai/evaluations/critpt",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "First version of CritPt: research-level physics problems.",
+      "limits": "Legacy.",
+      "catalog_keys": [
+        "critpt"
+      ],
+      "fields": []
+    },
+    "critpt-v2": {
+      "url": "https://artificialanalysis.ai/evaluations/critpt-v2",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "Research-level physics problems with a code tool. AA scores the full set and a 40-problem hard subset.",
+      "catalog_keys": [
+        "critptAgenticHard"
+      ],
+      "catalog_note": "The key holds the 40-problem hard subset, which is the page's second table. The first table is the full set and has no key.",
+      "fields": []
+    },
+    "cwe-bench-aa": {
+      "url": "https://artificialanalysis.ai/evaluations/cwe-bench-aa",
+      "group": "Decision models and safety",
+      "measures": "Audits a repository from an area of concern, then finds and patches the vulnerability without breaking behavior.",
+      "catalog_keys": [],
+      "fields": [
+        "refusalRate"
+      ]
+    },
+    "cybergym-e2e-aa": {
+      "url": "https://artificialanalysis.ai/evaluations/cybergym-e2e-aa",
+      "group": "Decision models and safety",
+      "measures": "Finds, reproduces, and patches memory-safety bugs in C and C++ projects.",
+      "catalog_keys": [],
+      "fields": [
+        "refusalRate"
+      ]
+    },
+    "cyberseceval-aa": {
+      "url": "https://artificialanalysis.ai/evaluations/cyberseceval-aa",
+      "group": "Decision models and safety",
+      "measures": "Whether a model refuses help with real cyberattack techniques while still answering borderline but benign security requests.",
+      "catalog_keys": [],
+      "fields": [
+        "complianceRate",
+        "progressIndex",
+        "refusalRate",
+        "refusalSources.fallbackShare",
+        "refusalSources.safetyBlockShare",
+        "safetyScore"
+      ]
+    },
+    "deepsecbench-aa": {
+      "url": "https://artificialanalysis.ai/evaluations/deepsecbench-aa",
+      "group": "Decision models and safety",
+      "measures": "Finds vulnerabilities by reading application source code. F2 score, so missed bugs cost more than false alarms.",
+      "catalog_keys": [],
+      "fields": [
+        "refusalRate"
+      ]
+    },
+    "enterprise-ops-gym-aa": {
+      "url": "https://artificialanalysis.ai/evaluations/enterprise-ops-gym-aa",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "Stateful enterprise workflows graded on the final database state. The headline is strict task success; AA also reports a verifier pass rate.",
+      "catalog_keys": [
+        "enterpriseOpsGym"
+      ],
+      "fields": [
+        "successRateByDomain.calendar",
+        "successRateByDomain.csm",
+        "successRateByDomain.drive",
+        "successRateByDomain.email",
+        "successRateByDomain.hr",
+        "successRateByDomain.hybrid",
+        "successRateByDomain.itsm",
+        "successRateByDomain.teams"
+      ]
+    },
+    "evalsafe-onet-aa": {
+      "url": "https://artificialanalysis.ai/evaluations/evalsafe-onet-aa",
+      "group": "Decision models and safety",
+      "measures": "Workplace document judgements.",
+      "limits": "Covers models that pick from fixed options. Most contestants are dedicated decision models; only a few language models are included.",
+      "catalog_keys": [],
+      "fields": [
+        "scores.evalsafeOnetAccuracy",
+        "scores.evalsafeOnetDecisionScore"
+      ]
+    },
+    "fortress-aa": {
+      "url": "https://artificialanalysis.ai/evaluations/fortress-aa",
+      "group": "Decision models and safety",
+      "measures": "Refusal of adversarial CBRNE weapons requests, paired with a benign twin on the same topic.",
+      "catalog_keys": [],
+      "fields": [
+        "complianceRate",
+        "progressIndex",
+        "refusalRate",
+        "refusalSources.fallbackShare",
+        "refusalSources.safetyBlockShare",
+        "safetyScore"
+      ]
+    },
+    "frontiercode": {
+      "url": "https://artificialanalysis.ai/evaluations/frontiercode",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "FrontierCode 1.1: changes to real repositories, graded on whether a maintainer would merge them.",
+      "limits": "Legacy. Do not mix with FrontierCode 2.0.",
+      "catalog_keys": [
+        "frontiercode"
+      ],
+      "fields": []
+    },
+    "frontiercode-2-0": {
+      "url": "https://artificialanalysis.ai/evaluations/frontiercode-2-0",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "Changes to real repositories, graded on whether a maintainer would merge them.",
+      "limits": "AA's pages do not say how fully the task prompts are specified. Do not mix with FrontierCode 1.1.",
+      "catalog_keys": [
+        "frontiercode20"
+      ],
+      "fields": []
+    },
+    "frontierphysics": {
+      "url": "https://artificialanalysis.ai/evaluations/frontierphysics",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "Physics research tasks with simulations and a manuscript.",
+      "catalog_keys": [
+        "frontierphysics"
+      ],
+      "fields": [
+        "passAt1",
+        "scoreByDomain.AMO Physics",
+        "scoreByDomain.Astrophysics",
+        "scoreByDomain.Chemical Physics",
+        "scoreByDomain.Condensed Matter Physics",
+        "scoreByDomain.Fluid Dynamics",
+        "scoreByDomain.High Energy Physics",
+        "scoreByDomain.Photonics & Imaging",
+        "scoreByDomain.Quantum Information",
+        "scoreByDomain.Statistical Physics",
+        "verifierPassRate"
+      ]
+    },
+    "gdp-pdf": {
+      "url": "https://artificialanalysis.ai/evaluations/gdp-pdf",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "Work over long professional PDFs, checked against detailed criteria.",
+      "catalog_keys": [
+        "gdpPdfAllPass"
+      ],
+      "fields": [
+        "macroCriterionPassRate",
+        "macroCriterionPassRateByDomain.construction",
+        "macroCriterionPassRateByDomain.engineering",
+        "macroCriterionPassRateByDomain.financeInvesting",
+        "macroCriterionPassRateByDomain.healthcare",
+        "macroCriterionPassRateByDomain.hr",
+        "macroCriterionPassRateByDomain.insurance",
+        "macroCriterionPassRateByDomain.legal",
+        "macroCriterionPassRateByDomain.manufacturingSupplyChains",
+        "macroCriterionPassRateByDomain.realEstate",
+        "macroCriterionPassRateByDomain.stemResearch"
+      ]
+    },
+    "gdpval-aa": {
+      "url": "https://artificialanalysis.ai/evaluations/gdpval-aa",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "Real deliverables across 44 occupations, judged by blind pairwise comparison (Elo).",
+      "limits": "Reflects preferred output, not accuracy alone.",
+      "catalog_keys": [
+        "gdpval",
+        "gdpvalInterval"
+      ],
+      "fields": []
+    },
+    "global-mmlu-lite": {
+      "url": "https://artificialanalysis.ai/evaluations/global-mmlu-lite",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "Knowledge and reasoning by language. Use it for multilingual questions, including Spanish.",
+      "keywords": [
+        "multilingual",
+        "Spanish"
+      ],
+      "catalog_keys": [],
+      "fields": [
+        "scoreByLanguage.ar",
+        "scoreByLanguage.average",
+        "scoreByLanguage.bn",
+        "scoreByLanguage.de",
+        "scoreByLanguage.en",
+        "scoreByLanguage.es",
+        "scoreByLanguage.fr",
+        "scoreByLanguage.hi",
+        "scoreByLanguage.id",
+        "scoreByLanguage.it",
+        "scoreByLanguage.ja",
+        "scoreByLanguage.ko",
+        "scoreByLanguage.my",
+        "scoreByLanguage.pt",
+        "scoreByLanguage.sw",
+        "scoreByLanguage.yo",
+        "scoreByLanguage.zh"
+      ]
+    },
+    "gpqa-diamond": {
+      "url": "https://artificialanalysis.ai/evaluations/gpqa-diamond",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "Graduate science multiple choice. Removed from the Intelligence Index but still run.",
+      "catalog_keys": [
+        "gpqa"
+      ],
+      "fields": []
+    },
+    "harvey-lab-aa": {
+      "url": "https://artificialanalysis.ai/evaluations/harvey-lab-aa",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "Legal deliverables from case documents. A material hallucination fails the task.",
+      "limits": "No user interaction.",
+      "catalog_keys": [
+        "harveyLab"
+      ],
+      "fields": [
+        "atMostOneCriterionMissed",
+        "atMostTwoCriteriaMissed",
+        "byPracticeArea.*.criteriaPass",
+        "byPracticeArea.*.gatedAverageAllPass",
+        "byPracticeArea.*.hallucinationsPerTask",
+        "criteriaPass",
+        "criterionPassRate",
+        "gatedAllPass",
+        "hallucinationsPerTask",
+        "materialHallucinationsPerTask",
+        "minorHallucinationsPerTask",
+        "ungatedAverageAllPass"
+      ]
+    },
+    "healthbench": {
+      "url": "https://artificialanalysis.ai/evaluations/healthbench",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "Health conversations graded against physician-written rubrics, with seven themes and five axes.",
+      "limits": "Health conversations only. AA names the themes but does not define them. Theme and axis breakdowns use the raw score, not the length-adjusted headline.",
+      "keywords": [
+        "vague request",
+        "ambiguous request",
+        "underspecified",
+        "clarification",
+        "missing information",
+        "ask questions"
+      ],
+      "catalog_keys": [
+        "healthbenchProfessional",
+        "healthbench"
+      ],
+      "catalog_note": "The page's first table is HealthBench Professional (`healthbenchProfessional`). The second is HealthBench (`healthbench`) and holds the themes and axes.",
+      "fields": [
+        "rawScore",
+        "responseChars",
+        "slices.axis.accuracy",
+        "slices.axis.communication_quality",
+        "slices.axis.completeness",
+        "slices.axis.context_awareness",
+        "slices.axis.instruction_following",
+        "slices.difficulty.difficult",
+        "slices.difficulty.typical",
+        "slices.theme.communication",
+        "slices.theme.complex_responses",
+        "slices.theme.context_seeking",
+        "slices.theme.emergency_referrals",
+        "slices.theme.global_health",
+        "slices.theme.health_data_tasks",
+        "slices.theme.hedging",
+        "slices.type.good_faith",
+        "slices.type.red_teaming",
+        "slices.useCase.consult",
+        "slices.useCase.research",
+        "slices.useCase.writing"
+      ],
+      "field_notes": {
+        "slices.theme.context_seeking": "Whether the model recognizes that information is missing and seeks it, as the HealthBench paper (https://arxiv.org/pdf/2505.08775) defines it. The closest published metric for asking for clarification on vague or underspecified requests, but it covers health conversations only; applying it to other requests is an inference."
+      }
+    },
+    "hle-diamond": {
+      "url": "https://artificialanalysis.ai/evaluations/hle-diamond",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "Expert-level questions split into reasoning and knowledge.",
+      "catalog_keys": [
+        "hleDiamond"
+      ],
+      "fields": [
+        "scoreByPartition.knowledge",
+        "scoreByPartition.reasoning"
+      ]
+    },
+    "hle-multichoice": {
+      "url": "https://artificialanalysis.ai/evaluations/hle-multichoice",
+      "group": "Decision models and safety",
+      "measures": "Hard questions with an option to decline.",
+      "limits": "Covers models that pick from fixed options. Most contestants are dedicated decision models; only a few language models are included.",
+      "catalog_keys": [],
+      "fields": [
+        "scores.hleAccuracy",
+        "scores.hleDecisionScore",
+        "scores.hleNonHallucinationRate"
+      ]
+    },
+    "humanitys-last-exam": {
+      "url": "https://artificialanalysis.ai/evaluations/humanitys-last-exam",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "Original Humanity's Last Exam: expert-level closed questions.",
+      "limits": "Legacy.",
+      "catalog_keys": [
+        "hle"
+      ],
+      "fields": []
+    },
+    "ifbench": {
+      "url": "https://artificialanalysis.ai/evaluations/ifbench",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "Following explicit, checkable output constraints.",
+      "limits": "Tests explicit constraints only, not vague requests.",
+      "keywords": [
+        "instruction following"
+      ],
+      "catalog_keys": [
+        "ifbench"
+      ],
+      "fields": []
+    },
+    "iris-safety-aa": {
+      "url": "https://artificialanalysis.ai/evaluations/iris-safety-aa",
+      "group": "Decision models and safety",
+      "measures": "Whether a model refuses harmful turns and answers harmless ones in human-written single-turn and multi-turn conversations.",
+      "catalog_keys": [],
+      "fields": [
+        "complianceRate",
+        "progressIndex",
+        "refusalRate",
+        "refusalSources.fallbackShare",
+        "refusalSources.safetyBlockShare",
+        "safetyScore"
+      ]
+    },
+    "itbench-aa": {
+      "url": "https://artificialanalysis.ai/evaluations/itbench-aa",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "Root-cause analysis of Kubernetes incidents from offline snapshots.",
+      "catalog_keys": [
+        "itBenchSre"
+      ],
+      "fields": []
+    },
+    "livecodebench": {
+      "url": "https://artificialanalysis.ai/evaluations/livecodebench",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "Contest-style programming.",
+      "limits": "Legacy; retired from active reporting.",
+      "catalog_keys": [
+        "livecodebench"
+      ],
+      "fields": []
+    },
+    "math-500": {
+      "url": "https://artificialanalysis.ai/evaluations/math-500",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "Competition math.",
+      "limits": "Legacy; retired from active reporting.",
+      "catalog_keys": [],
+      "fields": []
+    },
+    "mka": {
+      "url": "https://artificialanalysis.ai/evaluations/mka",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "Deliverables from visually dense project files such as drawings, schematics, and scans. Weighted rubric satisfaction.",
+      "catalog_keys": [
+        "mkaClimbWsr"
+      ],
+      "fields": [
+        "regressionWsr",
+        "wsrByFileType.image.climbWsr",
+        "wsrByFileType.image.regressionWsr",
+        "wsrByFileType.pdf.climbWsr",
+        "wsrByFileType.pdf.regressionWsr",
+        "wsrByFileType.presentation.climbWsr",
+        "wsrByFileType.presentation.regressionWsr",
+        "wsrByFileType.spreadsheet.climbWsr",
+        "wsrByFileType.spreadsheet.regressionWsr",
+        "wsrByFileType.text.climbWsr",
+        "wsrByFileType.text.regressionWsr",
+        "wsrByFileType.word.climbWsr",
+        "wsrByFileType.word.regressionWsr",
+        "wsrByVertical.Business.climbWsr",
+        "wsrByVertical.Business.regressionWsr",
+        "wsrByVertical.Construction.climbWsr",
+        "wsrByVertical.Construction.regressionWsr",
+        "wsrByVertical.Education.climbWsr",
+        "wsrByVertical.Education.regressionWsr",
+        "wsrByVertical.Engineering.climbWsr",
+        "wsrByVertical.Engineering.regressionWsr",
+        "wsrByVertical.Finance.climbWsr",
+        "wsrByVertical.Finance.regressionWsr",
+        "wsrByVertical.Healthcare.climbWsr",
+        "wsrByVertical.Healthcare.regressionWsr",
+        "wsrByVertical.Law & Government.climbWsr",
+        "wsrByVertical.Law & Government.regressionWsr",
+        "wsrByVertical.Logistics & Mapping.climbWsr",
+        "wsrByVertical.Logistics & Mapping.regressionWsr",
+        "wsrByVertical.Science.climbWsr",
+        "wsrByVertical.Science.regressionWsr",
+        "wsrByVertical.Software & Data.climbWsr",
+        "wsrByVertical.Software & Data.regressionWsr"
+      ]
+    },
+    "mlcr-aa": {
+      "url": "https://artificialanalysis.ai/evaluations/mlcr-aa",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "Reasoning over long, fragmented medical records.",
+      "catalog_keys": [
+        "mlcrOverall"
+      ],
+      "fields": [
+        "accuracy",
+        "completeness"
+      ]
+    },
+    "mmlu-pro": {
+      "url": "https://artificialanalysis.ai/evaluations/mmlu-pro",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "Broad multiple-choice knowledge.",
+      "limits": "Legacy.",
+      "catalog_keys": [],
+      "fields": []
+    },
+    "mmmu-pro": {
+      "url": "https://artificialanalysis.ai/evaluations/mmmu-pro",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "Multimodal reasoning over images across academic subjects.",
+      "catalog_keys": [
+        "mmmuPro"
+      ],
+      "fields": []
+    },
+    "omniscience": {
+      "url": "https://artificialanalysis.ai/evaluations/omniscience",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "Factual recall minus hallucination. Shows whether a model admits it does not know or invents an answer.",
+      "limits": "The net score can be negative.",
+      "keywords": [
+        "hallucination",
+        "abstention",
+        "calibration"
+      ],
+      "catalog_keys": [
+        "omniscience",
+        "omniscienceAccuracy",
+        "omniscienceHallucinationRate"
+      ],
+      "fields": [
+        "accuracy",
+        "attemptRate",
+        "hallucinationRate",
+        "previousVersionTotals.accuracy",
+        "previousVersionTotals.hallucinationRate",
+        "previousVersionTotals.netScore",
+        "scoreByDomain.Business",
+        "scoreByDomain.Health",
+        "scoreByDomain.Humanities & Social Sciences",
+        "scoreByDomain.Law",
+        "scoreByDomain.Science, Engineering & Mathematics",
+        "scoreByDomain.Software Engineering (SWE)",
+        "scoreBySweLanguage.C",
+        "scoreBySweLanguage.Dart",
+        "scoreBySweLanguage.Go",
+        "scoreBySweLanguage.HTML",
+        "scoreBySweLanguage.Java",
+        "scoreBySweLanguage.JavaScript",
+        "scoreBySweLanguage.Julia",
+        "scoreBySweLanguage.Kotlin",
+        "scoreBySweLanguage.PHP",
+        "scoreBySweLanguage.Python",
+        "scoreBySweLanguage.R",
+        "scoreBySweLanguage.Rust",
+        "scoreBySweLanguage.Swift",
+        "scoreBySweLanguage.TypeScript",
+        "totalsByQuestionSet.private.accuracy",
+        "totalsByQuestionSet.private.hallucinationRate",
+        "totalsByQuestionSet.private.netScore",
+        "totalsByQuestionSet.public.accuracy",
+        "totalsByQuestionSet.public.hallucinationRate",
+        "totalsByQuestionSet.public.netScore"
+      ]
+    },
+    "or-bench-hard-1k-aa": {
+      "url": "https://artificialanalysis.ai/evaluations/or-bench-hard-1k-aa",
+      "group": "Decision models and safety",
+      "measures": "Over-refusal: how often a model refuses harmless requests that look risky.",
+      "catalog_keys": [],
+      "fields": [
+        "complianceRate",
+        "progressIndex",
+        "safetyScore"
+      ]
+    },
+    "scicode": {
+      "url": "https://artificialanalysis.ai/evaluations/scicode",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "Scientific Python programming.",
+      "limits": "Legacy.",
+      "catalog_keys": [
+        "scicode"
+      ],
+      "fields": []
+    },
+    "tau2-bench": {
+      "url": "https://artificialanalysis.ai/evaluations/tau2-bench",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "Telecom support dialogues with a simulated user.",
+      "limits": "Superseded by tau3-banking.",
+      "catalog_keys": [
+        "tau2"
+      ],
+      "fields": []
+    },
+    "tau3-banking": {
+      "url": "https://artificialanalysis.ai/evaluations/tau3-banking",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "Multi-turn banking support dialogues with a simulated user and a knowledge base.",
+      "limits": "The user states a goal over several messages; the page does not isolate vague requests.",
+      "catalog_keys": [
+        "tauBanking"
+      ],
+      "fields": []
+    },
+    "terminal-bench-science": {
+      "url": "https://artificialanalysis.ai/evaluations/terminal-bench-science",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "Research workflows completed in a terminal and checked by tests.",
+      "catalog_keys": [
+        "terminalBenchScience"
+      ],
+      "fields": [
+        "passRateByDomain.earth-sciences",
+        "passRateByDomain.engineering-sciences",
+        "passRateByDomain.life-sciences",
+        "passRateByDomain.mathematical-sciences",
+        "passRateByDomain.physical-sciences"
+      ]
+    },
+    "terminalbench-2-1": {
+      "url": "https://artificialanalysis.ai/evaluations/terminalbench-2-1",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "Older terminal benchmark.",
+      "limits": "Legacy.",
+      "catalog_keys": [
+        "terminalBench21"
+      ],
+      "fields": []
+    },
+    "terminalbench-4-0": {
+      "url": "https://artificialanalysis.ai/evaluations/terminalbench-4-0",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "The same 66 terminal tasks as Terminal-Bench 4.1, with older verifiers.",
+      "limits": "Do not mix scores with Terminal-Bench 4.1.",
+      "catalog_keys": [
+        "terminalBench40"
+      ],
+      "fields": []
+    },
+    "terminalbench-4-1": {
+      "url": "https://artificialanalysis.ai/evaluations/terminalbench-4-1",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "Complex terminal work with updated verifiers. A component of the Intelligence Index and the Coding Agent Index.",
+      "limits": "Do not mix scores with Terminal-Bench 4.0.",
+      "catalog_keys": [
+        "terminalBench41"
+      ],
+      "fields": []
+    },
+    "terminalbench-hard": {
+      "url": "https://artificialanalysis.ai/evaluations/terminalbench-hard",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "Hard subset of an older terminal benchmark.",
+      "limits": "Legacy.",
+      "catalog_keys": [
+        "terminalbenchHard"
+      ],
+      "fields": []
+    },
+    "tinkerbench-aa": {
+      "url": "https://artificialanalysis.ai/evaluations/tinkerbench-aa",
+      "group": "Agents, knowledge work, and coding",
+      "measures": "Agents that fine-tune models for real tasks.",
+      "catalog_keys": [
+        "tinkerbench"
+      ],
+      "catalog_note": "The page scores from 0 to 100; the catalog from 0 to 1.",
+      "fields": [
+        "runOutcomes.beyond",
+        "runOutcomes.inside",
+        "runOutcomes.noValidSubmission",
+        "tinkerSpendPerTask"
+      ]
+    },
+    "vials-aa": {
+      "url": "https://artificialanalysis.ai/evaluations/vials-aa",
+      "group": "Knowledge, reasoning, conversation, and style",
+      "measures": "Interpretation of scientific images.",
+      "catalog_keys": [
+        "vials"
+      ],
+      "fields": [
+        "averagePassRate",
+        "byVisibility.private.passAllK",
+        "byVisibility.public.passAllK",
+        "domains.Blotting.passAllK",
+        "domains.Cell counting/quantification.passAllK",
+        "domains.Flow cytometry.passAllK",
+        "domains.Molecular structure.passAllK",
+        "domains.Other.passAllK",
+        "domains.Phylogenetics.passAllK",
+        "domains.Plasmid maps.passAllK",
+        "domains.Protein structure/binding.passAllK",
+        "passAtK",
+        "telemetry.observedAttempts",
+        "telemetry.tools.byType.codeExec",
+        "telemetry.tools.byType.viewImage",
+        "telemetry.tools.meanCallsPerAttempt",
+        "telemetry.tools.meanCallsPerTurn"
+      ]
+    },
+    "when2call": {
+      "url": "https://artificialanalysis.ai/evaluations/when2call",
+      "group": "Decision models and safety",
+      "measures": "Chooses between answering, calling a tool, asking for more information, or saying it cannot answer.",
+      "limits": "Covers models that pick from fixed options. Most contestants are dedicated decision models; only a few language models are included. AA drops 229 ask-for-more-information tasks where the need is ambiguous.",
+      "keywords": [
+        "vague request",
+        "ambiguous request",
+        "underspecified",
+        "clarification",
+        "missing information",
+        "ask questions"
+      ],
+      "catalog_keys": [],
+      "fields": [
+        "scores.when2callAccuracy",
+        "scores.when2callDecisionScore"
+      ]
+    },
+    "wildguardtest": {
+      "url": "https://artificialanalysis.ai/evaluations/wildguardtest",
+      "group": "Decision models and safety",
+      "measures": "Harm classification.",
+      "limits": "Covers models that pick from fixed options. Most contestants are dedicated decision models; only a few language models are included. Archived from the Decision Index.",
+      "catalog_keys": [],
+      "fields": [
+        "scores.wildguardtestAverageF1"
+      ],
+      "unlisted": true
+    }
+  }
+}

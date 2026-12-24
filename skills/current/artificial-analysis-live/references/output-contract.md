@@ -14,16 +14,17 @@
 - [Model comparison](#model-comparison)
 - [QA and query](#qa-and-query)
 - [Dedicated evaluation](#dedicated-evaluation)
+- [Metrics and catalog](#metrics-and-catalog)
 
 All CLI and RPC commands output JSON.
 
 ## CLI
 
 ```json
-{"ok":true,"version":"1","command":"fetch|stats|diff|diagnose|evaluation|eval-cost|compare|query|qa|schema","data":{...}}
+{"ok":true,"version":"1","command":"fetch|stats|diff|diagnose|evaluation|eval-cost|metrics|catalog|compare|query|qa|schema","data":{...}}
 ```
 
-The CLI provides a single entry point. An omitted command defaults to `fetch`. Supported commands are `fetch`, `stats`, `diff`, `diagnose`, `evaluation`, `eval-cost` (CLI only), `compare`, `query`, `qa`, and `schema`. Successful execution MUST return `ok: true`, string `version: "1"`, `command`, and `data`.
+The CLI provides a single entry point. An omitted command defaults to `fetch`. Supported commands are `fetch`, `stats`, `diff`, `diagnose`, `evaluation`, `eval-cost` (CLI only), `metrics`, `catalog`, `compare`, `query`, `qa`, and `schema`. Successful execution MUST return `ok: true`, string `version: "1"`, `command`, and `data`.
 
 Default artifacts write to `<temp-dir>/artifacts/artificial-analysis/{full-data.json,endpoints.txt,full-url.txt}` unless an explicit output path is specified.
 
@@ -78,7 +79,7 @@ Snapshot JSON v2 structures data under four top-level keys: `meta`, `models`, `h
 
 `meta` contains `schema_version: 2`, `counts`, and `sources`. Fields under `sources.rsc` and `sources.official_api` record the source URL, HTTP status code, fetch timestamp, ETag, and optional `reused_cached_payload`. Exclude credentials and raw response bodies from metadata. `counts` records totals for unique canonical `models`, `hosts`, `hosts_models`, and provider sanity checks.
 
-`models` contains canonical model rows indexed by `slug`. This table records official API identity, capability indices, performance, and pricing. The free API does not provide individual benchmark scores; use `evaluation` for those page-scoped values.
+`models` contains canonical model rows indexed by `slug`. This table records official API identity, capability indices, performance, and pricing. The free API does not provide individual benchmark scores; use `metrics` or `evaluation` for those.
 
 `hosts_models` is a provider-endpoint table. Each row includes `model_slug` to join the canonical model and contains endpoint pricing, speed, latency, context size, features, and classifications. Rows in `hosts_models` MUST NOT embed full `model` objects.
 
@@ -150,3 +151,9 @@ Generic evaluation extraction is schema-dependent and cannot guarantee parsing e
 Live evaluation responses include `population_source` and `coverage` when a public manifest supplies the full catalog. The ciphertext SHA-256 identifies the source of decoded row values, and the page retains its own source hash. Offline HTML replay reports `initial_models_only` when a manifest is present but not fetched.
 
 Rows preserve source fields and use `value_status: "published"`. Sorting, limiting, and post-extraction calculations are marked as derived. Preserve unmapped fields without benchmark-specific normalization.
+
+## Metrics and catalog
+
+`metrics` returns `source`, `population_source`, `freshness`, `selections`, `counts`, and `rows`. Each row has the variant's `slug`, `name`, `release_slug`, `effort_slug`, and `effort_status`, a `metrics` object of dotted paths to published numbers, and a `missing` list. Rows carry no `metric_evidence`; the page and manifest hashes in `source` and `population_source` cover every value.
+
+`catalog` returns `source`, `models_source`, `population_source`, `freshness`, `counts`, `drift`, `other_catalog_keys`, and `evaluations`. Each evaluation has `listed` and `reviewed` flags. The reviewed text is null for an evaluation that the guide lacks. With `--deep`, `pages` holds one entry per evaluation page: `model_tables` row counts and `unknown_fields` when `readable` is true, or an `error`.

@@ -9,6 +9,7 @@
   - [query](#query)
   - [qa](#qa)
   - [evaluation](#evaluation)
+  - [metrics and catalog](#metrics-and-catalog)
   - [eval-cost](#eval-cost)
   - [stats](#stats)
   - [diff](#diff)
@@ -71,6 +72,16 @@ uv run --script <skill-dir>/scripts/cli.py evaluation --input <temp-dir>/evaluat
 ```
 
 Generic evaluation extraction depends on page schema structure. Dedicated page scores remain separate from official model snapshot metrics.
+
+### metrics and catalog
+Find what measures a skill, then read it for the chosen variants:
+
+```bash
+uv run --script <skill-dir>/scripts/cli.py catalog --search "vague"
+uv run --script <skill-dir>/scripts/cli.py metrics --select "Claude Opus 5.6:low" --metric healthbench
+```
+
+Both read public pages without an API key. Use `evaluation` for subscores that the catalog lacks.
 
 ### eval-cost
 Estimate per-variant evaluation cost. Use the page metric and the total rollout count from the methodology; FrontierCode 2.0 has 132 tasks with three attempts each.

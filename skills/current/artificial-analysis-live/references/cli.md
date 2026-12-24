@@ -14,6 +14,7 @@ This tool extracts data from the Artificial Analysis model catalog and provider 
 - [Compare releases and efforts](#compare-releases-and-efforts)
 - [Dedicated evaluation pages](#dedicated-evaluation-pages)
 - [Evaluation cost](#evaluation-cost)
+- [Metric catalog](#metric-catalog)
 - [Query](#query-modelprovider-benchmark-questions)
 - [QA](#qa-minimum-natural-language-command)
 - [Schema](#schema)
@@ -91,7 +92,7 @@ Cache and ETag behavior:
 
 `models` is the canonical unique model table. `hosts_models` contains provider and endpoint observations, joining each record to `models` using `model_slug` without repeating model metrics. Model identity, official evaluations, and the official API pricing object belong to canonical models. Provider speed, latency, context, features, classification, and RSC pricing belong to endpoints.
 
-The free API supplies model identity, nine capability indices, Intelligence Index cost, token prices, and performance medians. Its paginated response does not supply individual benchmark scores. The snapshot records the API index version and page hashes. Provider endpoint observations come from the leaderboard, including its full endpoint manifest when present. Keep provider endpoint prices separate from canonical model prices. Use `evaluation` for published individual benchmark scores; those page populations are not merged into the snapshot. Missing benchmark values stay missing.
+The free API supplies model identity, nine capability indices, Intelligence Index cost, token prices, and performance medians. Its paginated response does not supply individual benchmark scores. The snapshot records the API index version and page hashes. Provider endpoint observations come from the leaderboard, including its full endpoint manifest when present. Keep provider endpoint prices separate from canonical model prices. Use `metrics` or `evaluation` for published individual benchmark scores; those populations are not merged into the snapshot. Missing benchmark values stay missing.
 
 ## Evaluation cost
 
@@ -171,6 +172,24 @@ Check benchmark population, task count, repeat counts, test harness details, and
 
 Add `--table <index>` to read another table from the output's `tables` list. `eval-cost` accepts it too.
 
+## Metric catalog
+
+```bash
+uv run --script <skill-dir>/scripts/cli.py catalog --search "legal documents"
+uv run --script <skill-dir>/scripts/cli.py catalog --deep
+uv run --script <skill-dir>/scripts/cli.py metrics --select "Claude Opus 5.6:low,high" --metric healthbench
+```
+
+| Command | Flag | Effect |
+| --- | --- | --- |
+| `catalog` | `--search <words>` | Return only matching evaluations, with their fields. Without it, every evaluation is returned with a `field_count`. |
+| `catalog` | `--deep` | Read every evaluation page and report unknown fields and unreadable pages |
+| `metrics` | `--select <release[:effort,...]>` | Required and repeatable; same rules as `compare` |
+| `metrics` | `--metric <key>` | Repeatable catalog key or dotted path; an unknown one is a usage error |
+| both | `--timeout-seconds <seconds>` | Timeout per request (default 60) |
+
+Both commands always read the live site and need no API key. See `references/evaluation-pages.md` for how to read the results.
+
 ## Query (model/provider benchmark questions)
 
 ```bash
@@ -225,6 +244,8 @@ uv run --script <skill-dir>/scripts/cli.py --mode rpc
 - `diff` (`schema_aware:true` is additive)
 - `diagnose` (offline snapshot/cache health)
 - `evaluation`
+- `metrics` (`select` and `metric` take a string or a list)
+- `catalog`
 - `query`
 - `compare`
 - `qa`

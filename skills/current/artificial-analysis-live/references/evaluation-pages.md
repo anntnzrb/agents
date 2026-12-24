@@ -1,12 +1,13 @@
 # Artificial Analysis evaluation pages
 
-Use this guide for dedicated benchmark pages at `/evaluations/<slug>` and the Coding Agent Index at `/agents/coding-agents`.
+Use this guide for dedicated benchmark pages at `/evaluations/<slug>`, the Coding Agent Index at `/agents/coding-agents`, and the model catalog at `/models`.
 
 ## Contents
 
 - [Source routing](#source-routing)
 - [Generic command](#generic-command)
 - [Tables on a page](#tables-on-a-page)
+- [Metric catalog](#metric-catalog)
 - [Extraction](#extraction)
 - [Comparability](#comparability)
 - [Evidence and comparison gates](#evidence-and-comparison-gates)
@@ -19,6 +20,10 @@ Query provider endpoint speed, latency, and price by running `fetch` on `/leader
 Query published capability indices from the free models API by running `fetch`, then running `query`. The free API does not supply individual benchmark scores.
 
 Query dedicated benchmark leaderboards at `/evaluations/<slug>` with `evaluation <url>`.
+
+Find the evaluation or subscore that measures something by running `catalog --search`.
+
+Query every catalog metric for chosen model variants by running `metrics --select`. The catalog covers far more variants than an evaluation page embeds, but it holds headline scores and few subscores. Use both sources when a question needs a subscore and full coverage.
 
 Use `eval-cost` for derived per-variant evaluation costs. Read [Evaluation cost](cli.md#evaluation-cost) for pricing sources, cache assumptions, and the rollout denominator.
 
@@ -60,6 +65,20 @@ uv run --script <skill-dir>/scripts/cli.py evaluation \
 - `unreadable_rows` counts list items that have no recognizable name. Report it when it is not zero.
 - `is_model_table` is false for chart points, example files, and similar lists.
 - In a field path, `[]` stands for every item of a list inside the row. `--sort-by` does not accept such paths.
+
+## Metric catalog
+
+```text
+uv run --script <skill-dir>/scripts/cli.py catalog --search "clarification"
+uv run --script <skill-dir>/scripts/cli.py metrics --select "Claude Opus 5.6:low"
+uv run --script <skill-dir>/scripts/cli.py metrics --select "Claude Opus 5.6" --metric healthbench --metric gdpval
+```
+
+- `catalog` joins the live evaluation index with a reviewed guide: `measures`, `limits`, `catalog_keys`, and `fields`. `--search` matches any of the words, ranks entries that match more words first, and lists the `matched_fields`.
+- `drift` names evaluations and metric keys that the guide lacks, and those that the site no longer publishes. `--deep` also reads every page and reports `unknown_fields` or the reason a page is unreadable. It makes about 70 requests; use it to audit coverage, not to answer a question.
+- `metrics` selectors follow the same rules as `compare`. Paths are dotted; items of a list are keyed by their `slug`.
+- `missing` names a whole key when the variant publishes nothing under it, or the exact paths that other variants publish. Missing means unpublished, never zero.
+- Read `catalog_note` before comparing a catalog value with a page score. Some keys use another scale or cover only one of the page's tables.
 
 ## Extraction
 
