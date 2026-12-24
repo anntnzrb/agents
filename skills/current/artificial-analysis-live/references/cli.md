@@ -169,6 +169,8 @@ Live pages with a public catalog manifest load the full model population. Saved 
 
 Check benchmark population, task count, repeat counts, test harness details, and metric scope before combining a dedicated evaluation score with official model snapshot metrics. See `references/evaluation-pages.md` for routing and comparability rules.
 
+Add `--table <index>` to read another table from the output's `tables` list. `eval-cost` accepts it too.
+
 ## Query (model/provider benchmark questions)
 
 ```bash

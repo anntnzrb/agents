@@ -143,6 +143,7 @@ The `evaluation` command reads a public dedicated evaluation page or saved HTML 
 - `filters_applied`: minimum rows, sort path and order, limit
 - `counts`: parsed frames, matched rows, returned rows
 - `rows`: structured model identity and numeric score rows
+- `tables`: every table on the page, with `index`, `path`, `row_count`, `unreadable_rows`, `is_model_table`, `selected`, and numeric `fields`. No entry is `selected` when `rows` come from a manifest.
 
 Generic evaluation extraction is schema-dependent and cannot guarantee parsing every benchmark page layout or frontend revision.
 

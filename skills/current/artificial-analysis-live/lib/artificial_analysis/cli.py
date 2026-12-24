@@ -103,6 +103,7 @@ from .rsc import (
     snapshot_slugs,
     write_outputs,
 )
+from .tables import extract_evaluation_tables, largest_model_table
 
 
 class _Subparsers(Protocol):
@@ -1071,6 +1072,7 @@ def _evaluation_payload(args: argparse.Namespace) -> dict[str, object]:
     sort_by = _ns_optional_str(args, "sort_by")
     order = _ns_str(args, "order", "auto")
     limit_arg = _ns_optional_int(args, "limit")
+    table_arg = _ns_optional_int(args, "table")
 
     if input_path is not None and url_arg is not None:
         _raise_cli_usage_error("evaluation accepts either url or --input, not both")
@@ -1122,7 +1124,17 @@ def _evaluation_payload(args: argparse.Namespace) -> dict[str, object]:
     frames = parse_next_payload(body)
     manifest = extract_evaluation_manifest(frames)
     population_source: dict[str, object] | None = None
-    if manifest is not None and input_path is None:
+    tables = extract_evaluation_tables(frames)
+    selected_table = table_arg
+    if table_arg is not None:
+        if not 0 <= table_arg < len(tables):
+            _raise_cli_usage_error(
+                f"table {table_arg} does not exist; the page has {len(tables)} tables"
+            )
+        rows = tables[table_arg].rows
+        if len(rows) < min_rows:
+            _raise_extraction_error(f"Table {table_arg} has fewer than min_rows rows")
+    elif manifest is not None and input_path is None:
         rows, population_source = fetch_manifest_models(
             manifest,
             base_url=source_url,
@@ -1133,7 +1145,35 @@ def _evaluation_payload(args: argparse.Namespace) -> dict[str, object]:
                 "Evaluation manifest has fewer than min_rows models"
             )
     else:
-        rows = extract_evaluation_rows(frames, min_rows=min_rows)
+        try:
+            rows = extract_evaluation_rows(frames, min_rows=min_rows)
+            selected_table = next(
+                (i for i, table in enumerate(tables) if table.rows == rows), None
+            )
+        except ExtractionError as exc:
+            selected_table = largest_model_table(tables)
+            if selected_table is None or len(tables[selected_table].rows) < min_rows:
+                _raise_extraction_error(f"{exc} Page: {source_url}", exc)
+            rows = tables[selected_table].rows
+    table_list: list[object] = [
+        {
+            "index": index,
+            "path": table.path,
+            "row_count": len(table.rows),
+            "unreadable_rows": table.unreadable_rows,
+            "is_model_table": table.is_model_table,
+            "selected": index == selected_table,
+            "fields": list(table.fields),
+        }
+        for index, table in enumerate(tables)
+    ]
+    coverage = (
+        "manifest_models"
+        if population_source is not None
+        else "initial_models_only"
+        if manifest is not None
+        else "embedded_rows"
+    )
     rows_digest = (
         str(population_source["sha256"]) if population_source is not None else digest
     )
@@ -1209,18 +1249,13 @@ def _evaluation_payload(args: argparse.Namespace) -> dict[str, object]:
         "sort_by": sort_by,
         "order": order,
         "limit": limit_arg,
+        "table": table_arg,
     }
     payload: dict[str, object] = {
         "meta": {
             "source": source,
             "population_source": population_source,
-            "coverage": (
-                "manifest_models"
-                if population_source is not None
-                else "initial_models_only"
-                if manifest is not None
-                else "embedded_rows"
-            ),
+            "coverage": coverage,
             "filters_applied": filters,
             "freshness": {"mode": freshness, "stale": False, "fallback": False},
         },
@@ -1238,6 +1273,7 @@ def _evaluation_payload(args: argparse.Namespace) -> dict[str, object]:
         },
     }
     _ = attach_payload_evidence(payload, artifact_hash=digest)
+    payload["tables"] = table_list
     if output_json_path is not None:
         atomic_write(
             output_json_path,
@@ -1248,13 +1284,7 @@ def _evaluation_payload(args: argparse.Namespace) -> dict[str, object]:
         "value_status": "published",
         "source": source,
         "population_source": population_source,
-        "coverage": (
-            "manifest_models"
-            if population_source is not None
-            else "initial_models_only"
-            if manifest is not None
-            else "embedded_rows"
-        ),
+        "coverage": coverage,
         "filters_applied": filters,
         "freshness": {"mode": freshness, "stale": False, "fallback": False},
         "counts": {
@@ -1267,7 +1297,9 @@ def _evaluation_payload(args: argparse.Namespace) -> dict[str, object]:
         "overlap": overlap_metadata(),
         "derived": payload["derived"],
     }
-    return attach_payload_evidence(result_payload, artifact_hash=digest)
+    _ = attach_payload_evidence(result_payload, artifact_hash=digest)
+    result_payload["tables"] = table_list
+    return result_payload
 
 
 def _nested_sort_metric(
@@ -1989,6 +2021,7 @@ def _capability_schema() -> dict[str, object]:
                     "metric": "published evaluation field",
                     "attempts": "positive rollout count",
                     "snapshot": "optional pricing snapshot",
+                    "table": "optional table index from evaluation",
                 },
                 "value_status": "derived",
             },

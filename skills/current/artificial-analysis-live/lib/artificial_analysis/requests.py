@@ -180,6 +180,13 @@ EVALUATION_OPTIONS = (
     Option("sort_by", str, None, "optional dotted numeric field path"),
     QUERY_OPTIONS[4],
     Option("limit", int, None, "optional maximum returned rows"),
+    Option(
+        "table",
+        int,
+        None,
+        "optional index from the tables list",
+        help="Read this table from the output's tables list instead of the default.",
+    ),
 )
 QA_OPTIONS = (
     replace(
