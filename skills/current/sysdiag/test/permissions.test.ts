@@ -79,6 +79,38 @@ describe("privacy permissions", () => {
     ]);
   });
 
+  test("removes only grants of uninstalled apps and leaves no placeholder", async () => {
+    const { input, home, registered, resets } = await fakeMac();
+    const outcome = await cleanStalePermissions(input);
+    expect(outcome.status).toBe("cleaned");
+    expect(new Set(resets)).toEqual(
+      new Set(["Accessibility com.example.Gone", "ScreenCapture com.example.Gone"]),
+    );
+    expect((await readGrants(input)).some((g) => g.status === "missing-app")).toBe(false);
+    expect(registered.size).toBe(0);
+    expect(await readdir(join(home, "Applications"))).toEqual([]);
+    expect((await cleanStalePermissions(input)).status).toBe("missing");
+  });
+
+  test("reports a grant that survives the reset", async () => {
+    const { input } = await fakeMac({ stubborn: "ScreenCapture" });
+    const outcome = await cleanStalePermissions(input);
+    expect(outcome.status).toBe("error");
+    expect(outcome.detail).toContain("removed: Accessibility com.example.Gone");
+    expect(outcome.detail).toContain("still present: ScreenCapture com.example.Gone");
+  });
+
+  test("removes nothing when installed apps cannot be looked up", async () => {
+    const { input, resets } = await fakeMac();
+    const run: typeof input.run = async (argv) =>
+      argv[0]?.endsWith("osascript")
+        ? { exitCode: 1, stdout: "", stderr: "failed" }
+        : input.run(argv);
+    await expect(cleanStalePermissions({ ...input, run })).rejects.toThrow("cannot look up");
+    expect(resets).toEqual([]);
+  });
+
+  test("is macOS only and never part of clean all", async () => {
     const { input } = await fakeMac();
     await expect(readGrants({ ...input, platform: "linux" })).rejects.toThrow("only available");
     expect(resolveCleanSelection("stale-permissions")).toEqual({ ids: ["stale-permissions"] });

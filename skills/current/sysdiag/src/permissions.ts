@@ -7,8 +7,11 @@ import { runCommand } from "./runner.ts";
 /** macOS privacy grants (TCC). Reading is diagnosis; removal is the explicit
  * `clean stale-permissions` target and only covers uninstalled apps. */
 
+export const STALE_PERMISSIONS_ID = "stale-permissions";
+
 const DATABASE = "/Library/Application Support/com.apple.TCC/TCC.db";
 const LSREGISTER =
+  "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
 const SERVICES: Readonly<Record<string, string>> = {
   kTCCServiceAccessibility: "Accessibility",
   kTCCServiceListenEvent: "ListenEvent",
@@ -24,7 +27,11 @@ const QUERY = `SELECT client, client_type AS clientType, service, auth_value AS 
 const LOCATE_APPS =
   'ObjC.import("AppKit"); function run(ids) { const w = $.NSWorkspace.sharedWorkspace; return JSON.stringify(ids.map((id) => { const url = w.URLForApplicationWithBundleIdentifier(id); return url.isNil() ? null : ObjC.unwrap(url.path); })); }';
 const BUNDLE_ID = /^[A-Za-z0-9][A-Za-z0-9.-]*$/;
+const INTERPRETER = /^(?:python|node|bun|deno|ruby|perl|bash|zsh|sh|fish|osascript)[\d.]*$/;
 const NOT_REGISTERED = "-10814";
+const RESET_ATTEMPTS = 4;
+
+export type GrantStatus = "installed" | "missing-app" | "file" | "missing-file" | "system";
 
 export interface Grant {
   readonly client: string;
@@ -158,3 +165,64 @@ export async function permissionsReport(input: PermissionDependencies = {}) {
       "A missing app is one Launch Services cannot locate; an app on an unmounted volume also looks missing.",
     ],
   };
+}
+
+/** tccutil only resolves registered bundle ids, so an uninstalled app needs a
+ * placeholder bundle with its id while the grant is reset. */
+async function resetWithPlaceholder(
+  bundle: string,
+  services: readonly string[],
+  applications: string,
+  run: NonNullable<PermissionDependencies["run"]>,
+  retryDelayMs: number,
+): Promise<void> {
+  const directory = await mkdtemp(join(applications, ".sysdiag-"));
+  const app = join(directory, "Placeholder.app");
+  const executable = join(app, "Contents", "MacOS", "placeholder");
+  try {
+    await mkdir(join(app, "Contents", "MacOS"), { recursive: true });
+    await writeFile(executable, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    await writeFile(
+      join(app, "Contents", "Info.plist"),
+      `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>${bundle}</string><key>CFBundleExecutable</key><string>placeholder</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleName</key><string>placeholder</string><key>CFBundleVersion</key><string>1</string></dict></plist>\n`,
+    );
+    await run([LSREGISTER, "-f", app]);
+    for (const service of services) {
+      for (let attempt = 1; attempt <= RESET_ATTEMPTS; attempt += 1) {
+        const result = await run(["/usr/bin/tccutil", "reset", service, bundle]);
+        if (!`${result.stdout}${result.stderr}`.includes(NOT_REGISTERED)) break;
+        await Bun.sleep(retryDelayMs);
+      }
+    }
+  } finally {
+    await run([LSREGISTER, "-u", app]);
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+export async function cleanStalePermissions(
+  input: PermissionDependencies = {},
+): Promise<CleanOutcome> {
+  const run = input.run ?? runCommand;
+  const stale = (await readGrants(input)).filter((grant) => grant.status === "missing-app");
+  if (stale.length === 0) return { id: STALE_PERMISSIONS_ID, status: "missing" };
+  const applications = join(input.home ?? os.homedir(), "Applications");
+  await mkdir(applications, { recursive: true });
+  const bundles = [...new Set(stale.map((grant) => grant.client))].filter((bundle) =>
+    BUNDLE_ID.test(bundle),
+  );
+  for (const bundle of bundles) {
+    const services = stale.filter((grant) => grant.client === bundle).map((grant) => grant.service);
+    await resetWithPlaceholder(bundle, services, applications, run, input.retryDelayMs ?? 500);
+  }
+  // The database is the only proof: tccutil also reports success for absent grants.
+  const key = (grant: Grant) => `${grant.service} ${grant.client}`;
+  const present = new Set((await readGrants(input)).map(key));
+  const removed = stale.map(key).filter((entry) => !present.has(entry));
+  const remaining = stale.map(key).filter((entry) => present.has(entry));
+  const detail = [
+    `removed: ${removed.join(", ") || "none"}`,
+    ...(remaining.length === 0 ? [] : [`still present: ${remaining.join(", ")}`]),
+  ].join(" | ");
+  return { id: STALE_PERMISSIONS_ID, status: remaining.length === 0 ? "cleaned" : "error", detail };
+}

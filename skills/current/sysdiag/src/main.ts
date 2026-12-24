@@ -482,6 +482,7 @@ const clean = Command.make(
             summary: `Clean plan (no deletion performed): ${humanBytes(totalBytes)} measured. Applicable target count: ${targets.filter((entry) => entry.skippedReason === undefined).length}. Execute with \`sysdiag clean <id>\` or \`sysdiag clean all\`.`,
             limitations: [
               "Only curated remediation targets exist; arbitrary paths are never accepted.",
+              "stale-permissions runs only by name, never through `all`; review it first with `sysdiag permissions`.",
               "Command targets cannot be pre-measured; their freed bytes are parsed from tool output at execution time when reported.",
             ],
           };

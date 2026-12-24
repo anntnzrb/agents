@@ -3,6 +3,7 @@ import { access, lstat, readdir, realpath, rm } from "node:fs/promises";
 import { constants } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { runCommand } from "./runner.ts";
+import { cleanStalePermissions, STALE_PERMISSIONS_ID } from "./permissions.ts";
 import { resolveExecutable } from "./probes.ts";
 import { directorySize } from "./walk.ts";
 
@@ -573,6 +574,7 @@ export async function executeClean(input: {
       ...(detail.length === 0 ? {} : { detail }),
     });
   }
+  if (input.ids.includes(STALE_PERMISSIONS_ID)) outcomes.push(await cleanStalePermissions());
   return outcomes;
 }
 
@@ -581,8 +583,10 @@ export function resolveCleanSelection(
 ): { ids: readonly string[] } | { error: string } {
   if (argument === undefined) return { ids: [] };
   if (argument === "all") return { ids: CLEAN_TARGETS.map((target) => target.id) };
-  if (CLEAN_TARGETS.some((target) => target.id === argument)) return { ids: [argument] };
+  // Revoking permissions is not cache cleanup, so "all" never includes it.
+  const known = [...CLEAN_TARGETS.map((target) => target.id), STALE_PERMISSIONS_ID];
+  if (known.includes(argument)) return { ids: [argument] };
   return {
-    error: `unknown clean target "${argument}". Known targets: ${CLEAN_TARGETS.map((target) => target.id).join(", ")}, or "all"`,
+    error: `unknown clean target "${argument}". Known targets: ${known.join(", ")}, or "all"`,
   };
 }
