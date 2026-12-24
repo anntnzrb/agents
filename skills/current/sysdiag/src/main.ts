@@ -33,6 +33,7 @@ import {
 } from "./probes.ts";
 import { correlateProbes, humanBytes } from "./correlate.ts";
 import { executeClean, measureCleanTargets, resolveCleanSelection } from "./clean.ts";
+import { permissionsReport } from "./permissions.ts";
 
 const VERSION = "0.4.0";
 const MAX_EXPLAIN_BYTES = 1024 * 1024;
@@ -508,6 +509,18 @@ const clean = Command.make(
   },
 );
 
+class PermissionsError extends Schema.TaggedError<PermissionsError>()("PermissionsError", {
+  message: Schema.String,
+}) {}
+
+const permissions = Command.make("permissions", {}, () =>
+  Effect.tryPromise({
+    try: () => permissionsReport(),
+    catch: (cause) =>
+      new PermissionsError({ message: cause instanceof Error ? cause.message : String(cause) }),
+  }).pipe(Effect.flatMap(writeJson)),
+);
+
 const app = Command.make("sysdiag").pipe(
   Command.withSubcommands([
     snapshot,
@@ -515,6 +528,7 @@ const app = Command.make("sysdiag").pipe(
     capabilities,
     explain,
     clean,
+    permissions,
     alias("cpu", "cpu-load"),
     alias("memory", "memory"),
     alias("storage", "storage"),

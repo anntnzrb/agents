@@ -18,7 +18,8 @@
     "#probes": "./src/probes.ts",
     "#runner": "./src/runner.ts",
     "#correlate": "./src/correlate.ts",
-    "#clean": "./src/clean.ts"
+    "#clean": "./src/clean.ts",
+    "#permissions": "./src/permissions.ts"
   },
   "dependencies": {
     "effect": "^4.2.1",
