@@ -184,3 +184,4 @@ def test_schema_lists_commands_and_error_codes() -> None:
     assert code == 0
     data = as_dict(payload["data"])
     assert {"metrics", "catalog"} <= set(as_dict(data["commands"]))
+    assert "extraction_error" in as_list(data["error_codes"])

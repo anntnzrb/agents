@@ -157,3 +157,5 @@ Rows preserve source fields and use `value_status: "published"`. Sorting, limiti
 `metrics` returns `source`, `population_source`, `freshness`, `selections`, `counts`, and `rows`. Each row has the variant's `slug`, `name`, `release_slug`, `effort_slug`, and `effort_status`, a `metrics` object of dotted paths to published numbers, and a `missing` list. Rows carry no `metric_evidence`; the page and manifest hashes in `source` and `population_source` cover every value.
 
 `catalog` returns `source`, `models_source`, `population_source`, `freshness`, `counts`, `drift`, `other_catalog_keys`, and `evaluations`. Each evaluation has `listed` and `reviewed` flags. The reviewed text is null for an evaluation that the guide lacks. With `--deep`, `pages` holds one entry per evaluation page: `model_tables` row counts and `unknown_fields` when `readable` is true, or an `error`.
+
+`schema` lists the common error codes in `error_codes`. Cache validation failures can add their own code.

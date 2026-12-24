@@ -129,6 +129,17 @@ DEFAULT_SNAPSHOT_MAX_AGE = timedelta(hours=24)
 MIN_QUOTED_VALUE_LENGTH = 2
 SCHEMA_V2 = 2
 DEEP_WORKERS = 4
+ERROR_CODES = (
+    "extraction_error",
+    "internal_error",
+    "invalid_args",
+    "invalid_json",
+    "invalid_request",
+    "io_error",
+    "missing_command",
+    "unknown_command",
+    "usage_error",
+)
 NOT_MODIFIED = 304
 
 
@@ -2115,6 +2126,7 @@ def _capability_schema() -> dict[str, object]:
             },
         },
         "required_for": ["fetch"],
+        "error_codes": list(ERROR_CODES),
         "commands": {
             "fetch": {
                 "description": (
