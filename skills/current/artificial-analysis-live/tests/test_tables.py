@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from artificial_analysis.contracts import as_dict, as_list
+from artificial_analysis.rsc import extract_evaluation_manifest
 from pages import Row, component, page_text, rows_of, run_cli
 
 
@@ -129,3 +130,14 @@ def test_unreadable_page_is_named(tmp_path: Path) -> None:
     assert "empty.rsc" in message
 
 
+def test_manifest_beside_models_wins_over_an_earlier_one() -> None:
+    endpoints = {"manifest": {"path": "/data/endpoints.txt", "key": "aa"}}
+    models: Row = {
+        "manifest": {"path": "/data/models.txt", "key": "bb"},
+        "initialModels": [],
+    }
+    assert extract_evaluation_manifest([("0", endpoints), ("1", models)]) == {
+        "path": "/data/models.txt",
+        "key": "bb",
+    }
+    assert extract_evaluation_manifest([("0", endpoints)]) == endpoints["manifest"]
