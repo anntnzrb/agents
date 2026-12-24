@@ -47,7 +47,7 @@
   "hideThinkingBlock": true,
   "lastChangelogVersion": "1.0.0",
   "enabledModels": [
-    "cliproxy/claude-opus-5-6:low",
+    "cliproxy/claude-opus-5-6:medium",
     "cliproxy/gpt-6.3-astra:medium"
   ],
   "quietStartup": "header",
