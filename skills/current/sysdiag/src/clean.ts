@@ -182,7 +182,9 @@ export const CLEAN_TARGETS: readonly CleanTarget[] = [
         "/nix/var/nix/profiles/default/bin/nix-collect-garbage",
         "~/.nix-profile/bin/nix-collect-garbage",
       ],
-      args: [],
+      // One line per deleted path would exceed the output limit and kill the
+      // collector. The freed-space summary still prints.
+      args: ["--quiet"],
       timeoutMs: 240_000,
       parseFreedBytes: parseNixGcFreedBytes,
     },

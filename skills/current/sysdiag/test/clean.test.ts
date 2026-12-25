@@ -128,6 +128,14 @@ describe("portable clean remediation", () => {
     expect(delivery?.command?.args.join(" ")).toContain("Delete-DeliveryOptimizationCache");
   });
 
+  test("Nix garbage collection suppresses per-path output that would hit the output limit", () => {
+    const nix = CLEAN_TARGETS.find((target) => target.id === "nix-garbage");
+    expect(nix?.command?.args).toEqual(["--quiet"]);
+    expect(
+      nix?.command?.parseFreedBytes?.("1423 store paths deleted, 4310.27 MiB freed"),
+    ).toBeGreaterThan(0);
+  });
+
   test("deletionAllowed rejects traversal and accepts nested paths inside home", async () => {
     const home = await tempHome("sysdiag-clean-traversal-");
     const nested = join(home, "nested", "deeper", "entry");
