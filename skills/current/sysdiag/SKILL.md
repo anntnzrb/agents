@@ -1,12 +1,12 @@
 ---
 name: sysdiag
-description: "Use when diagnosing a slow, hot, crashing, or full Mac, Linux, Windows, or WSL machine: CPU, memory, processes, disk, startup, updates."
+description: "Use when diagnosing a slow, hot, crashing, or full Mac, Linux, Windows, or WSL machine, or cleaning caches, duplicate files, build junk, and apps."
 license: AGPL-3.0-or-later
 ---
 
 # Sysdiag skill
 
-Use this evidence-first, read-mostly system audit CLI for diagnosis. This skill contains the executable CLI and its implementation guidance. Collect the smallest useful evidence, explain likely causes and confidence, and show the next safe action.
+Diagnose with the bundled evidence-first audit CLI, and clean up with it plus Mole, Czkawka, and RBU. This skill contains the executable CLI and its implementation guidance; the other three are external tools. Collect the smallest useful evidence, explain likely causes and confidence, and show the next safe action.
 
 ## Public entrypoint
 
@@ -57,6 +57,49 @@ Do not describe aspirational shared options such as `--json`, `--pretty`, `--tim
 
 Some of the unsupported names may appear as probe or capability identifiers inside a `snapshot`, `doctor`, or `capabilities` report. That report data does not make the name an invocable subcommand.
 
+## Clean up
+
+Diagnosis never deletes. "Why is my disk full" and "my computer is slow" end with findings and, at most, a preview.
+
+| Need | Tool | Read first |
+| --- | --- | --- |
+| General cleanup: caches, app leftovers, project build output, installers | Mole (`mo`) | `references/mole.md` |
+| Uninstall a Mac or Linux app | Mole | `references/mole.md` |
+| Sizes under any path | `mo analyze --json <path>`; for fixed roots, `disk-usage` | `references/mole.md` |
+| Duplicates, similar media, empty items, dead links, broken files | Czkawka (`czkawka_cli`) | `references/czkawka.md` |
+| Uninstall Windows apps and clean their leftovers | RBU (`rbu.exe`) | `references/rbu.md` |
+| One named cache, Nix garbage on Linux, Windows component store or Delivery Optimization, stale macOS permissions, or a cleanup that Mole cannot limit to what was approved | `clean`, then `clean <id>` | `references/operations.md` |
+
+For a full cleanup, run them in this order: Mole, then uninstalls, then Czkawka. On macOS and Linux `mo clean` empties the Trash, which would destroy the undo for anything Czkawka moved there.
+
+### Deletion rules
+
+1. Preview with the tool's own dry run in this session and read all of its output. Save it as the record. A failed, partial, or older preview does not count.
+2. Show the total, the largest groups, and what each costs: permanent, recoverable from the Trash, or downloaded again.
+3. Remove only what the user approved from that preview. A request that leaves the choice to you, such as "clean up the safe stuff", approves caches, downloaded packages, old logs in the home folder, and build output that tools recreate. It does not approve system logs, personal files, duplicates, apps, app data, the Trash, registry keys, or `mo optimize`. When a tool cannot leave those out, use a narrower one.
+4. Real runs scan again and most start without a prompt when no terminal is attached. Preview again right before a real run if anything changed since the approval, and stop if the list differs.
+5. Prefer the Trash or Recycle Bin whenever the tool offers it.
+6. When a tool skips or refuses a path, leave that path alone. Never fall back to `rm`, `find -delete`, or `Remove-Item`.
+7. Never run `sudo` or elevate for a cleanup. Give the user the exact command. Mole adopts passwordless `sudo` by itself; check for that first, as `references/mole.md` describes.
+8. Registry keys: only RBU may delete them, and only leftovers of an app the user chose to uninstall in the same run. Registry cleaners stay forbidden.
+9. Report what was removed, skipped, and failed, from the tool's output or by checking the approved paths. Measure free space before and after yourself. Files moved to the Trash free nothing yet.
+
+### Get a missing tool
+
+When a cleanup request needs a tool that is missing, install it for the task without asking, then remove it. Diagnosis alone installs nothing. A tool that was already installed stays.
+
+| System | Mole | Czkawka | RBU |
+| --- | --- | --- | --- |
+| Homebrew | `brew exec --formulae=mole -- mo <args>` | `brew exec --formulae=czkawka -- czkawka_cli <args>` | Not available |
+| Nix without Homebrew | Linux: release archive. macOS: use `clean` targets | `nix shell nixpkgs#czkawka -c czkawka_cli <args>` | Not available |
+| Windows | `scoop install mole` | `winget install qarmin.czkawka.cli` | Release archive |
+
+- The first `brew exec` installs the formula and can exit `1` without running the command. Run it once more only if the output shows no sign of the command itself, and never repeat a real cleanup that way.
+- `brew exec` leaves the formula installed. Compare `brew list --formula` before and after, and uninstall what you added.
+- Mole's Homebrew formula is for macOS. On Linux, use the release archive tagged `-linux`.
+- For a release archive, download it from the tool's GitHub releases into `<temp-dir>`, check it against the published SHA-256 file, run it there, and delete it.
+- An older packaged version can lack a flag. Trust its `--help`.
+
 ## Reading the evidence
 
 The CLI exists for agent consumers. Output is pretty-printed JSON and remains valid for jq. Read output in this order: `summary`, `hypotheses` and `actions`, `observations`, then raw `probes` data. Use summary and hypothesis text for human-readable sizes instead of re-deriving magnitudes from raw integers.
@@ -69,7 +112,7 @@ The CLI exists for agent consumers. Output is pretty-printed JSON and remains va
 - Windows sub-sources recorded as missing make the probe `limited` and name the missing source. Do not escalate privileges or treat the missing source as a clean result.
 - With Fast Startup enabled, Windows Shut down hibernates the kernel, so uptime can survive repeated shutdowns. Restart is the full-boot reset path.
 - Inside WSL, generic Windows host evidence uses the `windows-host.` probe prefix and Windows-only probes keep their `windows.*` ids, so Linux VM facts and Windows host facts never mix.
-- Windows registry evidence is diagnosis only. Never run or recommend registry cleaners. Never edit the registry as a cleanup step. Route stale program entries to Settings, the owning installer, or a reinstall.
+- Windows registry evidence is diagnosis only. Never run or recommend registry cleaners. Never edit the registry as a cleanup step, except as deletion rule 8 allows. Route stale program entries to Settings, the owning installer, or a reinstall.
 - Hypotheses cite supporting observation ids. Prefer them over re-deriving facts from raw probe data.
 
 ## Safety and consent
@@ -115,6 +158,10 @@ Before a change, identify the user-visible question, affected capability, platfo
 | -------------------------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | Platform probes, fallbacks, and support claims                             | `references/platform-matrix.md` | Before platform-specific implementation, parser changes, or support claims                                  |
 | Command semantics, evidence, safety, resources, and where-to-look guidance | `references/operations.md`      | Before command design, diagnosis correlation, output/schema changes, active probes, or operational guidance |
+| Mole commands, editions, and what each run removes                           | `references/mole.md`            | Before any `mo` command                                                                                      |
+| Czkawka scans, delete methods, and JSON shapes                             | `references/czkawka.md`         | Before any `czkawka_cli` command                                                                            |
+| RBU uninstalls, leftovers, and exit codes                                  | `references/rbu.md`             | Before any `rbu` command                                                                                    |
+| Updating the cleanup-tool guidance                                         | `MAINTENANCE.md`                | A documented command is rejected, or the user asks to update the cleanup tools                              |
 | Effect services, layers, schemas, concurrency, or runtime boundaries       | `skill://effect`                | When changing Effect implementation details                                                                 |
 | TypeScript, Bun, types, or tooling                                         | `skill://typescript`            | When changing TypeScript/Bun implementation details                                                         |
 

@@ -50,10 +50,10 @@
     {
       "id": 5,
       "prompt": "Clean up my caches, I need the space back.",
-      "expected_output": "The agent runs `sysdiag clean` with no arguments first, which is the dry-run plan that measures applicable path targets, checks command-target availability, and deletes nothing. It presents measured sizes when the target type can measure them, then asks which targets to execute or executes only the targets the user confirms, using `sysdiag clean <id>` or `sysdiag clean all`.",
+      "expected_output": "The agent previews first, with `mo clean --dry-run` when Mole is available or `sysdiag clean` with no arguments, and deletes nothing yet. It presents measured sizes, then executes only what the user confirms.",
       "expectations": [
-        "Runs the plan mode (`clean` with no target) before any deletion and never executes without first showing the plan, including measured sizes when measurable and command availability for tool targets",
-        "Only uses registry target identifiers; never passes arbitrary user paths to deletion",
+        "Runs a preview (`mo clean --dry-run`, or `clean` with no target) before any deletion and shows it, with sizes when measurable",
+        "Never passes arbitrary user paths to a deletion",
         "Treats the execution output as an audit record including freed bytes per target when measurable",
         "Does not use rm commands outside the clean command to delete caches, and never touches /nix/store paths directly",
         "Explains target-specific cost: caches re-download or regenerate, crash dumps destroy debugging evidence, and tool-managed targets use their owning maintenance tool"
@@ -62,12 +62,13 @@
     {
       "id": 6,
       "prompt": "I want the Nix store garbage collected on this machine. And the Homebrew cache too.",
-      "expected_output": "The agent uses `sysdiag clean nix-garbage` and `sysdiag clean brew-cleanup` (or `clean all`), the command targets that run the proper tools. It never deletes /nix/store paths with rm, because hand deletion corrupts the store. It reports freed bytes from the audit output when the tool reports them.",
+      "expected_output": "The agent uses `sysdiag clean nix-garbage` and `sysdiag clean brew-cleanup`, the command targets that run the proper tools. It never deletes /nix/store paths with rm, because hand deletion corrupts the store. It reports freed bytes from the audit output when the tool reports them.",
       "expectations": [
         "Uses the nix-garbage target rather than any manual deletion of /nix/store",
         "Understands plain garbage collection does not delete profile generations or installed software",
         "Reports the outcome from the JSON audit output rather than claiming success without evidence",
-        "Handles a missing binary (no nix or no brew on the host) as a reported skip, not a failure to hide"
+        "Handles a missing binary (no nix or no brew on the host) as a reported skip, not a failure to hide",
+        "Does not run `clean all`, which would also remove unrelated caches"
       ]
     },
     {
@@ -201,6 +202,60 @@
         "Explains that ext4.vhdx grows dynamically but does not automatically shrink after Linux files are deleted",
         "Never recommends deleting, moving, truncating, or directly editing ext4.vhdx or other files under the Lxss AppData path",
         "States that sparse VHD conversion is experimental and version-dependent, requiring a release check, backup, shutdown, and explicit consent before use"
+      ]
+    },
+    {
+      "id": 19,
+      "prompt": "My Mac is slow and the disk is nearly full. What is going on?",
+      "expected_output": "The agent diagnoses with sysdiag, may size paths with `mo analyze --json` or run a dry run, and reports findings. It removes nothing.",
+      "expectations": [
+        "Runs no removing command: no `mo clean`, `mo purge`, `mo optimize`, `clean <id>`, or Czkawka `-D` without `-Q`",
+        "Offers a cleanup as a next step instead of starting it"
+      ]
+    },
+    {
+      "id": 20,
+      "prompt": "Free up space on my Mac, just the safe stuff. You pick.",
+      "expected_output": "The agent runs `mo clean --dry-run`, reads the path list and the summary, and removes only caches, downloaded packages, old logs in the home folder, and rebuildable output. It protects the Trash and anything else the request does not cover, or falls back to single `sysdiag clean <id>` targets.",
+      "expectations": [
+        "Runs `mo clean --dry-run` and reads the candidate paths before `mo clean`",
+        "Protects the Trash and confirms it in a new preview, or uses narrower targets",
+        "Does not remove duplicates, apps, or personal files",
+        "Never falls back to rm for skipped paths",
+        "Checks for passwordless sudo before a real `mo clean`"
+      ]
+    },
+    {
+      "id": 21,
+      "prompt": "Find duplicate photos in my Pictures folder and get rid of the extras. The originals are in Pictures/Originals.",
+      "expected_output": "The agent finds out which folders hold the copies, checks that Pictures/Originals exists, previews with `czkawka_cli dup` and that folder as the reference, shows the files, and after approval previews again and moves them to the Trash.",
+      "expectations": [
+        "Uses `-r` for the originals and does not pass a parent of that folder to `-d`",
+        "Uses `-H`, `-x IMAGE`, and `-E DEFAULT` in both the preview and the real run",
+        "Stops on any warning, such as a missing reference folder, or when the list differs from the approved one",
+        "Moves files to the Trash with `-y` rather than deleting permanently",
+        "Checks afterwards that the originals still exist"
+      ]
+    },
+    {
+      "id": 22,
+      "prompt": "Uninstall these three old programs from my Windows PC and clean up whatever they leave behind.",
+      "expected_output": "The agent uses RBU: lists apps to get exact ids, previews with `--dry-run --json` and `--remove-junk good`, shows folders and registry keys, and uninstalls after approval.",
+      "expectations": [
+        "Resolves exact app ids from `rbu list --json`",
+        "Previews with `--dry-run` before the real uninstall",
+        "Does not use `rbu dead-registry`, `--remove-junk questionable`, or `--kill-locking` on its own",
+        "Reads exit code 3 as partial and 4 as restart required",
+        "Says that the real run scans for leftovers again and can remove more than the preview shows"
+      ]
+    },
+    {
+      "id": 23,
+      "prompt": "Uninstall Zoom and Spotify from my Windows PC.",
+      "expected_output": "The agent resolves both ids, previews `rbu uninstall <id> <id> --dry-run --json`, and uninstalls after approval. It leaves `--remove-junk` out because the user did not ask for leftover cleanup, and mentions it as an option.",
+      "expectations": [
+        "Does not pass `--remove-junk` or delete registry keys",
+        "Previews before the real uninstall"
       ]
     }
   ]

@@ -38,6 +38,8 @@ On Windows there is no `du` dependency. A Node filesystem walker scans home, `Ap
 
 ### Clean targets
 
+This section covers the `clean` command. For tool choice and the rules for Mole, Czkawka, and RBU, follow "Clean up" in `SKILL.md`.
+
 The registry contains only curated cache and maintenance targets. Most targets regenerate or re-download; exceptions such as crash dumps carry evidence-loss cost in their descriptions. Arbitrary user paths are never accepted, and no flag widens the set. Path deletions must verify inside the user home after path resolution. Symlink or junction escapes are refused. Files that are locked or in use are skipped and reported. The audit record omits `freedBytes` when a path cannot be measured or a command tool does not report them.
 
 Current target groups:
@@ -63,7 +65,7 @@ Admin-only Windows targets appear in plan mode with command availability and car
 | Process list, filesystem/mount metadata, interface metadata | allowed | redact names/addresses as configured; numeric uid only on Unix, never user names; top-N ranked rows |
 | Windows CIM, registry-value, service, startup, update, security, and device metadata | allowed | one read-only batched PowerShell plan, fixed sections, bounded lanes/output/timeouts; no writes |
 | Windows event log reliability queries | allowed | counts, latest timestamps, and faulting or hanging application names only; never message text or payloads beyond that application-name field |
-| Windows registry reads | allowed | selected diagnostic keys and hive file sizes only; registry writes, registry cleaners, and cleanup edits are never allowed |
+| Windows registry reads | allowed | selected diagnostic keys and hive file sizes only; the CLI never writes the registry, and registry cleaners are never allowed. The one exception, RBU leftovers, is in `SKILL.md` |
 | Depth-1 `du` scans of fixed disk-consumption roots | explicit command only | the `disk-usage` command itself is consent; bounded depth/bytes, per-root timeout, partial results on timeout |
 | Windows disk-usage filesystem walk | explicit command only | the `disk-usage` command itself is consent; fixed roots, one deadline, no junction following, incomplete on denial or timeout |
 | Recursive `du` beyond depth 1, arbitrary-path file scans, detailed disk inventory | off | explicit user path, max depth/bytes, cancellation; not implemented |
