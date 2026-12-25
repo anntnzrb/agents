@@ -1,5 +1,5 @@
-/// The size of each child directory, plus loose files. Links are never followed, and anything that
-/// could not be measured is counted, not hidden.
+/// The size of each child directory, plus loose files. The root may itself be a link to a directory,
+/// but links inside it are never followed. Anything that could not be measured is counted, not hidden.
 namespace scan
 
 @derive(std.Json, Eq, Show)

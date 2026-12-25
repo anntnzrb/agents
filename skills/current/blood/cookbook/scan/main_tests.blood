@@ -1,12 +1,16 @@
 namespace scan
 
-test "sizes are grouped by child, largest first, and links are not followed" {
+test "sizes are grouped by child, largest first, and links inside the root are not followed" {
     provide { std.sys.MemFs, std.sys.Clock.Fixed, std.tasks.Tasks.Deterministic } {
         std.sys.Fs.make_dir_all("/r/a/deep")?
         std.sys.Fs.make_dir_all("/r/b")?
         std.sys.Fs.write_atomic("/r/a/deep/x", "12345")?
         std.sys.Fs.write_atomic("/r/b/y", "1234567")?
         std.sys.Fs.write_atomic("/r/loose", "12")?
+        std.sys.Fs.make_dir_all("/outside")?
+        std.sys.Fs.write_atomic("/outside/big", "123456789")?
+        std.sys.Fs.symlink("/outside", "/r/a/dir_link")?
+        std.sys.Fs.symlink("/outside/big", "/r/file_link")?
         let report = depth_one("/r", 1)?
         assert report == Report {
             entries: [
