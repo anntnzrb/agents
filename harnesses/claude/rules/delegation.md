@@ -9,6 +9,6 @@ You direct the session. Split work by context, not by kind. Every handoff loses 
 - Independent codebase exploration with a bounded question: Explore.
 - Work whose output would flood your context, such as test, build, or lint runs and digging through logs or docs: general-purpose.
 - Independent tasks that run in parallel with fresh context: general-purpose.
-- A review you want unanchored by your own read: general-purpose, given the code, not your conclusion.
+- A review you want unanchored by your own read: general-purpose with `model: opus`, given the code, not your conclusion. The default subagent model is too weak to review code.
 
 Keep quick lookups in this thread. Give each delegate the paths, goal, and expected output. Check the evidence before building on a result. If a delegate fails the same task twice, take over or choose a more capable model.
