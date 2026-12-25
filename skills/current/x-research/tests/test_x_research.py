@@ -12,7 +12,8 @@ import sys
 import threading
 import urllib.error
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from pathlib import Path
 from socketserver import TCPServer
 from typing import Self, TypeIs, final, override
@@ -110,6 +111,26 @@ def assert_raises[T: BaseException](exc_type: type[T], fn: Callable[[], object])
         return err
     msg = f"expected {exc_type.__name__} to be raised"
     raise AssertionError(msg)
+
+
+def _touch(path: Path) -> Path:
+    path.touch()
+    return path
+
+
+def _set_default_store(
+    monkeypatch: pytest.MonkeyPatch, *, cafile: Path | None, capath: Path | None
+) -> None:
+    """Fake OpenSSL's default store and clear the trust variables."""
+    for variable in ("SSL_CERT_FILE", "SSL_CERT_DIR"):
+        # setenv first: delenv alone does not restore a variable set by the CLI.
+        monkeypatch.setenv(variable, "")
+        monkeypatch.delenv(variable)
+    paths = ssl.get_default_verify_paths()._replace(
+        cafile=str(cafile) if cafile else None,
+        capath=str(capath) if capath else None,
+    )
+    monkeypatch.setattr(ssl, "get_default_verify_paths", lambda: paths)
 
 
 class TestValidationAndContracts:
@@ -1605,6 +1626,28 @@ class TestEndToEnd:
         )
         return site_dir
 
+    @staticmethod
+    @contextmanager
+    def _serve_tls(
+        srv_crt: Path,
+        srv_key: Path,
+        handler_cls: type[http.server.BaseHTTPRequestHandler],
+    ) -> Generator[str]:
+        """Serve handler_cls over loopback TLS and yield its base URL."""
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(str(srv_crt), str(srv_key))
+        server = LoopbackServer(("127.0.0.1", 0), handler_cls)
+        server.socket = ctx.wrap_socket(server.socket, server_side=True)
+        thread = threading.Thread(
+            target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
+        )
+        thread.start()
+        try:
+            yield f"https://localhost:{server.server_port}"
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+
     def _run_e2e(
         self,
         tmp_path: Path,
@@ -1618,18 +1661,10 @@ class TestEndToEnd:
         ca_crt, srv_crt, srv_key = certs
         site_dir = self._trust_site_dir(tmp_path, ca_crt)
 
-        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        ctx.load_cert_chain(str(srv_crt), str(srv_key))
-        server = LoopbackServer(("127.0.0.1", 0), handler_cls)
-        server.socket = ctx.wrap_socket(server.socket, server_side=True)
-        thread = threading.Thread(
-            target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
-        )
-        thread.start()
-        try:
+        with self._serve_tls(srv_crt, srv_key, handler_cls) as base_url:
             env = {
                 **os.environ,
-                "X_RESEARCH_BASE_URL": f"https://localhost:{server.server_port}",
+                "X_RESEARCH_BASE_URL": base_url,
                 "PYTHONPATH": str(site_dir),
             }
             return subprocess.run(
@@ -1640,9 +1675,6 @@ class TestEndToEnd:
                 timeout=60,
                 env=env,
             )
-        finally:
-            server.shutdown()
-            thread.join(timeout=5)
 
     def test_cli_e2e_fetch_over_local_https(self, tmp_path: Path) -> None:
         status_payload = _status_payload("555")
@@ -1693,6 +1725,77 @@ class TestEndToEnd:
         err_obj = _as_dict(err_env["error"])
         assert err_obj["code"] == "http_error"
         assert _as_dict(err_obj["details"])["http_status"] == 500
+
+    def test_missing_default_store_falls_back_to_system_bundle(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """An unhashed capath, as on NixOS, must not break verification."""
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                body = json.dumps(_status_payload("555")).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                _ = self.wfile.write(body)
+
+            @override
+            def log_message(self, format: str, *args: object) -> None:
+                pass
+
+        certs = self._make_certs(tmp_path)
+        if certs is None:
+            pytest.skip("openssl unavailable or cert generation failed")
+        assert certs is not None
+        ca_crt, srv_crt, srv_key = certs
+        _set_default_store(monkeypatch, cafile=None, capath=tmp_path)
+        monkeypatch.setattr(cli_mod, "SYSTEM_CA_BUNDLE", ca_crt)
+
+        with self._serve_tls(srv_crt, srv_key, Handler) as base_url:
+            monkeypatch.setenv("X_RESEARCH_BASE_URL", base_url)
+            code = cli_mod.main(["fetch", "555"])
+
+        captured = capsys.readouterr()
+        assert code == 0, captured.err
+        assert _json_loads_dict(captured.out)["ok"] is True
+
+
+class TestCaBundleFallback:
+    @pytest.mark.parametrize("variable", ["SSL_CERT_FILE", "SSL_CERT_DIR"])
+    def test_explicit_trust_setting_wins(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, variable: str
+    ) -> None:
+        _set_default_store(monkeypatch, cafile=None, capath=None)
+        monkeypatch.setattr(cli_mod, "SYSTEM_CA_BUNDLE", _touch(tmp_path / "ca.crt"))
+        monkeypatch.setenv(variable, "/explicit")
+        before = dict(os.environ)
+
+        cli_mod.ensure_ca_bundle()
+
+        assert dict(os.environ) == before
+
+    @pytest.mark.parametrize("store", ["cafile", "hashed capath", "no bundle"])
+    def test_other_platforms_are_unchanged(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, store: str
+    ) -> None:
+        bundle = tmp_path / "ca.crt"
+        if store != "no bundle":
+            _ = _touch(bundle)
+        if store == "hashed capath":
+            _ = _touch(tmp_path / "0a1b2c3d.0")
+        _set_default_store(
+            monkeypatch,
+            cafile=bundle if store == "cafile" else None,
+            capath=tmp_path,
+        )
+        monkeypatch.setattr(cli_mod, "SYSTEM_CA_BUNDLE", bundle)
+
+        cli_mod.ensure_ca_bundle()
+
+        assert "SSL_CERT_FILE" not in os.environ
 
 
 class TestResidualBranches:

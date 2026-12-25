@@ -6,6 +6,8 @@
 
 import argparse
 import json
+import os
+import ssl
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -26,6 +28,7 @@ from provider import FxTwitterClient, live_client
 from summary import summary_data
 
 KNOWN_COMMANDS = frozenset({"fetch", "user-posts", "search", "conversation"})
+SYSTEM_CA_BUNDLE = Path("/etc/ssl/certs/ca-certificates.crt")
 
 
 class _UsageError(Exception):
@@ -347,7 +350,24 @@ def run_cli(raw_args: Sequence[str]) -> int:
     return 0
 
 
+def ensure_ca_bundle() -> None:
+    """Use the system CA bundle when OpenSSL's default store has no certificates.
+
+    uv's standalone Python looks for /etc/ssl/cert.pem and hashed files in
+    /etc/ssl/certs. NixOS has neither, only a bundle file. An explicit trust
+    setting or a usable default store is left alone.
+    """
+    if os.environ.get("SSL_CERT_FILE") or os.environ.get("SSL_CERT_DIR"):
+        return
+    paths = ssl.get_default_verify_paths()
+    if paths.cafile or (paths.capath and any(Path(paths.capath).glob("*.[0-9]"))):
+        return
+    if SYSTEM_CA_BUNDLE.is_file():
+        os.environ["SSL_CERT_FILE"] = str(SYSTEM_CA_BUNDLE)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    ensure_ca_bundle()
     raw_args = list(argv) if argv is not None else sys.argv[1:]
     return run_cli(raw_args)
 
