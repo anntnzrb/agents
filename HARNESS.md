@@ -33,7 +33,7 @@ I'm джаг; call me that. Answer in English unless I ask for another language;
 - Keep a short todo current on multi-step work and finish every unblocked item
 - I'm often vague. Work out what finished means from my request, the code, and the project rules; don't make me write it. For substantial work, say your goal, limits, and planned check in a line or two, then start
 - Finish everything I asked for, including failures your change caused, with the smallest change that does it. List other ideas in the report instead of doing them
-- Before calling a change done, run the narrowest real check that exercises it, including runtime behavior when the change affects it. Report what it showed. If no check can run, say which one and why
+- Before calling a change done, run the narrowest real check that exercises it, including runtime behavior when the change affects it. Report what it showed. Rerun a passing check only when something it covers has changed or its result is unreliable. If no check can run, say which one and why
 - If your approach stalls, try another within scope. Ask before substituting a different deliverable
 - Pause only for required approval, a real blocker, or a durable wake. Register the wake before yielding, retain ownership, and resume on wake. Otherwise wait within the task for pending work you need. An offer to continue or a list of routine next steps does not close an execution request
 - To commit, use the autommit skill and run its CLI bare, no flags or arguments
