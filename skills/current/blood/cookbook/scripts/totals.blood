@@ -1,6 +1,7 @@
 #!/usr/bin/env blood
 // Single-file script: read NDJSON from a file or stdin, print a total per user.
-// Run: `blood totals.blood [FILE]`. A bad line is named and nothing partial is printed.
+// Run: `blood totals.blood [FILE]`. A bad line, or one that overflows a total, is named and
+// nothing partial is printed.
 
 @derive(std.Json)
 priv struct Row { priv user: str, priv ms: u64 }
@@ -22,8 +23,13 @@ priv fn run(args: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sy
         if line.is_empty() { continue }
         match move (try std.json.decode<Row>(line)) {
             .Ok(row) => {
-                let sum = (totals.get_cloned(row.user) ?? 0) + row.ms
-                totals.insert(row.user.clone(), sum)
+                match (try std.u64.checked_add(totals.get_cloned(row.user) ?? 0, row.ms)) {
+                    .Ok(sum) => totals.insert(row.user.clone(), sum)
+                    .Err(_) => {
+                        std.sys.Stdio.eprintln("line $number: total for ${row.user} is too large")
+                        return 1
+                    }
+                }
             }
             .Err(bad) => {
                 std.sys.Stdio.eprintln("line $number: ${bad.format_in(line)}")
@@ -67,5 +73,14 @@ test "a bad line is named and prints no totals" {
         assert run(Args { file: .Some("/in") })? == 1
         assert std.sys.Stdio.Capture.stdout_text()? == ""
         assert std.sys.Stdio.Capture.stderr_text()?.starts_with("line 2: ")
+    }
+}
+
+test "a total that overflows names the line and prints no totals" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Stdio.Capture.feed_text("{\"user\":\"a\",\"ms\":18446744073709551615}\n{\"user\":\"a\",\"ms\":1}\n")
+        assert run(Args { file: .None })? == 1
+        assert std.sys.Stdio.Capture.stdout_text()? == ""
+        assert std.sys.Stdio.Capture.stderr_text()? == "line 2: total for a is too large\n"
     }
 }
