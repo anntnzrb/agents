@@ -1,0 +1,7 @@
+// expect: invalid_operator
+// `+` does not join text. Interpolate with `"$a$b"`, or build with `out.push(..)`.
+pub fn main() {
+    let a = "x"
+    let b = a + "y"
+    let _ = b
+}

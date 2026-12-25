@@ -1,0 +1,7 @@
+/// Read a TOML file through one of Blood's own packages.
+Package {
+    name: "config"
+    entry: "config.main"
+    caps: [.Fs, .Stdio, .Env]
+    deps: [Dep { name: "toml", source: .Blood, caps: [] }]
+}

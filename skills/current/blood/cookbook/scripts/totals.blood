@@ -1,0 +1,71 @@
+#!/usr/bin/env blood
+// Single-file script: read NDJSON from a file or stdin, print a total per user.
+// Run: `blood totals.blood [FILE]`. A bad line is named and nothing partial is printed.
+
+@derive(std.Json)
+priv struct Row { priv user: str, priv ms: u64 }
+
+@derive(cli.Command)
+priv struct Args { @cli.Command(positional: true, help: "NDJSON file; stdin when omitted") priv file: Option<str> }
+
+priv fn read_input(file: Option<str>) -> str needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    if file is .Some(path) { return std.sys.Fs.read_text(path)? }
+    std.sys.Stdio.read_all_bytes(std.u64.MAX)?.to_str()?
+}
+
+// Everything but argument parsing lives here, so tests can call it with in-memory layers.
+priv fn run(args: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let totals: Map<str, u64> = Map.new()
+    let number: u64 = 0
+    for line in read_input(args.file)?.lines() {
+        number += 1
+        if line.is_empty() { continue }
+        match move (try std.json.decode<Row>(line)) {
+            .Ok(row) => {
+                let sum = (totals.get_cloned(row.user) ?? 0) + row.ms
+                totals.insert(row.user.clone(), sum)
+            }
+            .Err(bad) => {
+                std.sys.Stdio.eprintln("line $number: ${bad.format_in(line)}")
+                return 1
+            }
+        }
+    }
+    let users = totals.keys()
+    users.sort()
+    let out = ""
+    for user in users { out.push("$user ${totals.get_cloned(user) ?? 0}\n") }
+    std.sys.Stdio.write_out(out)?
+    0
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    try { run(cli.parse<Args>(std.os.args())?)? } catch {
+        std.sys.IoError { path, kind } => {
+            std.sys.Stdio.eprintln("$path: ${kind.message()}")
+            1
+        }
+        std.Malformed { .. } => {
+            std.sys.Stdio.eprintln("input is not UTF-8")
+            1
+        }
+        usage => cli.report(usage),
+    }
+}
+
+test "totals are grouped and sorted" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Stdio.Capture.feed_text("{\"user\":\"b\",\"ms\":2}\n{\"user\":\"a\",\"ms\":1}\n{\"user\":\"b\",\"ms\":3}\n")
+        assert run(Args { file: .None })? == 0
+        assert std.sys.Stdio.Capture.stdout_text()? == "a 1\nb 5\n"
+    }
+}
+
+test "a bad line is named and prints no totals" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Fs.write_atomic("/in", "{\"user\":\"b\",\"ms\":2}\n{\"user\":\"a\",\"ms\":-1}\n")?
+        assert run(Args { file: .Some("/in") })? == 1
+        assert std.sys.Stdio.Capture.stdout_text()? == ""
+        assert std.sys.Stdio.Capture.stderr_text()?.starts_with("line 2: ")
+    }
+}

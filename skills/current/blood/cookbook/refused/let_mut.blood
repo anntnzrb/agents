@@ -1,0 +1,6 @@
+// expect: old_syntax
+// `let` is already mutable; there is no `let mut`.
+pub fn main() {
+    let mut n: u64 = 0
+    n += 1
+}

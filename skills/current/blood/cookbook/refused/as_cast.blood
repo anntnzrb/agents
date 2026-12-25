@@ -1,0 +1,7 @@
+// expect: syntax_error
+// There is no `as`. Write `x.to_u64()`, and reject negatives first: conversions wrap.
+pub fn main() {
+    let x: i64 = 4
+    let y = x as u64
+    let _ = y
+}

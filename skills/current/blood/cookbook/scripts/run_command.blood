@@ -1,0 +1,31 @@
+#!/usr/bin/env blood
+// Single-file script: run another program without a shell, with a deadline, and keep its failure.
+// Run: `blood run_command.blood -- PROGRAM [ARG...]`.
+
+priv const TIMEOUT_NS: u64 = 30_000_000_000
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Stdio } {
+    let argv = std.os.args()
+    let .Some(program) = argv.get_cloned(0) else {
+        std.sys.Stdio.eprintln("usage: run_command PROGRAM [ARG...]")
+        return 2
+    }
+    // Each argument stays one argument: nothing here is parsed by a shell.
+    let cmd = std.sys.command(program)
+    cmd.args = argv.slice(1, argv.len())
+    cmd.timeout_ns = TIMEOUT_NS
+    try {
+        let done = std.sys.Process.run(cmd)?
+        std.sys.Stdio.write_out(done.stdout)?
+        0
+    } catch {
+        std.sys.Nonzero { output } => {
+            std.sys.Stdio.eprintln(if output.timed_out { "$program: timed out" } else { "$program: ${output.status}: ${output.stderr.trim()}" })
+            1
+        }
+        std.sys.IoError { path, kind } => {
+            std.sys.Stdio.eprintln("$path: ${kind.message()}")
+            1
+        }
+    }
+}

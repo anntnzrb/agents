@@ -1,0 +1,5 @@
+// expect: non_exhaustive_match
+// `match` names every variant, so a new one is a compile error instead of a silent default.
+priv enum Mode { Fast, Safe, Off }
+priv fn label(m: Mode) -> str { match m { .Fast => "fast", .Safe => "safe" } }
+pub fn main() { let _ = label(.Off) }

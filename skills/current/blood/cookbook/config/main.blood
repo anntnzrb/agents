@@ -1,0 +1,54 @@
+/// Reads typed settings from TOML. Keys are looked up once, here; the rest of the program sees `Settings`.
+namespace config
+
+pub type Port = u64 where self >= 1 && self <= 65_535
+
+@derive(Copy, Eq, Show)
+pub struct Settings { pub port: Port, pub verbose: bool }
+
+@derive(Eq, Show)
+pub enum Error { Syntax { line: u64, message: str }, MissingPort, BadPort { value: i64 } }
+
+pub fn parse(text: str) -> Settings fails { Error } {
+    let doc = toml.parse(text) catch { e => fail .Syntax { line: e.line, message: e.msg.clone() } }
+    let .Some(raw) = doc.get_int("port") else { fail .MissingPort }
+    // Integer conversions wrap, so reject a negative number before converting it.
+    if raw < 0 { fail .BadPort { value: raw } }
+    let .Some(port) = Port.check(raw.to_u64()) else { fail .BadPort { value: raw } }
+    Settings { port, verbose: doc.get_bool("verbose") ?? false }
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    let .Some(path) = std.os.args().get_cloned(0) else {
+        std.sys.Stdio.eprintln("usage: config FILE")
+        return 2
+    }
+    try {
+        let settings = parse(std.sys.Fs.read_text(path)?)?
+        // A refined type has no `Show`. Widen it to its base type to print it.
+        let port: u64 = settings.port
+        std.sys.Stdio.write_out("port $port\n")?
+        0
+    } catch {
+        std.sys.IoError { kind, .. } => {
+            std.sys.Stdio.eprintln("$path: ${kind.message()}")
+            1
+        }
+        std.Malformed { .. } => {
+            std.sys.Stdio.eprintln("$path: not UTF-8 text")
+            1
+        }
+        Error.Syntax { line, message } => {
+            std.sys.Stdio.eprintln("$path:$line: $message")
+            1
+        }
+        Error.MissingPort => {
+            std.sys.Stdio.eprintln("$path: port is missing or not an integer")
+            1
+        }
+        Error.BadPort { value } => {
+            std.sys.Stdio.eprintln("$path: port $value is not in 1..65535")
+            1
+        }
+    }
+}

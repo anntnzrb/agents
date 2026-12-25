@@ -1,0 +1,4 @@
+// expect: service_wiring
+// Only `main` and tests provide host layers. A helper takes them through `needs`, so tests can swap them.
+priv fn say(text: str) { provide { std.sys.Host } { std.sys.Stdio.eprintln(text) } }
+pub fn main() { say("hi") }

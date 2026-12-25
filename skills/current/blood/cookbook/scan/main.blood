@@ -1,0 +1,86 @@
+/// The size of each child directory, plus loose files. Links are never followed, and anything that
+/// could not be measured is counted, not hidden.
+namespace scan
+
+@derive(std.Json, Eq, Show)
+pub struct Entry { pub path: str, pub bytes: u64 }
+@derive(std.Json, Eq, Show)
+pub struct Report { pub entries: Vec<Entry>, pub complete: bool, pub skipped: u64 }
+
+/// A directory waiting to be read; `child` is the top-level entry its bytes belong to.
+priv struct Job { priv path: str, priv child: u64 }
+priv struct Listing { priv child: u64, priv bytes: u64 = 0, priv skipped: u64 = 0, priv dirs: Vec<Job> = [] }
+
+/// How long one scan may run.
+priv const SCAN_LIMIT_NS: u64 = 60_000_000_000
+/// Directories one worker takes at a time.
+priv const TILE: u64 = 16
+
+priv fn read_dir(job: Job, deadline: u64) -> Listing needs { std.sys.Fs, std.sys.Clock } {
+    let out = Listing { child: job.child }
+    if std.sys.Clock.now() > deadline { out.skipped = 1; return out }
+    match move (try std.sys.Fs.list_lossless(job.path)) {
+        .Err(_) => out.skipped = 1
+        .Ok(found) => {
+            // Names that are not UTF-8 cannot be opened by path, so they are reported as skipped.
+            out.skipped = found.invalid.len()
+            for e in found.entries {
+                let path = std.path.join(job.path, e.name)
+                match e.kind {
+                    .Dir => out.dirs.push(Job { path, child: job.child })
+                    .File => match (try std.sys.Fs.stat(path)) {
+                        .Ok(st) => out.bytes += st.len
+                        .Err(_) => out.skipped += 1
+                    }
+                    .Symlink | .Other => {}
+                }
+            }
+        }
+    }
+    out
+}
+
+pub fn depth_one(root: str, deadline: u64) -> Report needs { std.sys.Fs, std.sys.Clock, std.tasks.Tasks } fails { std.sys.IoError } {
+    // Only an unreadable root is an error.
+    let _ = std.sys.Fs.list(root)?
+    let top = read_dir(Job { path: root.clone(), child: 0 }, deadline)
+    let entries: Vec<Entry> = []
+    let frontier: Vec<Job> = []
+    for d in top.dirs {
+        frontier.push(Job { path: d.path.clone(), child: entries.len() })
+        entries.push(Entry { path: d.path.clone(), bytes: 0 })
+    }
+    let skipped = top.skipped
+    while !frontier.is_empty() {
+        let listings = std.tasks.par_map_dynamic(frontier, TILE) { job => read_dir(job, deadline) }
+        frontier = []
+        for l in move listings {
+            entries[l.child].bytes += l.bytes
+            skipped += l.skipped
+            for d in move l.dirs { frontier.push(move d) }
+        }
+    }
+    if top.bytes > 0 { entries.push(Entry { path: std.path.join(root, "<files>"), bytes: top.bytes }) }
+    entries.sort_by { a, b => if a.bytes == b.bytes { a.path.cmp(b.path) } else { b.bytes.cmp(a.bytes) } }
+    Report { entries, complete: skipped == 0, skipped }
+}
+
+@derive(cli.Command)
+priv struct Args { @cli.Command(positional: true, help: "Directory to measure") priv dir: str }
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Clock } {
+    provide { std.tasks.PoolTasks } {
+        try {
+            let args = cli.parse<Args>(std.os.args())?
+            let report = depth_one(args.dir, std.sys.Clock.now() + SCAN_LIMIT_NS)?
+            std.sys.Stdio.write_out("${std.json.encode(report)}\n")?
+            0
+        } catch {
+            std.sys.IoError { path, kind } => {
+                std.sys.Stdio.eprintln("$path: ${kind.message()}")
+                1
+            }
+            usage => cli.report(usage),
+        }
+    }
+}

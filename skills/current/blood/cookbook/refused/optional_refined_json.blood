@@ -1,0 +1,6 @@
+// expect: derive_attr
+// An optional refined value has no `std.Json`. Wrap it in an `@std.Json(transparent)` struct.
+priv type Rate = f64 where self >= 0.0 && self <= 1.0
+@derive(std.Json)
+priv struct Run { priv rate: Option<Rate> = .None }
+pub fn main() { let _ = std.json.encode(Run {}) }

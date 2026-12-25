@@ -1,0 +1,7 @@
+/// A small JSON state file shared by many processes, with contracts, a lock and a model of it.
+Package {
+    name: "state"
+    entry: "state.main"
+    caps: [.Fs, .Stdio, .Env, .Clock]
+    test_deps: [Dep { name: "verify", source: .Blood }]
+}

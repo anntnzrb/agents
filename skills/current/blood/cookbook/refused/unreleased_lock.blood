@@ -1,0 +1,5 @@
+// expect: linear_not_consumed
+// A lock is `linear`: release it, normally with `defer` on the next line.
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError } {
+    let held = std.sys.Fs.lock_path("state.json")?
+}

@@ -1,0 +1,8 @@
+// expect: use_after_move
+// `move` gives the value away. Clone before the move, or read what you need first.
+priv fn sink(move names: Vec<str>) -> u64 { names.len() }
+pub fn main() {
+    let names: Vec<str> = ["a"]
+    let _ = sink(move names)
+    let _ = names.len()
+}

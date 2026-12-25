@@ -1,0 +1,13 @@
+namespace config
+
+test "a valid file" { assert parse("port = 8080\nverbose = true")? == Settings { port: Port(8080), verbose: true } }
+
+test "a port outside the range is refused, including a negative one" {
+    assert (try parse("port = 70000")) == .Err(.BadPort { value: 70000 })
+    assert (try parse("port = -1")) == .Err(.BadPort { value: -1 })
+}
+
+test "a missing port and broken syntax are different errors" {
+    assert (try parse("verbose = true")) == .Err(.MissingPort)
+    assert (try parse("port = ")) is .Err(.Syntax { line: 1, .. })
+}

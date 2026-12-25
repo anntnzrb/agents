@@ -1,0 +1,30 @@
+namespace report
+
+test "a wrong value is refused by its type" {
+    for text in [r#"{"pass_rate":80,"passed":4,"total":5}"#, r#"{"pass_rate":"80%","passed":4,"total":5}"#, r#"{"passed":4,"total":5}"#] {
+        assert (try parse(text)) is .Err(.Invalid { .. })
+    }
+}
+
+test "numbers that contradict each other are refused" {
+    assert (try parse(r#"{"pass_rate":0.9,"passed":1,"total":5}"#)) == .Err(.RateDisagrees { rate: 0.9, passed: 1, total: 5 })
+}
+
+test "a bad file is counted and named, and an unmeasured time stays unknown" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Fs.make_dir_all("/r")?
+        std.sys.Fs.write_atomic("/r/a.json", r#"{"pass_rate":0.8,"passed":4,"total":5}"#)?
+        std.sys.Fs.write_atomic("/r/b.json", "{")?
+        assert summarize("/r")? == Summary { used: 1, skipped: 1, pass_rate: .Some(0.8), seconds: .None }
+        assert std.sys.Stdio.Capture.stderr_text()?.contains("skipped b.json: invalid JSON")
+    }
+}
+
+test "the mean stays between the smallest and largest value" {
+    verify.property(seed: 9, trials: 1_000) { mut t =>
+        let xs: Vec<f64> = []
+        for _ in 0..1 + t.pick(30) { xs.push(t.pick(1_000).to_f64()) }
+        let .Some(m) = mean(xs) else { return false }
+        xs.any { x => x <= m + 0.001 } && xs.any { x => x >= m - 0.001 }
+    }
+}

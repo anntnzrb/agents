@@ -1,0 +1,4 @@
+// expect: service_wiring
+// A helper that touches the host names the service in `needs`.
+priv fn say(text: str) { std.sys.Stdio.eprintln(text) }
+pub fn main() needs { std.sys.Stdio } { say("hi") }

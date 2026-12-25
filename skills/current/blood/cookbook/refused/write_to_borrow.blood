@@ -1,0 +1,7 @@
+// expect: cannot_mutate_immutable_borrow
+// A plain parameter is a read borrow. Take `mut names` and call `add(mut names)`.
+priv fn add(names: Vec<str>) { names.push("b") }
+pub fn main() {
+    let names: Vec<str> = []
+    add(names)
+}

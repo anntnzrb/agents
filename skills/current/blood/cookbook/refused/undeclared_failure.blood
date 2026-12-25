@@ -1,0 +1,4 @@
+// expect: unhandled_failure
+// A helper that can fail says so in `fails`, or handles it with `catch` or `??`.
+priv fn port(text: str) -> u64 { std.num.parse_u64(text)? }
+pub fn main() { let _ = port("80") }

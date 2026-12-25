@@ -1,0 +1,7 @@
+/// Decode untrusted JSON into types that cannot hold a wrong value.
+Package {
+    name: "report"
+    entry: "report.main"
+    caps: [.Fs, .Stdio, .Env]
+    test_deps: [Dep { name: "verify", source: .Blood }]
+}

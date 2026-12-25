@@ -1,0 +1,95 @@
+/// A worker limit shared by many processes, halved by a rate limit
+/// and raised by one on success.
+namespace state
+
+/// At least one worker may always run.
+pub type Limit = u64 where self >= 1
+
+pub const DEFAULT_CEILING: u64 = 32
+/// How long to wait for another process to let go.
+priv const LOCK_WAIT_MS: i64 = 2_000
+
+@derive(std.Json, Copy, Eq, Show)
+pub struct State {
+    pub limit: Limit
+    pub ceiling: Limit
+    pub last_decrease_at: f64 = 0.0
+    pub last_increase_at: f64 = 0.0
+}
+
+/// Seconds that must pass before the limit moves again.
+@derive(Copy)
+pub struct Windows { pub decrease: f64 = 60.0, pub increase: f64 = 120.0 }
+
+@derive(Copy)
+pub enum Signal { RateLimited { active: u64 }, Success }
+
+pub fn fresh(ceiling: Limit) -> State { State { limit: ceiling, ceiling } }
+
+/// The state after one signal at `now`, in seconds.
+pub fn advance(s: State, signal: Signal, now: f64, windows: Windows) -> State
+    requires s.limit <= s.ceiling
+    ensures { r => r.limit <= r.ceiling && r.ceiling == s.ceiling }
+{
+    let limit: u64 = s.limit
+    match signal {
+        .RateLimited { active } => {
+            if now - s.last_decrease_at < windows.decrease { return s }
+            let busy = std.num.min(limit, std.num.max(active, 1))
+            State { limit: Limit(std.num.max(busy / 2, 1)), last_decrease_at: now, ..s }
+        }
+        .Success => {
+            if now - s.last_decrease_at < windows.increase { return s }
+            if s.last_increase_at != 0.0 && now - s.last_increase_at < windows.increase { return s }
+            State { limit: if s.limit < s.ceiling { Limit(limit + 1) } else { s.limit }, last_increase_at: now, ..s }
+        }
+    }
+}
+
+/// The saved state clamped to `ceiling`. A missing or damaged file starts over; any other read
+/// failure is reported, because writing after it would erase good state.
+pub fn read_state(path: str, ceiling: Limit) -> State needs { std.sys.Fs } fails { std.sys.IoError } {
+    let saved = try { std.json.decode<State>(std.sys.Fs.read_text(path)?)? } catch {
+        std.sys.IoError { kind: .NotFound, .. } | std.json.Bad { .. } | std.Malformed { .. } => return fresh(ceiling)
+        _ => ?
+    }
+    State { limit: if saved.limit < ceiling { saved.limit } else { ceiling }, ceiling, ..saved }
+}
+
+/// Applies one signal to the state in `home`. The kernel owns the lock, so it cannot go stale.
+pub fn apply(home: str, ceiling: Limit, signal: Signal, windows: Windows) -> State
+    needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError }
+{
+    std.sys.Fs.make_dir_all(home)?
+    let path = std.path.join(home, "state.json")
+    let held = std.sys.Fs.lock_path_within(path, std.time.millis(LOCK_WAIT_MS))?
+    defer std.sys.Fs.Lock.release(move held)
+    let before = read_state(path, ceiling)?
+    let now = std.sys.Clock.wall().ns.to_f64() / 1e9
+    let after = advance(before, signal, now, windows)
+    if after != before { std.sys.Fs.write_atomic(path, std.json.encode(after))? }
+    after
+}
+
+@derive(cli.Command)
+priv struct Args {
+    @cli.Command(positional: true, help: "State directory") priv home: str,
+    @cli.Command(long: "rate-limited", help: "Report a rate limit with this many active workers; without it, report a success")
+    priv active: Option<u64>,
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Clock } {
+    try {
+        let args = cli.parse<Args>(std.os.args())?
+        let signal: Signal = match args.active { .Some(active) => .RateLimited { active }, .None => .Success }
+        let state = apply(args.home, Limit(DEFAULT_CEILING), signal, Windows {})?
+        std.sys.Stdio.write_out("${std.json.encode(state)}\n")?
+        0
+    } catch {
+        std.sys.IoError { path, kind } => {
+            std.sys.Stdio.eprintln("$path: ${kind.message()}")
+            1
+        }
+        usage => cli.report(usage),
+    }
+}

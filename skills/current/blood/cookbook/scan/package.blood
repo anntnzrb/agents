@@ -1,0 +1,6 @@
+/// Walk a directory tree in parallel with an injected clock and deadline.
+Package {
+    name: "scan"
+    entry: "scan.main"
+    caps: [.Fs, .Stdio, .Env, .Clock, .Scheduler]
+}

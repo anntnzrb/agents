@@ -1,0 +1,111 @@
+/// Averages the graded runs in a directory of JSON files.
+///
+/// Two rules: a value nobody measured is `.None`, never 0, and a value written wrong is refused
+/// while decoding, never coerced.
+namespace report
+
+/// A share of passed checks. Decoding 80 or "80%" fails here, not in the average.
+pub type Rate = f64 where self >= 0.0 && self <= 1.0
+pub type NonNegative = f64 where self >= 0.0
+
+/// `Option<NonNegative>` has no `std.Json`, so an optional refined value needs this wrapper.
+@derive(std.Json, Copy, Eq, Show)
+@std.Json(transparent)
+pub struct Seconds { pub value: NonNegative }
+
+/// Graders round `pass_rate` to two decimals.
+priv const RATE_TOLERANCE: f64 = 0.0051
+
+@derive(std.Json, Copy, Eq, Show)
+pub struct Run { pub pass_rate: Rate, pub passed: u64, pub total: u64, pub seconds: Option<Seconds> = .None }
+
+/// Why one file cannot be used.
+@derive(Eq, Show)
+pub enum Error {
+    Unreadable { reason: str }
+    NotUtf8
+    Invalid { detail: str }
+    RateDisagrees { rate: f64, passed: u64, total: u64 }
+}
+
+pub fn Error.describe(e: Error) -> str {
+    match e {
+        .Unreadable { reason } => reason.clone()
+        .NotUtf8 => "not UTF-8 text"
+        .Invalid { detail } => "invalid JSON: $detail"
+        .RateDisagrees { rate, passed, total } => "pass_rate $rate does not match $passed/$total"
+    }
+}
+
+@derive(std.Json, Copy, Eq, Show)
+pub struct Summary { pub used: u64, pub skipped: u64, pub pass_rate: Option<f64>, pub seconds: Option<f64> }
+
+/// The mean, or `.None` for no samples.
+pub fn mean(values: [f64]) -> Option<f64> {
+    if values.len() == 0 { return .None }
+    let total: f64 = 0.0
+    for x in values { total += x }
+    .Some(total / values.len().to_f64())
+}
+
+/// Decodes one run and refuses numbers that contradict each other, which no single field can catch.
+pub fn parse(text: str) -> Run fails { Error } {
+    let run = std.json.decode<Run>(text) catch { bad => fail .Invalid { detail: bad.format_in(text) } }
+    let rate: f64 = run.pass_rate
+    let agrees = run.total == 0 || (rate - run.passed.to_f64() / run.total.to_f64()).abs() <= RATE_TOLERANCE
+    if run.passed > run.total || !agrees { fail .RateDisagrees { rate, passed: run.passed, total: run.total } }
+    run
+}
+
+/// Each outside failure becomes one of this package's errors exactly once, here.
+pub fn load(path: str) -> Run needs { std.sys.Fs } fails { Error } {
+    let text = std.sys.Fs.read_text(path) catch {
+        std.sys.IoError { kind, .. } => fail .Unreadable { reason: kind.message() }
+        std.Malformed { .. } => fail .NotUtf8
+    }
+    parse(text)?
+}
+
+/// Skipped files are named on stderr and counted, so a partial average is never silent.
+pub fn summarize(dir: str) -> Summary needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let rates: Vec<f64> = []
+    let seconds: Vec<f64> = []
+    let skipped: u64 = 0
+    let names = [e.name.clone() for e in std.sys.Fs.list(dir)? if e.name.ends_with(".json")]
+    names.sort()
+    for name in names {
+        match (try load(std.path.join(dir, name))) {
+            .Ok(run) => {
+                let rate: f64 = run.pass_rate
+                rates.push(rate)
+                if run.seconds is .Some(s) {
+                    let value: f64 = s.value
+                    seconds.push(value)
+                }
+            }
+            .Err(problem) => {
+                std.sys.Stdio.eprintln("skipped $name: ${problem.describe()}")
+                skipped += 1
+            }
+        }
+    }
+    Summary { used: rates.len(), skipped, pass_rate: mean(rates), seconds: mean(seconds) }
+}
+
+@derive(cli.Command)
+priv struct Args { @cli.Command(positional: true, help: "Directory of run files") priv dir: str }
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    try {
+        let args = cli.parse<Args>(std.os.args())?
+        let summary = summarize(args.dir)?
+        std.sys.Stdio.write_out("${std.json.encode(summary)}\n")?
+        if summary.used == 0 { 1 } else { 0 }
+    } catch {
+        std.sys.IoError { path, kind } => {
+            std.sys.Stdio.eprintln("$path: ${kind.message()}")
+            1
+        }
+        usage => cli.report(usage),
+    }
+}

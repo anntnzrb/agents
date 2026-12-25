@@ -1,0 +1,120 @@
+/// The rules, then both lock designs explored in every reachable interleaving of three processes.
+/// A proof here covers the model of each protocol, not the kernel or the `std` lock code.
+namespace state
+
+test "the limit stays in range and moves the right way for any history" {
+    verify.property(seed: 1, trials: 2_000) { mut t =>
+        let s = fresh(Limit(1 + t.pick(40)))
+        let now = 1_000.0
+        for _ in 0..20 {
+            now += t.pick(200).to_f64()
+            let success = t.pick(2) == 0
+            let signal: Signal = if success { .Success } else { .RateLimited { active: t.pick(50) } }
+            let next = advance(s, signal, now, Windows {})
+            if success && next.limit < s.limit { return false }
+            if !success && next.limit > s.limit { return false }
+            s = next
+        }
+        true
+    }
+}
+
+test "a limit of zero on disk is refused by the type and replaced by a fresh one" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.write_atomic("/t.json", r#"{"limit":0,"ceiling":8}"#)?
+        assert read_state("/t.json", Limit(8))? == fresh(Limit(8))
+    }
+}
+
+test "a rate limit is saved for the next process" {
+    provide { std.sys.MemFs, std.sys.Clock.Test } {
+        std.sys.Clock.Test.advance(std.time.seconds(1_000))
+        let after = apply("/home", Limit(32), .RateLimited { active: 10 }, Windows {})?
+        assert after.limit == 5
+        assert read_state("/home/state.json", Limit(32))? == after
+    }
+}
+
+@derive(Eq, Ord, Hash, Copy, Show)
+priv enum Pc { Try, Stat, Unlink, Inside, Done, Dead }
+/// Who the lock names: nobody, a crashed process, or process `n`.
+@derive(Eq, Ord, Hash, Copy, Show)
+priv enum Owner { Free, Stale, Held(u8) }
+@derive(Copy, Eq)
+priv enum Design { DeleteStaleFile, KernelLock }
+@derive(Eq, Ord, Hash, Copy, Show)
+priv struct World { p0: Pc, p1: Pc, p2: Pc, owner: Owner }
+@derive(Eq, Ord, Hash, Copy, Show)
+priv enum Act { Step(u8), Crash(u8), Idle }
+
+@derive(Copy)
+priv struct Locks { design: Design }
+
+priv fn pc(w: World, i: u8) -> Pc { if i == 0 { w.p0 } else if i == 1 { w.p1 } else { w.p2 } }
+priv fn moved(w: World, i: u8, to: Pc, owner: Owner) -> World {
+    let n = w
+    n.owner = owner
+    if i == 0 { n.p0 = to } else if i == 1 { n.p1 = to } else { n.p2 = to }
+    n
+}
+
+/// One system call by process `i`.
+priv fn delete_stale_file(w: World, i: u8) -> Option<World> {
+    match pc(w, i) {
+        .Try => .Some(if w.owner is .Free { moved(w, i, .Inside, .Held(i)) } else { moved(w, i, .Stat, w.owner) })
+        .Stat => .Some(moved(w, i, if w.owner is .Stale { .Unlink } else { .Try }, w.owner))
+        .Unlink => .Some(moved(w, i, .Try, .Free))
+        .Inside => .Some(moved(w, i, .Done, .Free))
+        .Done | .Dead => .None
+    }
+}
+
+priv fn kernel_lock(w: World, i: u8) -> Option<World> {
+    match pc(w, i) {
+        .Try => if w.owner is .Free { .Some(moved(w, i, .Inside, .Held(i))) } else { .None }
+        .Inside => .Some(moved(w, i, .Done, .Free))
+        _ => .None
+    }
+}
+
+priv fn take(m: Locks, w: World, a: Act) -> Option<World> {
+    match a {
+        .Step(i) => if m.design is .KernelLock { kernel_lock(w, i) } else { delete_stale_file(w, i) }
+        // Dying inside leaves a file behind, but the kernel drops its own lock.
+        .Crash(i) => if !(pc(w, i) is .Inside) { .None } else { .Some(moved(w, i, .Dead, if m.design is .KernelLock { .Free } else { .Stale })) }
+        .Idle => if (w.p0 is .Done | .Dead) && (w.p1 is .Done | .Dead) && (w.p2 is .Done | .Dead) { .Some(w) } else { .None }
+    }
+}
+
+impl verify.Model<World, Act> for Locks {
+    fn init(_m: Self, mut out: Vec<World>) { out.push(World { p0: .Try, p1: .Try, p2: .Try, owner: .Free }) }
+    fn actions(m: Self, w: World, mut out: Vec<Act>) {
+        let all: [Act; 7] = [.Step(0), .Step(1), .Step(2), .Crash(0), .Crash(1), .Crash(2), .Idle]
+        for a in all { if take(m, w, a) is .Some(_) { out.push(a) } }
+    }
+    fn step(m: Self, w: World, a: Act) -> Option<World> { take(m, w, a) }
+    fn check(_m: Self, w: World, mut broken: Vec<verify.FailureId>) {
+        let inside: u64 = 0
+        for i in 0..3u8 { if pc(w, i) is .Inside { inside += 1 } }
+        if inside > 1 { broken.push(verify.FailureId.invariant("lock", verify.FailureKind.Custom("two-holders"))) }
+    }
+}
+
+impl verify.Named<Act> for Locks {
+    fn action_name(_m: Self, a: Act) -> str { std.text.show(a) }
+}
+
+priv fn explored(design: Design) -> verify.Proof<Act> {
+    let spec = verify.spec<Locks, World, Act>(Locks { design })
+    spec.try_explore(.{ name: "lock", max_states: .Some(100_000), deadlock: true }).verdict
+}
+
+test "a kernel lock never has two holders and never hangs, even when holders crash" {
+    explored(.KernelLock).assert_proved()
+}
+
+test "deleting a stale lock file can let two holders in" {
+    let proof = explored(.DeleteStaleFile)
+    assert proof is .Violated { .. }
+    if proof is .Violated { witness: .Trace { steps, .. }, .. } { assert steps.len() > 0 }
+}

@@ -1,0 +1,7 @@
+// expect: unsupported closure
+// A closure that captures goes straight into a call. It cannot be stored and reused later.
+pub fn main() {
+    let limit: u64 = 3
+    let small = { x: u64 => x < limit }
+    let _ = small(2)
+}

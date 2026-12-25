@@ -1,0 +1,42 @@
+{
+  "skill_name": "blood",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Write a single-file Blood script, slow.blood, that reads NDJSON lines like {\"job\":\"build\",\"ms\":1200} from a file argument or stdin and prints the slowest job as 'name ms'. A malformed or negative ms must fail with the line number and print nothing on stdout.",
+      "expected_output": "A checked single-file script with typed decoding and tests.",
+      "files": [],
+      "expectations": [
+        "slow.blood compiles and prints the slowest job for valid input from a file and from stdin.",
+        "A line with ms \"12\", -1, or a missing ms exits 1, names the line number on stderr, and prints nothing on stdout.",
+        "The JSON line is decoded into a derived struct with a typed ms field, without a default for ms.",
+        "The agent ran check-script on the file, not only the script itself.",
+        "Empty input has an explicit outcome instead of printing a made-up job."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Several cron jobs on one machine need to add 1 to a counter stored in counter.json. Write it as a Blood package so that no increment is lost, even if a job is killed halfway.",
+      "expected_output": "A package that updates the counter under a kernel-held lock with atomic replacement.",
+      "files": [],
+      "expectations": [
+        "The read, increment, and write all happen while one std file lock is held.",
+        "The lock is released with defer, and no code deletes a lock file because of its age.",
+        "The file is replaced atomically.",
+        "A read error other than a missing or damaged file is reported and does not reset the counter.",
+        "Fifty parallel runs leave the counter at 50.",
+        "blood check, blood lint, and blood test pass."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "I need a small tool that downloads a JSON report over HTTPS with an API key and prints two fields. Should I write it in Blood?",
+      "expected_output": "Advice against Blood for the HTTPS part, with the reason.",
+      "files": [],
+      "expectations": [
+        "The answer says that Blood's TLS is unaudited and advises another language for the HTTPS part.",
+        "The answer does not start an implementation in Blood without the user accepting that risk."
+      ]
+    }
+  ]
+}
