@@ -110,10 +110,12 @@ def find_docs(blood: Path, version: str) -> Path | None:
         Path.home() / ".blood" / "toolchains" / f"v{version}",
     ]
     for home in homes:
-        docs = home / "share" / "skill"
-        stamp = docs / ".version"
-        if stamp.is_file() and stamp.read_text(encoding="utf-8").strip() == version:
-            return docs
+        # The Windows archive nests the docs one level deeper than the others.
+        for share in (home / "share", home / "share" / "blood"):
+            docs = share / "skill"
+            stamp = docs / ".version"
+            if stamp.is_file() and stamp.read_text(encoding="utf-8").strip() == version:
+                return docs
     return None
 
 

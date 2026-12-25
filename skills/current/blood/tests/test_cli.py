@@ -1,6 +1,7 @@
 """Drive the CLI as a subprocess with a stand-in compiler."""
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -73,6 +74,21 @@ def test_doctor_finds_docs_of_the_running_version(
     assert "blood: 9.8.7" in done.stdout
     assert f"docs: {toolchain / 'share' / 'skill'}" in done.stdout
     assert "run `verify` before copying one" in done.stdout
+
+
+def test_doctor_finds_docs_in_the_windows_archive_layout(
+    toolchain: Path, tmp_path: Path
+) -> None:
+    """The Windows archive keeps the docs in share/blood beside bin."""
+    root = tmp_path / "windows"
+    docs = root / "share" / "blood" / "skill"
+    _ = shutil.copytree(toolchain, root / "bin")
+    docs.parent.mkdir(parents=True)
+    _ = (root / "bin" / "share" / "skill").rename(docs)
+    done = run(root / "bin", tmp_path, "doctor")
+    assert done.returncode == 0, done.stderr
+    assert f"docs: {docs}" in done.stdout
+    assert f"{docs.parent / 'migrations' / 'UPGRADE.md'}" in done.stdout
 
 
 def test_doctor_rejects_docs_of_another_version(
