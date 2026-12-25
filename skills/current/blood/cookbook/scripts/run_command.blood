@@ -1,6 +1,6 @@
 #!/usr/bin/env blood
 // Single-file script: run another program without a shell, with a deadline, and keep its failure.
-// Run: `blood run_command.blood -- PROGRAM [ARG...]`.
+// Run: `blood run_command.blood PROGRAM [ARG...]`. A `--` before PROGRAM would be taken as the program.
 
 priv const TIMEOUT_NS: u64 = 30_000_000_000
 

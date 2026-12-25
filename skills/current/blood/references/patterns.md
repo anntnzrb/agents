@@ -59,6 +59,7 @@ Contracts and refined types are checked while the program runs. They stop bad da
 - When reading saved state, treat a missing file as empty. Treat a damaged file as an error unless the state can be rebuilt: `cookbook/state` starts over because its limit is only a cache, but the same choice would reset a counter to 0. Always report other read errors, because writing after one can erase good state.
 - Run programs with `std.sys.command` and a list of arguments, and set `timeout_ns`. Do not build shell strings.
 - `std.os.args()[0]` is the first argument, not the program name.
+- `blood FILE.blood ARGS` passes every argument to the script, including a leading `--`. `blood run FILE.blood -- ARGS` removes that `--`.
 
 ## Tests and proofs
 

@@ -48,3 +48,4 @@ Add a recipe, trap, or anti-pattern only after it cost someone time in real code
 | `write_atomic` skips `fsync`, and `write` uses it and creates files with mode 0600 | `references/patterns.md` | `blood show --docs std.sys.Fs.write_atomic std.sys.Fs.write` |
 | Bundled docs are in `share/skill` beside the compiler, or in `share/blood/skill` in the Windows archive | `scripts/cli.py` | `doctor` prints the path. List the Windows archive's files |
 | `blood test` without any test prints `refused : no matching tests` and a summary with `picked=0` | `scripts/cli.py` | Run `check-script` on a script without tests. It exits 0 |
+| `blood FILE.blood -- ARGS` passes the `--` to the script | `references/patterns.md`, `cookbook/scripts/run_command.blood` | Run `run_command.blood` with and without the `--` |
