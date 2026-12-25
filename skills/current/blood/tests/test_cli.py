@@ -16,7 +16,8 @@ pytestmark = pytest.mark.skipif(
     sys.platform == "win32", reason="the stand-in compiler needs a shebang"
 )
 
-# Refuses any package whose source contains BROKEN, and logs every call.
+# Refuses any package whose source contains BROKEN, fails `test` on FAILING, reports
+# no tests the way Blood does when the source has none, and logs every call.
 FAKE_BLOOD = """#!{python}
 import pathlib, sys
 args = sys.argv[1:]
@@ -30,6 +31,24 @@ source = pathlib.Path("main.blood")
 if source.is_file() and "BROKEN" in source.read_text(encoding="utf-8"):
     print("[check] rejected type_mismatch: BROKEN")
     sys.exit(1)
+if args == ["test"] and source.is_file():
+    text = source.read_text(encoding="utf-8")
+    counts = "listed=0 picked={{}} executed=0 passed=0 "
+    counts += "failed={{}} skipped=0 refused={{}}"
+    if "FAILING" in text:
+        # A failing test can print the lines that mean "no tests".
+        print("refused : no matching tests")
+        print(counts.format(0, 0, 1))
+        print(counts.format(1, 1, 0))
+        sys.exit(1)
+    if "REFUSED" in text:
+        print("refused : too many tests")
+        print(counts.format(0, 0, 1))
+        sys.exit(2)
+    if 'test "' not in text:
+        print("refused : no matching tests")
+        print(counts.format(0, 0, 1))
+        sys.exit(2)
 """
 
 
@@ -130,6 +149,35 @@ def test_check_script_reports_each_file(toolchain: Path, tmp_path: Path) -> None
     assert "type_mismatch" in done.stdout
     calls = (toolchain / "log").read_text(encoding="utf-8").splitlines()
     assert calls == ["check", "lint", "test", "check"]
+
+
+@pytest.mark.parametrize(
+    "tests",
+    [
+        '    test "indented" { FAILING }\n',
+        'test  "two spaces" { FAILING }\n',
+        'test "refused" { REFUSED }\n',
+    ],
+)
+def test_check_script_leaves_test_discovery_to_the_compiler(
+    toolchain: Path, tmp_path: Path, tests: str
+) -> None:
+    """A failing test counts however it is laid out."""
+    script = tmp_path / "script.blood"
+    _ = script.write_text(f"pub fn main() {{}}\n{tests}", encoding="utf-8")
+    done = run(toolchain, tmp_path, "check-script", str(script))
+    assert done.returncode == 1
+    assert f"FAIL {script}" in done.stdout
+
+
+def test_check_script_accepts_a_script_without_tests(
+    toolchain: Path, tmp_path: Path
+) -> None:
+    """Tests are optional in a script, although `blood test` refuses to find none."""
+    script = tmp_path / "script.blood"
+    _ = script.write_text("pub fn main() {}\n", encoding="utf-8")
+    done = run(toolchain, tmp_path, "check-script", str(script))
+    assert done.returncode == 0, done.stdout
 
 
 def test_verify_fails_when_an_anti_pattern_compiles(

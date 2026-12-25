@@ -157,17 +157,25 @@ def stage_script(source: Path, target: Path) -> None:
     _ = (target / "main.blood").write_text(body, encoding="utf-8")
 
 
+def found_no_tests(step: Step) -> bool:
+    """Tell a script without tests from a failure, since Blood fails both.
+
+    Only the compiler's closing lines count: a test can print anything before them.
+    """
+    return step.output.rstrip().splitlines()[-2:] == [
+        "refused : no matching tests",
+        "listed=0 picked=0 executed=0 passed=0 failed=0 skipped=0 refused=1",
+    ]
+
+
 def check_script(blood: Path, source: Path) -> Step:
     """Check, lint, and test every definition in one single-file script."""
     with tempfile.TemporaryDirectory(prefix="blood-script-") as temp:
         package = Path(temp) / "script"
         stage_script(source, package)
-        commands = [["check"], ["lint"]]
-        if re.search(r'(?m)^test "', source.read_text(encoding="utf-8")):
-            commands.append(["test"])
-        for command in commands:
-            step = run_blood(blood, command, package)
-            if not step.ok:
+        for command in ("check", "lint", "test"):
+            step = run_blood(blood, [command], package)
+            if not step.ok and not (command == "test" and found_no_tests(step)):
                 return step
     return Step(ok=True, output="")
 
