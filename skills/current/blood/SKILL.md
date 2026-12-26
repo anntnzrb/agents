@@ -32,6 +32,7 @@ uv run --script <skill-dir>/scripts/cli.py <command> [args]
 6. Run the finish gate, then run the program once with real input:
    - Script: `check-script FILE`.
    - Package: `blood check`, `blood lint`, `blood test`, and `blood build <entry> -o <temp-dir>/<name>` for each program. Blood refuses some programs only when it builds them, so the first three can pass on code that cannot run.
+   - Run these commands one at a time in a checkout. A second `blood` command can stop the first with `source was superseded by a newer owner`. That is not a fault in the code: run the stopped command again.
 
 Running a script is not a check. `blood FILE.blood` compiles only the code that `main` reaches and ignores errors in the rest.
 
