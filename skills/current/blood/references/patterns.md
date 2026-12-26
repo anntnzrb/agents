@@ -94,6 +94,8 @@ Three more frequent refusals:
 - `untyped_literal`: a counter such as `let n = 0` has no type yet. Write `let n: u64 = 0`.
 - `syntax_error` for a `///` comment that documents nothing: use `//` for the comment at the top of a script.
 
+A refusal can also be a compiler bug. When code follows the bundled docs and is still refused, often with `unsupported ownership` and a rule such as `UseUninit` or `LenderKilled`, search `https://github.com/anomalyco/blood/issues` for the rule before you redesign the program. Open issues often name a small rewrite that works, such as `names[i]` instead of a loop variable, or a loop body moved into its own function.
+
 ## Accepted but wrong
 
 The compiler allows these:
