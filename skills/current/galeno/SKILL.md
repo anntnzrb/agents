@@ -1,6 +1,6 @@
 ---
 name: galeno
-description: "Use when writing, auditing, or testing agent instructions: prompts, AGENTS.md, CLAUDE.md, subagent definitions, or SKILL.md files."
+description: "Use when writing, trimming, auditing, or testing agent instructions: prompts, AGENTS.md, CLAUDE.md, subagent definitions, or SKILL.md files."
 license: AGPL-3.0-or-later
 metadata:
   author: Anthropic
@@ -19,6 +19,8 @@ When the repository's `AGENTS.md` names a skill gate, such as `docs/skills.md`, 
 3. Verify names, commands, paths, and versions against the code, `--help`, or a current source.
 4. Make the smallest edit that fixes the finding. Delete before adding.
 5. Test a change that alters behavior. Use `references/ablation.md` when you cannot predict the effect of a cut.
+
+To trim or optimize a file that already exists, such as `AGENTS.md`, follow `references/tune-existing.md`. The file path is enough to start.
 
 An audit request ends with findings: quote the line, say what it makes an agent do, and propose the edit. Apply the edits only when the request includes fixing them.
 
@@ -59,6 +61,7 @@ Run `lint` and `quick-validate` after every skill change.
 | Need | Read | When |
 | --- | --- | --- |
 | Shared writing rules | `references/rules.md` | Before writing or editing any instruction text |
+| Trimming or optimizing an existing file | `references/tune-existing.md` | The request names a file to trim, optimize, or fix because agents ignore it |
 | Lab sources, conflicts, and tradeoffs | `references/lab-guidance-snapshot-2026-12-23.md` | Checking why a rule exists or settling conflicting advice |
 | Control and ablation runs | `references/ablation.md` | Testing a cut or rewrite with an uncertain effect |
 | Intent, skill anatomy, and operational consistency | `references/authoring.md` | Creating a skill or changing what a skill makes an agent do |
