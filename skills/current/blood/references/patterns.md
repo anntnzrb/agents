@@ -99,6 +99,8 @@ Three more frequent refusals:
 The compiler allows these:
 
 - Running a script does not check code that `main` never reaches. Use `check-script`.
+- Checks do not cover everything that building does, and a build covers only the code that `main` reaches. Test each function that `main` does not reach yet.
+- A program that uses a function from a `*_tests.blood` file passes `check`, `lint`, and `test`, but does not build. Keep shared helpers out of test files.
 - Integer conversions wrap instead of failing: `(-4).to_u64()` is a huge number. Reject or clamp first.
 - `+`, `-`, and `*` stop the program on overflow. Use `checked_add` and similar when the input can be large.
 - `v[i]` stops the program when `i` is out of range. Use `get_view` or `get_cloned`, which return an `Option`.

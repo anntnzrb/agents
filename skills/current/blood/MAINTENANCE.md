@@ -9,7 +9,7 @@ Work on the skill's source, never on a copy that sync installed. In this file `<
 | Part | Kept current by |
 | --- | --- |
 | Syntax, `std`, packages, and diagnostics | The compiler. `doctor` finds the docs bundled with the installed version, so the skill holds no copy |
-| Recipes in `cookbook/` | `verify` checks, lints, and tests them |
+| Recipes in `cookbook/` | `verify` checks, lints, tests, and builds them |
 | Anti-patterns in `cookbook/refused/` | `verify` fails when one compiles or is refused for another reason |
 | Prose in `SKILL.md` and `references/` | A person or agent, with the review below |
 | Release tracking | `UPSTREAM.json`, compared daily by the `upstream` workflow |
@@ -43,6 +43,7 @@ Add a recipe, trap, or anti-pattern only after it cost someone time in real code
 | Fact | Used in | How to check |
 | --- | --- | --- |
 | Running a script ignores errors in code that `main` does not reach | `SKILL.md`, `references/patterns.md` | Run a script with an unused function `priv fn f() -> u64 { "x" }`. It exits 0 |
+| `check`, `lint`, and `test` can pass on a program that does not build | `SKILL.md`, `references/patterns.md`, `scripts/cli.py` | Call a function from `main_tests.blood` in `main`. Only `blood build` refuses it |
 | The TLS and crypto packages are unaudited | `SKILL.md` | The warning at the top of `UPGRADE.md` |
 | Contracts are checked at run time | `references/patterns.md` | Build a function whose `ensures` fails for one input. Only a call with that input stops |
 | `write_atomic` skips `fsync`, and `write` uses it and creates files with mode 0600 | `references/patterns.md` | `blood show --docs std.sys.Fs.write_atomic std.sys.Fs.write` |

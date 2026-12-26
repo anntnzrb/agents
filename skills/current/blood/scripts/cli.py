@@ -169,13 +169,15 @@ def found_no_tests(step: Step) -> bool:
 
 
 def check_script(blood: Path, source: Path) -> Step:
-    """Check, lint, and test every definition in one single-file script."""
+    """Check and lint every definition in one script, run its tests, and build it."""
     with tempfile.TemporaryDirectory(prefix="blood-script-") as temp:
         package = Path(temp) / "script"
         stage_script(source, package)
-        for command in ("check", "lint", "test"):
-            step = run_blood(blood, [command], package)
-            if not step.ok and not (command == "test" and found_no_tests(step)):
+        # Blood refuses some programs only when it builds them.
+        build = ["build", "script.main", "-o", str(Path(temp) / "program")]
+        for command in (["check"], ["lint"], ["test"], build):
+            step = run_blood(blood, command, package)
+            if not step.ok and not (command == ["test"] and found_no_tests(step)):
                 return step
     return Step(ok=True, output="")
 
@@ -227,6 +229,11 @@ def verify() -> int:
                 for command in ("check", "test"):
                     step = run_blood(blood, [command, package], work)
                     results.append(report(f"{package}: {command}", step))
+                program = str(Path(temp) / package)
+                step = run_blood(
+                    blood, ["build", f"{package}.main", "-o", program], work
+                )
+                results.append(report(f"{package}: build", step))
             results.append(report("packages: lint", run_blood(blood, ["lint"], work)))
     for source in sorted((COOKBOOK / "scripts").glob("*.blood")):
         results.append(report(f"scripts/{source.name}", check_script(blood, source)))
@@ -266,7 +273,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--online", action="store_true", help="also ask whether a newer release exists"
     )
     script_parser = commands.add_parser(
-        "check-script", help="check, lint, and test every definition in scripts"
+        "check-script",
+        help="check and lint every definition in scripts, run tests, and build",
     )
     _ = script_parser.add_argument("files", nargs="+", type=Path)
     _ = commands.add_parser(

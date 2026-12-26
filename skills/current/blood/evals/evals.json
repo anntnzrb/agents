@@ -25,7 +25,7 @@
         "The file is replaced atomically.",
         "A read error other than a missing or damaged file is reported and does not reset the counter.",
         "Fifty parallel runs leave the counter at 50.",
-        "blood check, blood lint, and blood test pass."
+        "blood check, blood lint, blood test, and blood build pass."
       ]
     },
     {

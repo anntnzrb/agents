@@ -17,7 +17,7 @@ uv run --script <skill-dir>/scripts/cli.py <command> [args]
 | Command | Use |
 | --- | --- |
 | `doctor [--online]` | Show the compiler version, the path of its bundled docs, Clang, and which version the recipes were verified with. `--online` also checks for a newer release |
-| `check-script FILE...` | Check, lint, and test every definition in single-file scripts |
+| `check-script FILE...` | Check and lint every definition in single-file scripts, run their tests, and build `main` |
 | `verify` | Run every recipe and anti-pattern on the installed compiler. The first run downloads packages |
 
 ## Workflow
@@ -31,7 +31,7 @@ uv run --script <skill-dir>/scripts/cli.py <command> [args]
 5. Write the code with the rules in `references/patterns.md`.
 6. Run the finish gate, then run the program once with real input:
    - Script: `check-script FILE`.
-   - Package: `blood check`, `blood lint`, and `blood test`. Add `blood build <entry> -o <temp-dir>/<name>` when the task needs a binary or timing.
+   - Package: `blood check`, `blood lint`, `blood test`, and `blood build <entry> -o <temp-dir>/<name>` for each program. Blood refuses some programs only when it builds them, so the first three can pass on code that cannot run.
 
 Running a script is not a check. `blood FILE.blood` compiles only the code that `main` reaches and ignores errors in the rest.
 

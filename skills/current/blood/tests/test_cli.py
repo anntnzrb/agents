@@ -17,13 +17,14 @@ pytestmark = pytest.mark.skipif(
 )
 
 # Refuses any package whose source contains BROKEN, fails `test` on FAILING, reports
-# no tests the way Blood does when the source has none, and logs every call.
+# no tests the way Blood does when the source has none, fails `build` on UNBUILDABLE,
+# and logs the start of every call.
 FAKE_BLOOD = """#!{python}
 import pathlib, sys
 args = sys.argv[1:]
 log = pathlib.Path({log!r})
 with log.open("a", encoding="utf-8") as out:
-    out.write(" ".join(args) + "\\n")
+    out.write(" ".join(args[:2]) + "\\n")
 if args == ["--version"]:
     print("blood {version} (#abc, store vintage #def)")
     sys.exit(0)
@@ -31,6 +32,12 @@ source = pathlib.Path("main.blood")
 if source.is_file() and "BROKEN" in source.read_text(encoding="utf-8"):
     print("[check] rejected type_mismatch: BROKEN")
     sys.exit(1)
+if args[:1] == ["build"]:
+    if not source.is_file():
+        source = pathlib.Path(args[1].partition(".")[0], "main.blood")
+    if "UNBUILDABLE" in source.read_text(encoding="utf-8"):
+        print("[lower] unsupported ownership: UseUninit")
+        sys.exit(1)
 if args == ["test"] and source.is_file():
     text = source.read_text(encoding="utf-8")
     counts = "listed=0 picked={{}} executed=0 passed=0 "
@@ -148,7 +155,7 @@ def test_check_script_reports_each_file(toolchain: Path, tmp_path: Path) -> None
     assert f"FAIL {bad}" in done.stdout
     assert "type_mismatch" in done.stdout
     calls = (toolchain / "log").read_text(encoding="utf-8").splitlines()
-    assert calls == ["check", "lint", "test", "check"]
+    assert calls == ["check", "lint", "test", "build script.main", "check"]
 
 
 @pytest.mark.parametrize(
@@ -180,12 +187,22 @@ def test_check_script_accepts_a_script_without_tests(
     assert done.returncode == 0, done.stdout
 
 
+def test_check_script_builds_the_program(toolchain: Path, tmp_path: Path) -> None:
+    """Blood can refuse to build a program that passes every other check."""
+    script = tmp_path / "script.blood"
+    _ = script.write_text("pub fn main() { UNBUILDABLE }\n", encoding="utf-8")
+    done = run(toolchain, tmp_path, "check-script", str(script))
+    assert done.returncode == 1
+    assert "UseUninit" in done.stdout
+
+
 def test_verify_fails_when_an_anti_pattern_compiles(
     toolchain: Path, tmp_path: Path
 ) -> None:
     """A stand-in that accepts everything must make every anti-pattern fail."""
     done = run(toolchain, tmp_path, "verify")
     assert done.returncode == 1
+    assert "ok   report: build" in done.stdout
     assert "FAIL refused/let_mut.blood" in done.stdout
     assert "now accepted; expected old_syntax" in done.stdout
 
