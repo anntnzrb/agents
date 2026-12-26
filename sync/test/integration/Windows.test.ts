@@ -29,8 +29,29 @@ test.if(process.platform === "win32")(
       mkdirSync(path.dirname(file), { recursive: true })
       writeFileSync(file, text)
     }
+    // Codex installs as a GitHub release package; compile its executable once.
+    const codexSource = path.join(home, "codex.ts")
+    writeFileSync(
+      codexSource,
+      'if (process.argv[2] === "--version") console.log("1.0.0"); else { console.log(JSON.stringify(process.argv.slice(2))); process.exit(7) }',
+    )
+    const codexExe = path.join(home, "codex.exe")
+    const compiled = Bun.spawnSync([
+      process.execPath,
+      "build",
+      "--compile",
+      codexSource,
+      "--outfile",
+      codexExe,
+    ])
+    expect(compiled.exitCode, compiled.stderr.toString()).toBe(0)
+    const codexPackage = await new Bun.Archive(
+      { "bin/codex.exe": readFileSync(codexExe) },
+      { compress: "gzip" },
+    ).bytes()
+    const codexSha = new Bun.CryptoHasher("sha256").update(codexPackage).digest("hex")
+    const codexAsset = "codex-package-x86_64-pc-windows-msvc.tar.gz"
     const bins: Record<string, string> = {
-      "@openai/codex": "codex",
       "@getpaseo/cli": "paseo",
       mcporter: "mcporter",
       "@steipete/summarize": "summarize",
@@ -42,6 +63,18 @@ test.if(process.platform === "win32")(
         const url = new URL(request.url)
         if (url.pathname === "/v1/models") {
           return Response.json({ data: [{ id: "local" }] })
+        }
+        if (url.pathname === "/openai/codex/releases/latest") {
+          return new Response(null, {
+            status: 302,
+            headers: { location: "/openai/codex/releases/tag/rust-v1.0.0" },
+          })
+        }
+        if (url.pathname === "/openai/codex/releases/download/rust-v1.0.0/codex-package_SHA256SUMS") {
+          return new Response(`${codexSha}  ${codexAsset}\n`)
+        }
+        if (url.pathname === `/openai/codex/releases/download/rust-v1.0.0/${codexAsset}`) {
+          return new Response(codexPackage)
         }
         const name = Str.replace(/(?:\/latest|\.tgz)$/u, "")(decodeURIComponent(Str.slice(1)(url.pathname)))
         const bin = bins[name]
@@ -82,6 +115,7 @@ test.if(process.platform === "win32")(
       BUN_CONFIG_REGISTRY: process.env["BUN_CONFIG_REGISTRY"] ?? "https://registry.npmjs.org",
       npm_config_registry: registry.url.href,
       npm_config_fetch_retries: "0",
+      AGENTS_SYNC_GITHUB_URL: registry.url.origin,
     }
     const run = async (...cmd: string[]) => {
       const child = Bun.spawn(cmd, { cwd: home, env, stdin: "ignore", stdout: "pipe", stderr: "pipe" })

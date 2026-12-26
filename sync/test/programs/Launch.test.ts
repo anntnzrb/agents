@@ -34,10 +34,12 @@ test("launch prepends tool and harness defaults before forwarded arguments", asy
   const home = mkdtempSync(path.join(tmpdir(), "sync-program-launch-"))
   roots.push(home)
   const original = supportedHarness(home, "codex", "linux")
-  if (original === undefined || original.launcher._tag !== "Npm") {
+  if (original === undefined) {
     throw new Error("missing codex harness")
   }
-  const harness = { ...original, launcher: { ...original.launcher, defaultArgs: ["--harness-default"] } }
+  // No shipped harness uses an npm launcher; give codex one to cover the launcher kind.
+  const launcher = { _tag: "Npm" as const, package: "@openai/codex", bin: "codex", env: null }
+  const harness = { ...original, launcher: { ...launcher, defaultArgs: ["--harness-default"] } }
   const specs = [harnessPackageSpec(harness), { tool: "mcporter", package: "mcporter", bin: "mcporter" }]
   for (const spec of specs) {
     const layout = npmCacheLayout(spec, { home })

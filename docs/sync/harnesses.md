@@ -76,7 +76,7 @@ Wrapper state lives at `~/.local/share/agents/sync-managed/wrappers.json`. Sync 
 
 ## Package cache
 
-Each npm harness has a versioned cache under `<cache-home>/npm-tools/`. `<cache-home>` is `XDG_CACHE_HOME` or `~/.cache`.
+Each npm launcher has a versioned cache under `<cache-home>/npm-tools/`. `<cache-home>` is `XDG_CACHE_HOME` or `~/.cache`.
 
 The cache keeps the current and previous known-good package versions, and any older version a running process still executes (see [Launch behavior](sync.md#launch-behavior)). Newly installed packages pass the `--version` smoke check before promotion. Cached packages are checked for package identity and an executable before promotion. Changing an adapter's npm package selects a separate package-key cache; it does not reuse the previous package's `current` install. The wrapper name and generated home can remain unchanged during that migration.
 

@@ -35,7 +35,7 @@ bun test --cwd sync test/domain/ImportScan.test.ts
 bun test --cwd sync test/jobs/Wrappers.test.ts
 ```
 
-On native Windows, run `bun test --cwd sync test/integration/Windows.test.ts` with Node.js and npm on `Path`. This test compiles the runtime, installs packages from a loopback registry, changes releases, and launches a cached wrapper without the checkout. The full Unix suite also exercises POSIX signals and shell fixtures.
+On native Windows, run `bun test --cwd sync test/integration/Windows.test.ts` with Node.js and npm on `Path`. This test compiles the runtime, installs npm packages from a loopback registry and a harness release from a loopback GitHub stand-in, changes releases, and launches a cached wrapper without the checkout. The full Unix suite also exercises POSIX signals and shell fixtures.
 
 Coverage is diagnostic, not a gate. Do not duplicate process-level scenarios in unit tests to raise coverage.
 

@@ -68,11 +68,10 @@ const harness = (home: string, name: string) => {
 
 test("cached npm launch forwards args and merges root, parent, and adapter env", async () => {
   const { home, host, layer, env } = setup()
+  // No shipped harness uses an npm launcher; give codex one to cover the launcher kind.
   const original = harness(home, "codex")
-  if (original.launcher._tag !== "Npm") {
-    throw new Error("expected npm")
-  }
-  const tool = { ...original, launcher: { ...original.launcher, env: { ADAPTER: "adapter" } } }
+  const npm = { _tag: "Npm" as const, package: "@openai/codex", bin: "codex", defaultArgs: [] }
+  const tool = { ...original, launcher: { ...npm, env: { ADAPTER: "adapter" } } }
   const spec = harnessPackageSpec(tool)
   const layout = npmCacheLayout(spec, { home, cacheHome: host.cacheHome })
   const root = path.join(layout.versionsDir, "1.2.3")

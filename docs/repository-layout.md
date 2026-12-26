@@ -60,4 +60,5 @@ The main caches use these default paths. `XDG_CACHE_HOME` replaces `~/.cache` fo
 
 | Path | Contents |
 | --- | --- |
-| `<cache-home>/npm-tools/` | Versioned harness npm packages |
+| `<cache-home>/npm-tools/` | Versioned tool npm packages |
+| `~/.local/share/agents/releases/<id>/` | Versioned harness release binaries |

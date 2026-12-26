@@ -136,7 +136,6 @@ test.each(["failed", "truncated"])(
     expect(await f.run()).toBe(1)
     expect(Arr.sort(f.attempted, Order.String)).toEqual([
       "@getpaseo/cli@latest",
-      "@openai/codex@latest",
       "@steipete/summarize@latest",
       "mcporter@latest",
     ])
@@ -152,7 +151,7 @@ test("a busy package makes a partially failed round successful", async () => {
   f.busy.add("mcporter")
   expect(await f.run()).toBe(0)
   expect(f.attempted).not.toContain("mcporter@latest")
-  expect(f.attempted).toHaveLength(3)
+  expect(f.attempted).toHaveLength(2)
 })
 
 test("manual refresh reports busy caches as incomplete", async () => {

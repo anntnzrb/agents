@@ -48,8 +48,12 @@ const homeFixture = () => {
   return home
 }
 
+// Each fixture home's local stand-in for github.com release downloads.
+const githubUrls = new Map<string, string>()
+
 const environment = (home: string) => ({
   ...process.env,
+  ...(githubUrls.has(home) ? { AGENTS_SYNC_GITHUB_URL: githubUrls.get(home) } : {}),
   HOME: home,
   BUN_INSTALL_CACHE_DIR: process.env["BUN_INSTALL_CACHE_DIR"] ?? path.join(homedir(), ".bun/install/cache"),
   XDG_CACHE_HOME: path.join(home, ".cache"),
@@ -115,15 +119,51 @@ esac
     0o755,
   )
   put(path.join(home, "latest"), "1.0.0")
+  // Serve Codex releases like GitHub: the latest-release redirect, a checksum file, and a package
+  // archive whose `bin/codex` prints the release version.
+  const codexPackage = (version: string) => {
+    const root = mkdtempSync(path.join(home, "codex-package-"))
+    put(path.join(root, "bin/codex"), `#!/bin/sh\necho ${version}\n`, 0o755)
+    const archive = `${root}.tar.gz`
+    expect(Bun.spawnSync(["tar", "-czf", archive, "-C", root, "."]).exitCode).toBe(0)
+    return readFileSync(archive)
+  }
+  const codex = "/openai/codex/releases"
   const server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
-    fetch: (request) =>
-      new URL(request.url).pathname === "/v1/models"
-        ? Response.json({ data: [{ id: "fixture" }] })
-        : new Response("not found", { status: 404 }),
+    fetch: (request) => {
+      const { pathname } = new URL(request.url)
+      if (pathname === "/v1/models") {
+        return Response.json({ data: [{ id: "fixture" }] })
+      }
+      if (pathname === `${codex}/latest`) {
+        writeFileSync(path.join(home, "lookups"), "@openai/codex@latest\n", { flag: "a" })
+        if (existsSync(path.join(home, "offline"))) {
+          return new Response("offline", { status: 503 })
+        }
+        const tag = `rust-v${Str.trim(readFileSync(path.join(home, "latest"), "utf8"))}`
+        return new Response(null, { status: 302, headers: { location: `${codex}/tag/${tag}` } })
+      }
+      const download = /^\/openai\/codex\/releases\/download\/rust-v([^/]+)\/(.+)$/u.exec(pathname)
+      if (download?.[1] !== undefined && download[2] !== undefined) {
+        const archive = codexPackage(download[1])
+        if (download[2] === "codex-package_SHA256SUMS") {
+          const sha = new Bun.CryptoHasher("sha256").update(archive).digest("hex")
+          const targets = ["aarch64-apple-darwin", "x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
+          let sums = ""
+          for (const target of targets) {
+            sums += `${sha}  codex-package-${target}.tar.gz\n`
+          }
+          return new Response(sums)
+        }
+        return new Response(archive)
+      }
+      return new Response("not found", { status: 404 })
+    },
   })
   cleanup.defer(() => server.stop(true))
+  githubUrls.set(home, server.url.origin)
   const ssot = path.join(home, "src/agents")
   put(path.join(ssot, "agents.toml"), `[gateway]\nbase_url = "http://127.0.0.1:${server.port}/v1"\n`)
   put(path.join(ssot, "HARNESS.md"), "agent-instructions\n")

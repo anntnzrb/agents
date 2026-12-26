@@ -75,12 +75,52 @@ export interface HarnessAdapter {
 }
 
 const platforms = HostPlatform.literals
+const releaseRoot = (id: HarnessId) => [".local", "share", "agents", "releases", id]
+const github = (
+  id: HarnessId,
+  release: {
+    readonly repo: string
+    readonly checksums: string
+    readonly executableSegments: readonly string[]
+    readonly targets: Readonly<Record<string, string>>
+    readonly tagPrefix?: string
+    readonly tarRoot?: string
+  },
+): StaticRelease => ({
+  source: {
+    _tag: "GitHub",
+    repo: release.repo,
+    tagPrefix: release.tagPrefix ?? "v",
+    checksums: release.checksums,
+  },
+  installSegments: releaseRoot(id),
+  executableSegments: release.executableSegments,
+  tarRoot: release.tarRoot ?? null,
+  targets: release.targets,
+  manSegments: null,
+  manDestSegments: null,
+})
 export const HARNESS_ADAPTERS: readonly HarnessAdapter[] = [
   {
     id: "codex",
     homeSegments: [".codex"],
     platforms,
-    launcher: { _tag: "Npm", package: "@openai/codex", bin: "codex" },
+    launcher: {
+      _tag: "StaticRelease",
+      bin: "codex",
+      release: github("codex", {
+        repo: "openai/codex",
+        tagPrefix: "rust-v",
+        checksums: "codex-package_SHA256SUMS",
+        executableSegments: ["bin", "codex"],
+        targets: {
+          "darwin-arm64": "codex-package-aarch64-apple-darwin.tar.gz",
+          "linux-arm64": "codex-package-aarch64-unknown-linux-musl.tar.gz",
+          "linux-x64": "codex-package-x86_64-unknown-linux-musl.tar.gz",
+          "win32-x64": "codex-package-x86_64-pc-windows-msvc.tar.gz",
+        },
+      }),
+    },
     cliproxyTemplates: ["config.toml"],
     cliproxyPreserveTopLevels: { "config.toml": ["hooks.state", "projects"] },
   },
@@ -117,7 +157,21 @@ export const HARNESS_ADAPTERS: readonly HarnessAdapter[] = [
     id: "opencode",
     homeSegments: [".config", "opencode"],
     platforms,
-    launcher: { _tag: "Npm", package: "@opencode/cli", bin: "opencode" },
+    launcher: {
+      _tag: "StaticRelease",
+      bin: "opencode",
+      release: github("opencode", {
+        repo: "anomalyco/opencode",
+        checksums: "SHA256SUMS",
+        executableSegments: ["opencode"],
+        targets: {
+          "darwin-arm64": "opencode-darwin-arm64.zip",
+          "linux-arm64": "opencode-linux-arm64.tar.gz",
+          "linux-x64": "opencode-linux-x64.tar.gz",
+          "win32-x64": "opencode-windows-x64.zip",
+        },
+      }),
+    },
     cliproxyTemplates: ["opencode.jsonc"],
     hooks: [{ kind: "ExtensionDeps", rootDir: "." }],
   },
@@ -125,7 +179,22 @@ export const HARNESS_ADAPTERS: readonly HarnessAdapter[] = [
     id: "pi",
     homeSegments: [".pi"],
     platforms,
-    launcher: { _tag: "Npm", package: "@earendil-works/pi-coding-agent", bin: "pi" },
+    launcher: {
+      _tag: "StaticRelease",
+      bin: "pi",
+      release: github("pi", {
+        repo: "earendil-works/pi",
+        checksums: "SHA256SUMS",
+        executableSegments: ["pi"],
+        tarRoot: "pi",
+        targets: {
+          "darwin-arm64": "pi-darwin-arm64.tar.gz",
+          "linux-arm64": "pi-linux-arm64.tar.gz",
+          "linux-x64": "pi-linux-x64.tar.gz",
+          "win32-x64": "pi-windows-x64.zip",
+        },
+      }),
+    },
     runtimeSubdir: "agent",
     cliproxyTemplates: ["extensions/cliproxy/index.ts"],
     hooks: [{ kind: "ExtensionDeps", rootDir: "extensions" }],
@@ -134,7 +203,21 @@ export const HARNESS_ADAPTERS: readonly HarnessAdapter[] = [
     id: "omp",
     homeSegments: [".omp"],
     platforms,
-    launcher: { _tag: "Npm", package: "@oh-my-pi/pi-coding-agent", bin: "omp" },
+    launcher: {
+      _tag: "StaticRelease",
+      bin: "omp",
+      release: github("omp", {
+        repo: "can1357/oh-my-pi",
+        checksums: "SHA256SUMS.txt",
+        executableSegments: ["omp"],
+        targets: {
+          "darwin-arm64": "omp-darwin-arm64",
+          "linux-arm64": "omp-linux-arm64",
+          "linux-x64": "omp-linux-x64",
+          "win32-x64": "omp-windows-x64.exe",
+        },
+      }),
+    },
     runtimeSubdir: "agent",
     cliproxyTemplates: ["models.yml"],
     pythonEnvSegments: [".omp", "python-env"],
@@ -145,17 +228,51 @@ export const HARNESS_ADAPTERS: readonly HarnessAdapter[] = [
     homeSegments: [".config", "amp"],
     platforms,
     launcher: {
-      _tag: "Npm",
-      package: "@ampcode/cli",
+      _tag: "StaticRelease",
       bin: "amp",
       defaultArgs: ["--remote-control-terminal"],
+      release: {
+        source: {
+          _tag: "Cdn",
+          versionUrl: "https://static.ampcode.com/cli/cli-version.txt",
+          assetUrl: "https://static.ampcode.com/cli/{version}/amp-{target}{exe}",
+          checksumUrl: "https://static.ampcode.com/cli/{version}/{target}-amp.sha256",
+        },
+        installSegments: releaseRoot("amp"),
+        executableSegments: ["amp"],
+        tarRoot: null,
+        targets: {
+          "darwin-arm64": "darwin-arm64",
+          "linux-arm64": "linux-arm64",
+          "linux-x64": "linux-x64",
+          "win32-x64": "windows-x64",
+        },
+        manSegments: null,
+        manDestSegments: null,
+      },
     },
   },
   {
     id: "claude",
     homeSegments: [".claude"],
     platforms,
-    launcher: { _tag: "Npm", package: "@anthropic-ai/claude-code", bin: "claude" },
+    launcher: {
+      _tag: "StaticRelease",
+      bin: "claude",
+      // The native updater would otherwise manage its own install beside the sync-managed one.
+      env: { DISABLE_AUTOUPDATER: "1" },
+      release: github("claude", {
+        repo: "anthropics/claude-code",
+        checksums: "SHASUMS256.txt",
+        executableSegments: ["claude"],
+        targets: {
+          "darwin-arm64": "claude-darwin-arm64.tar.gz",
+          "linux-arm64": "claude-linux-arm64.tar.gz",
+          "linux-x64": "claude-linux-x64.tar.gz",
+          "win32-x64": "claude-win32-x64.zip",
+        },
+      }),
+    },
     instructionFile: "CLAUDE.md",
     cliproxyTemplates: ["settings.json"],
   },
