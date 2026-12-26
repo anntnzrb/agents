@@ -107,7 +107,7 @@ Run sync from the repository root:
 bun run --cwd sync sync
 ```
 
-Sync installs its own runtime under `~/.local/share/agents/`, publishes harness configuration files and tool configs, and generates launch wrappers in `~/.local/bin/`. Run the same command after editing local configuration. Wrappers install their package on first launch; `~/.local/share/agents/sync-current/sync job refresh-packages` updates installed harness and tool packages.
+Sync installs its own runtime under `~/.local/share/agents/`, publishes harness configuration files and tool configs, generates launch wrappers in `~/.local/bin/`, and installs the latest managed harness and tool packages. Run the same command after editing local configuration.
 
 ## Verify gateway connectivity
 

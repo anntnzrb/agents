@@ -8,8 +8,9 @@ import { ensurePythonEnv } from "#jobs/PythonEnv"
 import { runJobsWithPreserve } from "#jobs/RunJobs"
 import { pruneUnreferencedReleases } from "#jobs/RuntimeRelease"
 import { reconcileWrappers } from "#jobs/Wrappers"
+import { refreshPackages } from "#packages/RefreshPackages"
 import { Lock } from "#platform/Lock"
-import { rerunInCurrentRuntime, runtimeRelease, shouldHandOff } from "#programs/Handoff"
+import { isLaunchHandoff, rerunInCurrentRuntime, runtimeRelease, shouldHandOff } from "#programs/Handoff"
 import {
   clearExtensionHookState,
   prepareExtensionHookState,
@@ -163,13 +164,24 @@ export const withSyncDeadline = Effect.fn("RunSync.withSyncDeadline")(function* 
 export const runSyncWithDeadline = (env: SyncEnvValue) =>
   withSyncDeadline(runSync(env).pipe(Effect.map((success) => (success ? 0 : 1))))
 
-// Package updates belong to `sync job refresh-packages`; installing large npm trees here made manual runs slow.
-const reconcile = Effect.fn("RunSync.reconcile")(function* (env: SyncEnvValue) {
+const reconcileAndRefresh = Effect.fn("RunSync.reconcileAndRefresh")(function* (env: SyncEnvValue) {
   const before = yield* runtimeRelease(env)
   if (!(yield* runSync(env))) {
     return 1
   }
-  return (yield* shouldHandOff(env, before)) ? ("handoff" as const) : 0
+  if (yield* shouldHandOff(env, before)) {
+    return "handoff" as const
+  }
+  if (yield* isLaunchHandoff) {
+    return 0
+  }
+  const output = yield* Output
+  yield* output.write("sync: configuration applied; refreshing harnesses and tools...\n")
+  const code = yield* refreshPackages("manual")
+  if (code === 0) {
+    yield* output.write("sync: harnesses and tools are up to date\n")
+  }
+  return code
 })
 
 export const syncMain = Effect.fn("RunSync.syncMain")(function* () {
@@ -186,7 +198,7 @@ export const syncMain = Effect.fn("RunSync.syncMain")(function* () {
         yield* output.err("another sync is already running; retry when it finishes")
         return 1
       }
-      return yield* withSyncDeadline(reconcile(env))
+      return yield* withSyncDeadline(reconcileAndRefresh(env))
     }),
   )
   return outcome === "handoff" ? yield* rerunInCurrentRuntime(env, "sync") : outcome

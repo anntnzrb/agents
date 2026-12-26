@@ -8,7 +8,7 @@ On [native Windows](../quickstart.md#set-up-on-windows), `~` denotes the user pr
 
 | Invocation | Behavior |
 | --- | --- |
-| `bun run --cwd sync sync` | Applies the local SSOT, including uncommitted edits; does not update managed harness and tool packages |
+| `bun run --cwd sync sync` | Applies the local SSOT, including uncommitted edits, then updates managed harnesses and tools |
 | `bun run --cwd sync sync sync` | Runs the same manual sync |
 | `~/.local/share/agents/sync-current/sync launch <name> -- <arguments>` | Executes the valid cached package immediately; syncs and installs only when no valid cache exists |
 | `~/.local/share/agents/sync-current/sync update` | Fast-forwards the repository and reconciles a new commit; see [Background updates](#background-updates) |
@@ -16,7 +16,7 @@ On [native Windows](../quickstart.md#set-up-on-windows), `~` denotes the user pr
 | `~/.local/share/agents/sync-current/sync job npm-cache-clean` | Runs the scheduled npm cache cleanup; see [Maintenance jobs](#maintenance-jobs) |
 | `~/.local/share/agents/sync-current/sync agent` | Prints a Markdown briefing for AI agents: this machine's SSOT, generated harness homes with their source directories, wrappers, and the command reference |
 
-Help and `agent` print to stdout and exit `0`. The `agent` briefing is generated from the harness adapters, tool launchers, and help text compiled into the runtime, so it matches the installed sync. Unknown commands and invalid arguments print usage to stderr and exit `2`. Neither needs a working checkout or `.env`. A successful manual sync can exit `0` without printing anything. Startup and reconciliation errors print a diagnostic to stderr and exit `1`.
+Help and `agent` print to stdout and exit `0`. The `agent` briefing is generated from the harness adapters, tool launchers, and help text compiled into the runtime, so it matches the installed sync. Unknown commands and invalid arguments print usage to stderr and exit `2`. Neither needs a working checkout or `.env`. Manual sync reports when configuration is applied and when all packages are up to date. Startup and reconciliation errors print a diagnostic to stderr and exit `1` without starting the package refresh.
 
 ## Reconciliation stages
 
@@ -28,7 +28,9 @@ A manual sync runs these stages in order:
 4. Reconcile harness and tool launch wrappers.
 5. Record managed harness entries.
 6. Run extension-dependency hooks.
-Manual sync does not pull Git changes or update packages. Package updates install large npm dependency trees, so they run only through `sync job refresh-packages` (see [Maintenance jobs](#maintenance-jobs)), which the machine configuration schedules. On a machine without that schedule, run the job directly to update harnesses and tools.
+7. Refresh managed harness and tool packages, even when configuration is unchanged. Only the final runtime performs this step after a [runtime handoff](#runtime-handoff).
+
+Manual sync does not pull Git changes. It uses the same package sources and checks as [scheduled refreshes](#maintenance-jobs), but exits `1` if any package fails or its cache lock is busy. Other packages still refresh. Applied configuration and working cached versions remain available. Rerun the same command to retry.
 
 The process lock is `~/.local/share/agents/sync-managed/sync.lock`. If another sync holds the lock, manual sync reports the conflict and exits `1` without changing targets. `sync update` skips the round silently.
 
@@ -83,7 +85,7 @@ When manual sync, `sync update`, or cold-launch sync replaces an existing `sync-
 
 - Manual sync reruns `sync`; its exit status becomes the command's exit status.
 - `sync update` reruns `update`, which records the commit once the new runtime reconciles it.
-- A cold launch repeats reconciliation, then continues to the harness. A failed rerun warns and still launches.
+- A cold launch repeats reconciliation without refreshing unrelated packages. A failed rerun warns and still launches.
 
 If the rerun dies from a signal, its status is `128` plus the signal number. When interrupted, the parent sends `SIGTERM` to the rerun and waits up to 30 seconds before sending `SIGKILL`.
 
@@ -107,7 +109,7 @@ Extension dependency hooks fingerprint their source tree to skip redundant insta
 
 Harness and tool wrappers execute a valid `current` cache immediately. Cached launches do not reconcile the SSOT, resolve npm versions, fetch static release manifests, install packages, prune caches, or acquire package locks. An installer holding the package lock does not delay them.
 
-Local SSOT edits to managed configuration, skills, and instructions take effect after an explicit `bun run --cwd sync sync` from the repository or a scheduled `sync update` reconciliation, rather than on the next cached launch. `sync update` reconciles new commits; uncommitted local edits require manual sync. Host-local `.env` defaults are still read at launch. Package updates run only through `sync job refresh-packages`, which the machine schedules independently of the Git checkout, even when local edits block `sync update`.
+Local SSOT edits to managed configuration, skills, and instructions take effect after an explicit `bun run --cwd sync sync` from the repository or a scheduled `sync update` reconciliation, rather than on the next cached launch. `sync update` reconciles new commits; uncommitted local edits require manual sync. Host-local `.env` defaults are still read at launch. Manual sync updates packages directly. The machine schedules `sync job refresh-packages` independently of the Git checkout, even when local edits block `sync update`.
 
 When no valid cache exists, launch runs best-effort sync if the SSOT is available, then resolves and installs the package synchronously under its cache lock. A failed sync, a busy sync lock, or an unavailable repository does not prevent package preparation. If preparation cannot produce a valid executable, launch fails.
 

@@ -8,6 +8,9 @@ import type { SyncEnvValue } from "#services/SyncEnv"
 
 const HANDOFF_ENV = "AGENTS_SYNC_HANDOFF"
 
+// Older launchers also rerun the default command with a reconciliation-only marker.
+export const isLaunchHandoff = Host.useSync((host) => host.env[HANDOFF_ENV] === "1")
+
 /** The release the `sync-current` link points at, or null when it is absent. */
 export const runtimeRelease = Effect.fn("Handoff.runtimeRelease")(function* (env: SyncEnvValue) {
   const fs = yield* FileSystem.FileSystem
@@ -48,7 +51,7 @@ export const rerunInCurrentRuntime = Effect.fn("Handoff.rerunInCurrentRuntime")(
   )
   const command = origin === "update" ? [runtime, "update"] : [runtime]
   return yield* proc
-    .runAttached(command, { [HANDOFF_ENV]: origin })
+    .runAttached(command, { [HANDOFF_ENV]: origin === "launch" ? "1" : origin })
     .pipe(
       Effect.catchTag("ProcError", (error) =>
         output.err(`rerun with the new runtime failed: ${String(error.cause)}`).pipe(Effect.as(1)),
