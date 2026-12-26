@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 
 import { Effect, Schema, String as Str } from "effect"
 
-import { StaticReleaseManifest } from "#domain/ReleaseManifest"
+import { checksumFor, StaticReleaseManifest } from "#domain/ReleaseManifest"
 
 const parse = Schema.decodeUnknownEffect(StaticReleaseManifest)
 const decode = (input: unknown) => Effect.runSync(parse(input))
@@ -29,4 +29,16 @@ test("rejects invalid versions, checksums and payloads", () => {
     expect(() => decode({ ...valid, platforms: { x: { url: "x", sha256 } } })).toThrow()
   }
   expect(() => decode({ version: "1", platforms: [] })).toThrow()
+})
+
+test("finds an asset's checksum in a checksum file", () => {
+  const a = Str.repeat(64)("a")
+  const b = Str.repeat(64)("b")
+  const sums = `${a}  tool-linux.tar.gz\r\n${Str.toUpperCase(b)} *tool-windows.zip\n`
+  expect(checksumFor(sums, "tool-linux.tar.gz")).toBe(a)
+  expect(checksumFor(sums, "tool-windows.zip")).toBe(b)
+  expect(checksumFor(sums, "tool.tar.gz")).toBeUndefined()
+  expect(checksumFor(`${b}\n`)).toBe(b)
+  expect(checksumFor(`${b}  amp-linux-x64\n`)).toBe(b)
+  expect(checksumFor("not-a-digest  tool")).toBeUndefined()
 })

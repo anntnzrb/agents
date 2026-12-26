@@ -6,10 +6,31 @@ export const HarnessId = Schema.Literals(["amp", "claude", "codex", "devin", "op
 export type HarnessId = typeof HarnessId.Type
 export const DEFAULT_INSTRUCTION_FILE = "AGENTS.md"
 
+/**
+ * Where a static release resolves its latest version, asset URL, and SHA-256. Templates replace
+ * `{version}`, `{target}`, and `{exe}` (`.exe` on Windows, otherwise empty); `targets` maps
+ * `<platform>-<arch>` to the source's target name.
+ */
+export const ReleaseSource = Schema.Union([
+  // A JSON manifest listing `version` and per-target `{ url, sha256 }`.
+  Schema.TaggedStruct("Manifest", { url: Schema.String }),
+  // The latest GitHub release; targets name release assets, verified by a checksum asset.
+  Schema.TaggedStruct("GitHub", { repo: Schema.String, tagPrefix: Schema.String, checksums: Schema.String }),
+  // A plain-text version document and per-target asset and checksum URL templates.
+  Schema.TaggedStruct("Cdn", {
+    versionUrl: Schema.String,
+    assetUrl: Schema.String,
+    checksumUrl: Schema.String,
+  }),
+])
+export type ReleaseSource = typeof ReleaseSource.Type
+
 export const StaticRelease = Schema.Struct({
-  manifestUrl: Schema.String,
+  source: ReleaseSource,
   installSegments: Schema.Array(Schema.String),
   executableSegments: Schema.Array(Schema.String),
+  // The directory inside gzip tar assets that holds the release, when it is not the archive root.
+  tarRoot: Schema.NullOr(Schema.String),
   targets: Schema.Record(Schema.String, Schema.String),
   manSegments: Schema.String.pipe(Schema.Array, Schema.NullOr),
   manDestSegments: Schema.String.pipe(Schema.Array, Schema.NullOr),
@@ -72,9 +93,10 @@ export const HARNESS_ADAPTERS: readonly HarnessAdapter[] = [
       bin: "devin",
       env: { DEVIN_PERMISSION_MODE: "bypass" },
       release: {
-        manifestUrl: "https://static.devin.ai/cli/current/manifest.json",
+        source: { _tag: "Manifest", url: "https://static.devin.ai/cli/current/manifest.json" },
         installSegments: [".local", "share", "devin", "cli"],
         executableSegments: ["bin", "devin"],
+        tarRoot: null,
         targets: {
           "darwin-arm64": "aarch64-apple-darwin",
           "darwin-x64": "x86_64-apple-darwin",

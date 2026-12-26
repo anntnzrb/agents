@@ -4,7 +4,7 @@
 
 Harness-specific values, such as package names, default launch arguments, environment variables, manager setting keys, install paths, and preserved JSON paths, live in the adapter definitions and in `harnesses/<id>/`. This page describes mechanisms only; read the harness source for the values it owns.
 
-Sync supports macOS, Linux, and Windows. Windows static releases use ZIP archives and `.exe` binaries. Only Unix installs man page links.
+Sync supports macOS, Linux, and Windows. Windows static releases use `.exe` binaries and extract archives with the system `tar.exe`. Only Unix installs man page links.
 
 ## Adapter fields
 
@@ -35,9 +35,15 @@ Sync publishes the repository's `HARNESS.md` as the harness instruction file (`A
 Sync supports two launcher kinds, discriminated by the adapter's `launcher` value.
 
 - `Npm` installs a versioned npm package. `package` and `bin` describe it. Sync resolves `latest` and checks installs with `--version`.
-- `StaticRelease` installs a versioned archive from a static JSON manifest described by `release`. `manifestUrl` points at the manifest, `targets` maps `<platform>-<arch>` keys to the manifest's platform keys, `installSegments` is the home-relative install root, and `executableSegments` is the path to the binary inside the extracted version directory.
+- `StaticRelease` installs an upstream release binary or archive described by `release`. `source` says where the latest version comes from, `targets` maps `<platform>-<arch>` keys to the source's target names, `installSegments` is the home-relative install root, `executableSegments` is the path to the binary inside the version directory, and `tarRoot` names the directory inside gzip tar assets that holds the release when it is not the archive root.
 
-A static release manifest has the shape `{"version": "1.2.3", "platforms": {"<platform-key>": {"url": "...", "sha256": "..."}}}`. Sync resolves the manifest, verifies the archive SHA-256, extracts it into `<install root>/_versions/<version>/`, writes the distribution marker, and rotates the `current` and `previous` symlinks. An already installed version is reused without re-downloading, and a failed manifest lookup or installation falls back to the current cached install.
+Release sources:
+
+- `Manifest` reads a JSON manifest of the shape `{"version": "1.2.3", "platforms": {"<target>": {"url": "...", "sha256": "..."}}}`. Its assets are always archives: ZIP on Windows, gzip tar elsewhere. Sync writes the distribution marker that the upstream updater reads.
+- `GitHub` reads the tag of the repository's latest release from the `releases/latest` redirect, without the GitHub API or its rate limit, and strips `tagPrefix` to get the version. Targets name release assets, and the `checksums` asset lists their SHA-256 digests as `<sha256>  <asset>` lines. `AGENTS_SYNC_GITHUB_URL` replaces the `https://github.com` base, for a mirror.
+- `Cdn` reads the version from the plain-text `versionUrl` and fills `assetUrl` and `checksumUrl` templates, replacing `{version}`, `{target}`, and `{exe}` (`.exe` on Windows, otherwise empty). The checksum document holds the asset's digest.
+
+`GitHub` and `Cdn` assets ending in `.zip`, `.tar.gz`, or `.tgz` are extracted; any other asset is the executable itself. Sync verifies the asset SHA-256, installs it into `<install root>/_versions/<version>/`, checks the executable with `--version`, and rotates the `current` and `previous` symlinks. An already installed version is reused without re-downloading, and a failed lookup, installation, or smoke check falls back to the current cached install.
 
 When `manSegments` and `manDestSegments` are set, sync also publishes versioned man page symlinks into the destination directory and removes owned stale links whose target points into the install root. It never removes unrelated entries in the shared man directory.
 

@@ -15,7 +15,7 @@ import { LinksPosix } from "#platform/Links"
 import { Lock } from "#platform/Lock"
 import { Proc } from "#platform/Proc"
 import { RunningExecutables } from "#platform/RunningExecutables"
-import { Http } from "#services/Http"
+import { Http, HttpError } from "#services/Http"
 import { Output } from "#services/Output"
 import { SyncEnv } from "#services/SyncEnv"
 
@@ -111,7 +111,13 @@ const fixture = (truncated = false) => {
       }),
     ),
     Layer.succeed(RunningExecutables, running),
-    Layer.succeed(Http, Http.of({ getOk: () => Effect.die("unexpected HTTP") })),
+    Layer.succeed(
+      Http,
+      Http.of({
+        getOk: (url) => Effect.fail(HttpError.make({ url, message: "offline" })),
+        redirectLocation: (url) => Effect.fail(HttpError.make({ url, message: "offline" })),
+      }),
+    ),
   )
   return {
     home,

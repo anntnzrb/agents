@@ -207,46 +207,203 @@ const extractZip = Effect.fn("StaticRelease.extractZip")(function* (
   }
 })
 
-const install = Effect.fn("StaticRelease.install")(function* (
-  versions: string,
+const extractTool = Effect.fn("StaticRelease.extractTool")(function* (
+  archive: Uint8Array,
+  stage: string,
+  suffix: string,
+  timeoutMs: number,
+) {
+  const fs = yield* FileSystem.FileSystem
+  const proc = yield* Proc
+  const file = yield* fs.makeTempFileScoped({ suffix })
+  yield* fs.writeFile(file, archive)
+  const result = yield* proc.run(["tar", "-xf", file, "-C", stage], { timeoutMs })
+  if (!processSucceeded(result)) {
+    return yield* failure(`archive extraction failed: ${result.stderr || "tar failed"}`)
+  }
+})
+
+/**
+ * Manifest assets are always archives (ZIP on Windows, gzip tar elsewhere). Other sources name their
+ * assets, so the extension decides; an asset without an archive extension is the executable itself.
+ */
+const assetFormat = (release: StaticRelease, url: string): "zip" | "tar.gz" | "raw" => {
+  if (release.source._tag === "Manifest") {
+    return "tar.gz"
+  }
+  const name = Str.toLowerCase(Str.split(url, /[?#]/u)[0] ?? "")
+  if (Str.endsWith(".zip")(name)) {
+    return "zip"
+  }
+  return Str.endsWith(".tar.gz")(name) || Str.endsWith(".tgz")(name) ? "tar.gz" : "raw"
+}
+
+const download = Effect.fn("StaticRelease.download")(function* (
+  asset: StaticReleaseAsset,
   version: string,
-  asset: { readonly url: string; readonly sha256: string },
+  timeoutMs: number,
+) {
+  const http = yield* Http
+  const archive = yield* http.getOk(asset.url, timeoutMs, "download failed")
+  const digest = yield* Effect.tryPromise({
+    try: () => crypto.subtle.digest("SHA-256", new Uint8Array(archive)),
+    catch: (cause) => failure("checksum failed", cause),
+  })
+  const actual = Arr.join(
+    Array.from(new Uint8Array(digest), (byte) => Str.padStart(2, "0")(byte.toString(16))),
+    "",
+  )
+  if (actual !== asset.sha256) {
+    return yield* failure(`checksum mismatch for release-${version}`)
+  }
+  return archive
+})
+
+/** Writes the asset into `stage` and returns the directory that holds the release. */
+const unpack = Effect.fn("StaticRelease.unpack")(function* (
+  release: StaticRelease,
+  asset: { readonly url: string; readonly bytes: Uint8Array },
+  stage: string,
   timeoutMs: number,
 ) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const http = yield* Http
+  const format = assetFormat(release, asset.url)
+  if (format === "raw") {
+    const executable = releaseExecutable(path, stage, release)
+    yield* fs.makeDirectory(path.dirname(executable), { recursive: true })
+    yield* fs.writeFile(executable, asset.bytes, { mode: 0o755 })
+    yield* fs.chmod(executable, 0o755)
+  } else if (path.sep === "\\") {
+    yield* extractZip(asset.bytes, stage, timeoutMs)
+  } else if (format === "zip") {
+    yield* extractTool(asset.bytes, stage, ".zip", timeoutMs)
+  } else {
+    yield* extract(asset.bytes, stage).pipe(
+      Effect.timeoutOrElse({
+        duration: Math.max(0, timeoutMs),
+        orElse: () => Effect.fail(failure("archive extraction timed out")),
+      }),
+    )
+  }
+  return format === "tar.gz" && release.tarRoot !== null ? path.join(stage, release.tarRoot) : stage
+})
+
+const install = Effect.fn("StaticRelease.install")(function* (
+  release: StaticRelease,
+  target: { readonly versions: string; readonly version: string; readonly asset: StaticReleaseAsset },
+  timeoutMs: number,
+) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const proc = yield* Proc
+  const { versions, version, asset } = target
   yield* Effect.scoped(
     Effect.gen(function* () {
       const stage = yield* fs.makeTempDirectoryScoped({ directory: versions, prefix: ".stage-" })
-      const archive = yield* http.getOk(asset.url, timeoutMs, "download failed")
-      const digest = yield* Effect.tryPromise({
-        try: () => crypto.subtle.digest("SHA-256", new Uint8Array(archive)),
-        catch: (cause) => failure("checksum failed", cause),
-      })
-      const actual = Arr.join(
-        Array.from(new Uint8Array(digest), (byte) => Str.padStart(2, "0")(byte.toString(16))),
-        "",
-      )
-      if (actual !== asset.sha256) {
-        return yield* failure(`checksum mismatch for release-${version}`)
+      const bytes = yield* download(asset, version, timeoutMs)
+      const root = yield* unpack(release, { url: asset.url, bytes }, stage, timeoutMs)
+      // Devin's updater reads its install channel from this marker.
+      if (release.source._tag === "Manifest") {
+        const channel = path.sep === "\\" ? "powershell\n" : "curl-bash\n"
+        yield* fs.writeFileString(path.join(root, "distribution"), channel)
       }
-      const windows = path.sep === "\\"
-      yield* windows
-        ? extractZip(archive, stage, timeoutMs)
-        : extract(archive, stage).pipe(
-            Effect.timeoutOrElse({
-              duration: Math.max(0, timeoutMs),
-              orElse: () => Effect.fail(failure("archive extraction timed out")),
-            }),
-          )
-      yield* fs.writeFileString(path.join(stage, "distribution"), windows ? "powershell\n" : "curl-bash\n")
+      const executable = releaseExecutable(path, root, release)
+      if (!(yield* isExecutable(executable))) {
+        return yield* failure(`static release ${version} has no executable ${executable}`)
+      }
+      const smoke = yield* proc.run([executable, "--version"], { cwd: root, timeoutMs })
+      if (!processSucceeded(smoke)) {
+        return yield* failure(`static release ${version} smoke check failed: ${smoke.stderr || smoke.stdout}`)
+      }
       const versionDir = path.join(versions, version)
       yield* fs.remove(versionDir, { recursive: true, force: true })
-      yield* publishDirectory(stage, versionDir)
+      yield* publishDirectory(root, versionDir)
     }),
   )
 })
+
+const fetchText = Effect.fn("StaticRelease.fetchText")(function* (
+  url: string,
+  timeoutMs: number,
+  label: string,
+) {
+  const http = yield* Http
+  const bytes = yield* http.getOk(url, timeoutMs, label)
+  return new TextDecoder().decode(bytes)
+})
+
+const fill = (
+  template: string,
+  values: { readonly version: string; readonly target: string; readonly exe: string },
+) =>
+  pipe(
+    template,
+    Str.replaceAll("{version}", encodeURIComponent(values.version)),
+    Str.replaceAll("{target}", encodeURIComponent(values.target)),
+    Str.replaceAll("{exe}", values.exe),
+  )
+
+const releaseVersion = (version: string) =>
+  isReleaseVersion(version) && version !== "." && version !== ".."
+    ? Effect.succeed(version)
+    : Effect.fail(failure(`invalid static release version: ${version}`))
+
+/** Resolves the latest version and the asset for `target`, with its expected SHA-256. */
+const resolveLatest = Effect.fn("StaticRelease.resolveLatest")(function* (
+  release: StaticRelease,
+  target: string,
+  timeoutMs: number,
+) {
+  const http = yield* Http
+  const host = yield* Host
+  const source = release.source
+  if (source._tag === "Manifest") {
+    const manifest = yield* fetchManifest(source.url, timeoutMs)
+    const version = yield* releaseVersion(manifest.version)
+    const asset = manifest.platforms[target]
+    if (asset === undefined) {
+      return yield* failure(`static release ${version} missing platform ${target}`)
+    }
+    return { version, asset }
+  }
+  if (source._tag === "GitHub") {
+    // A GitHub mirror can replace the base URL; the default is github.com.
+    const base = Str.replace(/\/+$/u, "")(host.env["AGENTS_SYNC_GITHUB_URL"] ?? "https://github.com")
+    const latest = `${base}/${source.repo}/releases/latest`
+    const location = yield* http.redirectLocation(latest, timeoutMs, "latest release lookup failed")
+    const tag = decodeURIComponent(Str.split(new URL(location).pathname, "/").at(-1) ?? "")
+    if (
+      !Str.startsWith(source.tagPrefix)(tag) ||
+      !/\/releases\/tag\/[^/]+$/u.test(new URL(location).pathname)
+    ) {
+      return yield* failure(`unexpected latest release location: ${location}`)
+    }
+    const version = yield* releaseVersion(Str.slice(source.tagPrefix.length)(tag))
+    const assets = `${base}/${source.repo}/releases/download/${encodeURIComponent(tag)}/`
+    const sums = yield* fetchText(`${assets}${source.checksums}`, timeoutMs, "checksum fetch failed")
+    const sha256 = checksumFor(sums, target)
+    if (sha256 === undefined) {
+      return yield* failure(`static release ${version} has no checksum for ${target}`)
+    }
+    return { version, asset: { url: `${assets}${encodeURIComponent(target)}`, sha256 } }
+  }
+  const latest = yield* fetchText(source.versionUrl, timeoutMs, "release version fetch failed")
+  const version = yield* releaseVersion(Str.trim(latest))
+  const values = { version, target, exe: host.platform === "win32" ? ".exe" : "" }
+  const sums = yield* fetchText(fill(source.checksumUrl, values), timeoutMs, "checksum fetch failed")
+  const sha256 = checksumFor(sums)
+  if (sha256 === undefined) {
+    return yield* failure(`static release ${version} has no checksum for ${target}`)
+  }
+  return { version, asset: { url: fill(source.assetUrl, values), sha256 } }
+})
+
+/** A short name for the release in diagnostics. */
+const releaseLabel = (release: StaticRelease) => {
+  const source = release.source
+  return source._tag === "Manifest" ? source.url : source._tag === "GitHub" ? source.repo : source.versionUrl
+}
 
 const fetchManifest = Effect.fn("StaticRelease.fetchManifest")(function* (url: string, timeoutMs: number) {
   const http = yield* Http
@@ -270,10 +427,6 @@ const locked = Effect.fn("StaticRelease.locked")(function* (
   const host = yield* Host
   const versions = versionsPath(path, home, release)
   yield* fs.makeDirectory(versions, { recursive: true })
-  const manifest = yield* fetchManifest(release.manifestUrl, timeoutMs)
-  if (manifest.version === "." || manifest.version === "..") {
-    return yield* failure("invalid release manifest version")
-  }
   const normalizedArch = Str.toLowerCase(Str.trim(host.arch))
   const arch = ["aarch64", "arm64"].includes(normalizedArch)
     ? "arm64"
@@ -288,19 +441,16 @@ const locked = Effect.fn("StaticRelease.locked")(function* (
   if (target === undefined) {
     return yield* failure(`static release has no target for ${platform}`)
   }
-  const asset = manifest.platforms[target]
-  if (asset === undefined) {
-    return yield* failure(`static release ${manifest.version} missing platform ${target}`)
-  }
-  const versionDir = path.join(versions, manifest.version)
+  const { version, asset } = yield* resolveLatest(release, target, timeoutMs)
+  const versionDir = path.join(versions, version)
   const executable = releaseExecutable(path, versionDir, release)
   if (!(yield* isExecutable(executable))) {
-    yield* install(versions, manifest.version, asset, timeoutMs)
+    yield* install(release, { versions, version, asset }, timeoutMs)
   }
   if (!(yield* isExecutable(executable))) {
-    return yield* failure(`static release ${manifest.version} has no executable ${executable}`)
+    return yield* failure(`static release ${version} has no executable ${executable}`)
   }
-  yield* publish(release, home, manifest.version, running)
+  yield* publish(release, home, version, running)
   return executable
 })
 
@@ -318,7 +468,7 @@ export const refreshStaticRelease = Effect.fn("StaticRelease.refresh")(function*
     Effect.gen(function* () {
       const acquired = yield* lock.tryAcquireSyncLock(root, path.join(root, "lock"))
       if (Option.isNone(acquired)) {
-        yield* output.warn(`refresh-packages: ${release.manifestUrl}: cache lock busy; skipping`)
+        yield* output.warn(`refresh-packages: ${releaseLabel(release)}: cache lock busy; skipping`)
         return false
       }
       yield* locked(release, home, timeoutMs, running)

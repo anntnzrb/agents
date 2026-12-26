@@ -87,7 +87,11 @@ test("installs, rotates versions, and falls back to the healthy cache", async ()
     Layer.succeed(RunningExecutables, running),
     Layer.succeed(
       Http,
-      Http.of({ getOk: (url) => Effect.fail(HttpError.make({ url, message: "offline" })) }),
+      Http.of({
+        getOk: (url) => Effect.fail(HttpError.make({ url, message: "offline" })),
+        redirectLocation: (url) =>
+          Effect.fail(HttpError.make({ url, message: "unexpected redirect lookup" })),
+      }),
     ),
     Layer.succeed(
       Output,

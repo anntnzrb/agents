@@ -86,9 +86,10 @@ test("resolves release metadata, permissions, and preserved settings", () => {
     defaultArgs: [],
     env: { DEVIN_PERMISSION_MODE: "bypass" },
     release: {
-      manifestUrl: "https://static.devin.ai/cli/current/manifest.json",
+      source: { _tag: "Manifest", url: "https://static.devin.ai/cli/current/manifest.json" },
       installSegments: [".local", "share", "devin", "cli"],
       executableSegments: ["bin", "devin"],
+      tarRoot: null,
       targets: {
         "darwin-arm64": "aarch64-apple-darwin",
         "darwin-x64": "x86_64-apple-darwin",
