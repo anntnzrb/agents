@@ -118,8 +118,7 @@ const fixture = (truncated = false) => {
     warnings,
     attempted,
     busy,
-    run: (mode?: "manual" | "scheduled") =>
-      Effect.runPromise(refreshPackages(mode).pipe(Effect.provide(layer))),
+    run: () => Effect.runPromise(refreshPackages().pipe(Effect.provide(layer))),
   }
 }
 
@@ -147,16 +146,6 @@ test("a busy package makes a partially failed round successful", async () => {
   expect(await f.run()).toBe(0)
   expect(f.attempted).not.toContain("mcporter@latest")
   expect(f.attempted).toHaveLength(3)
-})
-
-test("manual refresh reports busy caches as incomplete", async () => {
-  const f = fixture()
-  for (const tool of ["codex", "mcporter", "summarize", "paseo"]) {
-    f.busy.add(tool)
-  }
-  expect(await f.run("manual")).toBe(1)
-  expect(f.attempted).toEqual([])
-  expect(f.warnings).toHaveLength(4)
 })
 
 test("discovers managed wrappers without their source and ignores symlink wrappers", async () => {

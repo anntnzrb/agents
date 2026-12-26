@@ -107,18 +107,17 @@ const refreshTargets = Effect.fn("RefreshPackages.refreshTargets")(function* () 
   return { packages, releases }
 })
 
-export const refreshPackages = Effect.fn("RefreshPackages.refreshPackages")(function* (
-  mode: "manual" | "scheduled" = "scheduled",
-) {
+export const refreshPackages = Effect.fn("RefreshPackages.refreshPackages")(function* () {
   const env = yield* SyncEnv
   const output = yield* Output
   const { packages, releases } = yield* refreshTargets()
   const registryFor = yield* npmRegistries(Arr.map((spec: NpmPackageSpec) => spec.package)(packages))
   const running = yield* (yield* RunningExecutables).get
-  // Scheduled runs retry skipped packages later. Manual runs must account for every target.
+  // A busy lock warns and leaves the package to the next run; a failure warns and counts as incomplete.
+  // The run fails only when nothing completed.
   const settle = <E, R>(name: string, refresh: Effect.Effect<boolean, E, R>) =>
     refresh.pipe(
-      Effect.map((completed) => completed || mode === "scheduled"),
+      Effect.as(true),
       Effect.catch((error) =>
         output.warn(`refresh-packages: ${name}: ${detail(error)}`).pipe(Effect.as(false)),
       ),
@@ -133,8 +132,5 @@ export const refreshPackages = Effect.fn("RefreshPackages.refreshPackages")(func
     )(releases),
   ]
   const results = yield* Effect.all(refreshes, { concurrency: REFRESH_CONCURRENCY })
-  if (mode === "manual") {
-    return results.includes(false) ? 1 : 0
-  }
   return results.length > 0 && !results.includes(true) ? 1 : 0
 })
