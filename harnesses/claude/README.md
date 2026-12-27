@@ -17,6 +17,7 @@ Sync publishes this directory into `~/.claude/`, `HARNESS.md` as `~/.claude/CLAU
 - Claude Code never moves a Bash command whose first word is `sleep` to the background; it stops it at the timeout. The `Bash` `PreToolUse` hook denies those commands for that reason; other forms such as `cd dir; sleep 20` background normally and stay allowed.
 - A `Monitor` command must exit on its own: one that never ends, such as `tail -f`, holds the T3 Code thread in Working after the wait is over.
 - The `SessionStart` hook omits `resume` on purpose: T3 Code resumes the Claude process after every idle release, model change, or server restart, and the resumed transcript already holds the `t3c` skill.
+- The T3 Code hooks match `CLAUDE_CODE_ENTRYPOINT=t3-code`, which T3 Code sets on each Claude process it runs. `T3CODE_HOME` only describes the server, and every process under it inherits it. Do not set `CLAUDE_CODE_ENTRYPOINT` in `env`: it overrides T3 Code's value and turns the hooks off. A nested `claude` that inherits the value still matches.
 - The `WebSearch` and `WebFetch` hooks exempt the built-in `claude-code-guide` agent, which cannot load skills.
 - Sync never manages `~/.claude.json`, credentials, or runtime directories such as `projects/` and `sessions/`. Do not add them to this directory.
 

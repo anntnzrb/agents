@@ -6,6 +6,7 @@ import { Model } from "@opencode/plugin";
 import { Effect, Exit, Fiber, Schema, Scope } from "effect";
 import { TestClock } from "effect/testing";
 import discovery from "../plugins/cliproxy";
+import t3c from "../plugins/t3c";
 import tmap from "../plugins/tmap";
 import autobg from "../plugins/autobg/tui";
 
@@ -344,4 +345,25 @@ test("autobg backgrounds an open session whose tool call outlives the threshold"
   }
   expect(backgrounded).toEqual(["open", "tab", "open"]);
   expect(handlers.size).toBe(0);
+});
+
+test("t3c asks only T3 Code sessions to load the skill, identically for every replaying request", async () => {
+  const hooks = new Map<string, (event: any) => void>();
+  await t3c.setup({ session: { hook: async (name: string, callback: (event: any) => void) => {
+    hooks.set(name, callback);
+  } } } as never);
+  expect([...hooks.keys()].sort()).toEqual(["compaction", "context", "generate"]);
+  const added = [...hooks.values()].map((hook) => {
+    const outside = { system: [{ type: "text", text: "Instructions that mention t3-code." }] };
+    hook(outside);
+    expect(outside.system).toHaveLength(1);
+    const marked = { type: "text", text: 'Base.\n<context key="t3-code">\nruntime\n</context>' };
+    const inside = { system: [marked] };
+    hook(inside);
+    expect(inside.system).toHaveLength(2);
+    expect(inside.system[0]).toBe(marked);
+    return inside.system[1]!.text;
+  });
+  expect(added[0]).toContain("load t3c");
+  expect(new Set(added).size).toBe(1);
 });
