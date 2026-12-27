@@ -22,8 +22,8 @@
     "#permissions": "./src/permissions.ts"
   },
   "dependencies": {
-    "effect": "^4.2.1",
-    "@effect/platform-bun": "^4.2.1"
+    "effect": "^4.2.2",
+    "@effect/platform-bun": "^4.2.2"
   },
   "devDependencies": {
     "@effect/tsgo": "latest",
