@@ -25,7 +25,7 @@ Waiting for results is expected. Blocking the turn is not.
 - Yielding a turn to wait for a durable platform wake (an async child completion wake or PR watcher notification) is expected and required to stay non-blocking. Yielding is not abandoning: retain task ownership across wakes and never leave empty promises.
 - When the app wakes this thread, resume immediately, inspect results, fix failures, and confirm completion.
 - Direct pushes have no PR watcher target. When remote CI is an expected delivery check, delegate the bounded read-only CI wait to a scout child (whose completion wakes this parent) instead of creating a fake PR, polling in the parent, or treating publication as green CI.
-- A delegated thread does not wake this thread. Its brief makes it notify you; see [Delegated threads](#delegated-threads).
+- A delegated thread does not wake this thread after each round. Its brief makes it notify you; see [Delegated threads](#delegated-threads).
 - NEVER use `mode: "wait"`, `t3_thread_wait`, a `task_status` polling loop, or `sleep`. Each one blocks the turn and locks the user out.
 - While delegates run, keep answering the user.
 
@@ -39,7 +39,7 @@ When waiting on pull requests in T3:
 - For Deliver: queue authorized exact-head auto-merge before checks only when the server enforces the expected checks. If the server does not enforce them (or auto-merge is unsupported), auto-merge can merge prematurely: call `watch_pull_request` to wait for expected current-head checks and reviews to pass, release the turn, and run exact-head merge after app wake.
 - Call `watch_pull_request` and end the turn. T3 wakes this thread when checks finish, comments arrive, or conflicts arise.
 - On wake, resume, diagnose failures or conflicts, fix them, re-verify, and confirm merge.
-- Before handing the thread back to the user, ALWAYS call `unwatch_pull_request` so the thread returns to their inbox.
+- Before handing the thread back to the user, ALWAYS call `unwatch_pull_request`. An active watch keeps the thread marked as working.
 - Do not run blocking CLI polling and `watch_pull_request` concurrently.
 
 ## Child or thread
@@ -115,6 +115,7 @@ Keep the first two lines in every brief. T3's orchestration instructions encoura
 
 - Launch with `t3_thread_launch`: `title`, the brief in `message`, `modelSelection` set to `{"instanceId": <provider>, "model": <model>, "options": <options>}` from `roles.toml`, a distinct `clientRequestId`, and a `workspaceStrategy`. An omitted `workspaceStrategy` selects the project root, not this worktree; to share this worktree, pass `{"type": "existing_worktree", "worktreePath": "<path>"}` with the path from `t3_worktree_status`.
 - After a failed or lost launch, retry the same launch with the same `clientRequestId`. Use a new key only for a different launch.
+- Omit `notifyOnCompletion`. It wakes this thread only after the first run, and the protocol below covers every round.
 - Append this protocol to the brief, with this thread's `threadId` from `t3_thread_list`: `When you finish a round, write your result to <file>, then call t3_thread_send with threadId <orchestrator threadId>, mode "queue", and a one-line summary with the file path. Stop every process you started, then end your turn and stay idle until the next message.`
 - Continue the dialogue with `t3_thread_send` to the thread: `mode: "queue"` for the next round, `mode: "steer"` to correct a running turn.
 - Delegated threads appear in the user's top-level thread list. When the dialogue ends, confirm the thread is idle, then call `t3_thread_organize` with `action: "archive"`.
@@ -158,7 +159,7 @@ Infrastructure failures are not model failures and do not spend the retry in ste
 | Confirm a role's target, or recover from `provider_unavailable` or `model_unavailable` | `orchestrator_capabilities` |
 | Register PR for thread | `link_pull_request` |
 | Passive PR wait on app wake | `watch_pull_request` |
-| Return thread to user inbox after PR wait | `unwatch_pull_request` |
+| Stop watching a PR before handoff | `unwatch_pull_request` |
 
 - `orchestrator_capabilities` returns a short default catalog; its `search` input replaces that list with matching model IDs and labels. After one of those errors, search again with `refresh: true`, and report a target that is still missing to the user.
 - Use `create_threads` only when the user asks for separate threads that share this checkout.
