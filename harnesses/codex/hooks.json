@@ -15,6 +15,7 @@
         "hooks": [
           {
             "command": "[ \"$CODEX_INTERNAL_ORIGINATOR_OVERRIDE\" = \"T3 Code\" ] || exit 0; printf '%s' '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"This session runs inside T3 Code. Use the Skill tool to invoke t3c now, before any other action, and follow it for the rest of the session. After a clear, compaction, or fork, invoke it again before continuing. Exception: if an orchestrator dispatched you or you act as a sub-agent, do not load t3c. Do the task yourself.\"}}'",
+            "commandWindows": "if \"%CODEX_INTERNAL_ORIGINATOR_OVERRIDE%\"==\"T3 Code\" echo {\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"This session runs inside T3 Code. Use the Skill tool to invoke t3c now, before any other action, and follow it for the rest of the session. After a clear, compaction, or fork, invoke it again before continuing. Exception: if an orchestrator dispatched you or you act as a sub-agent, do not load t3c. Do the task yourself.\"}}",
             "timeout": 10,
             "type": "command"
           }
