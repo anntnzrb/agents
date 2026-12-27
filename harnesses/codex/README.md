@@ -32,6 +32,10 @@ Review the generated script, registrations, and config diff together. Sync publi
 
 The integration reports only inside a Herdr-managed pane. Nested child session IDs are ignored so they cannot replace the owning pane's conversation. Herdr uses the recorded ID for native resume; the installed v8 integration leaves lifecycle state to terminal detection.
 
+## T3 Code hooks
+
+The T3 Code hooks in `hooks.json` match `CODEX_INTERNAL_ORIGINATOR_OVERRIDE="T3 Code"`, which T3 Code sets on the Codex app-server it starts and Codex passes to hooks. `T3CODE_HOME` only describes the server, and every process under it inherits it. `T3CODE_THREAD_ID` reaches Codex's shells but not its hooks. The variable is internal to Codex, so recheck it when T3 Code or Codex changes how it is used. A nested `codex` that inherits the value still matches.
+
 ## Connect from the desktop app
 
 1. Add a host alias to the client machine's `~/.ssh/config`, using its Tailscale name and existing SSH port and key.

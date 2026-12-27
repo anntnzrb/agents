@@ -120,13 +120,21 @@ esac
   )
   put(path.join(home, "latest"), "1.0.0")
   // Serve Codex releases like GitHub: the latest-release redirect, a checksum file, and a package
-  // archive whose `bin/codex` prints the release version.
+  // archive whose `bin/codex` prints the release version. Archives embed timestamps, so each version
+  // is built once to keep its checksum and download identical.
+  const codexPackages = new Map<string, Buffer>()
   const codexPackage = (version: string) => {
+    const built = codexPackages.get(version)
+    if (built !== undefined) {
+      return built
+    }
     const root = mkdtempSync(path.join(home, "codex-package-"))
     put(path.join(root, "bin/codex"), `#!/bin/sh\necho ${version}\n`, 0o755)
     const archive = `${root}.tar.gz`
     expect(Bun.spawnSync(["tar", "-czf", archive, "-C", root, "."]).exitCode).toBe(0)
-    return readFileSync(archive)
+    const bytes = readFileSync(archive)
+    codexPackages.set(version, bytes)
+    return bytes
   }
   const codex = "/openai/codex/releases"
   const server = Bun.serve({
