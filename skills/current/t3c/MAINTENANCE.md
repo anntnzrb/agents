@@ -13,6 +13,7 @@ Read the installed T3 build, not memory. The live tool schemas in the harness ar
 | Live tool schemas | The harness tool list, for example `ToolSearch` with `select:mcp__t3-code__delegate_task` | Input schemas for the tools in the `SKILL.md` Tools table |
 | Model catalog | `orchestrator_capabilities` | Provider instance IDs, model IDs, and option IDs for each `roles.toml` target |
 | Model benchmarks | The `artificial-analysis-live` skill | Intelligence Index, `costPerTask`, and Terminal-Bench for candidate models |
+| Coding benchmark by effort | [FrontierCode leaderboard](https://cognition.com/frontiercode) | Score and cost at the exact effort a role uses. The visible table shows only each model's best effort; the page's embedded `data` object has every effort |
 | Current evidence | The newest `references/model-snapshot-<date>.md` | The dated numbers and reasons behind each `roles.toml` target |
 
 `<T3 home>` is `T3CODE_HOME`, or `~/.t3` when unset.
@@ -73,6 +74,6 @@ The user settled decisions 1 to 11 on 2026-10-11 and 12 to 15 on 2026-10-15, ame
 1. Read `activeVersion`, then run the definition search above against that build. Compare each tool's description and parameters with `SKILL.md`.
 2. Recheck every row in [Facts the skill relies on](#facts-the-skill-relies-on).
 3. Call `orchestrator_capabilities` with `search` for each `roles.toml` target, and confirm the provider instance, model ID, and option values exist.
-4. When a new candidate model ships, or the snapshot is more than a month old, fetch fresh data through `artificial-analysis-live`, and write a new `references/model-snapshot-<YYYY-MM-DD>.md` from that data. Never edit an older snapshot. Propose any `roles.toml` change to the user.
+4. When a new candidate model ships, or the snapshot is more than a month old, fetch fresh data through `artificial-analysis-live` and from the FrontierCode leaderboard, and write a new `references/model-snapshot-<YYYY-MM-DD>.md` from that data. Never edit an older snapshot. Propose any `roles.toml` change to the user.
 5. Dispatch one read-only scout with the `roles.toml` scout target and a brief that reads a known file. Compare its report with the file.
 6. Run the checks in `docs/skills.md` under "Validate skill metadata".

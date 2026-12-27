@@ -6,21 +6,41 @@ Read this file when reconsidering a `roles.toml` target. It records the evidence
 
 - Date: 2026-12-27.
 - T3 evidence: live `orchestrator_capabilities` output and delegated smoke tests on T3 0.1.18 for Windows.
-- SWE-2.1 evidence: [Cognition's release post](https://cognition.com/blog/swe-2-1), fetched 2026-12-27.
-- Astra and Haiku evidence: [Artificial Analysis models](https://artificialanalysis.ai/models), fetched 2026-12-27. It lists no SWE-2.1 release.
+- FrontierCode evidence: [Cognition's leaderboard](https://cognition.com/frontiercode), fetched 2026-12-27.
+- Other SWE-2.1 evidence: [Cognition's release post](https://cognition.com/blog/swe-2-1), fetched 2026-12-27.
+- Other Astra and Haiku evidence: [Artificial Analysis models](https://artificialanalysis.ai/models), fetched 2026-12-27. It lists no SWE-2.1 release.
 
-## Published benchmark rows
+## FrontierCode 2.0 by effort
 
-Cognition ran SWE-2.1 in the Devin CLI harness, not in OpenCode, and does not state the effort level. The two sources use different harnesses, so compare across them only as a rough direction.
+Cognition's [FrontierCode leaderboard](https://cognition.com/frontiercode) measures whether a maintainer would merge the change. The visible table shows only each model's best effort. The rows below come from the per-effort data embedded in the same page.
 
-| Model | Source | Terminal-Bench 4.1 | FrontierCode 2.0 | Intelligence Index |
-| --- | --- | ---: | ---: | ---: |
-| SWE-2.1 | Cognition | 50.0 | 41.3 | not published |
-| GPT-6.3 Astra, high | Artificial Analysis | 64.1 | 45.0 | 57.6 |
-| GPT-6.3 Astra, medium | Artificial Analysis | 60.6 | 44.8 | 53.7 |
-| Claude Haiku 5.5, xhigh | Artificial Analysis | 28.8 | 29.9 | 31.2 |
+| Model | Effort | Score | Pass rate | Cost per rollout | Output tokens | Role |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| SWE-2.1 | low | 16.7% | 18.7% | $0.39 | 31.2k | |
+| SWE-2.1 | medium | 26.1% | 29.0% | $0.77 | 48.6k | scout |
+| SWE-2.1 | high | 30.5% | 33.8% | $1.18 | 72.3k | |
+| SWE-2.1 | xhigh | 37.4% | 41.2% | $2.38 | 147.8k | implementer |
+| SWE-2.1 | max | 41.3% | 45.5% | $4.44 | 284.5k | |
+| GPT-6.3 Astra | medium | 35.3% | 39.1% | $1.34 | 6.0k | |
+| GPT-6.3 Astra | high | 39.3% | 43.5% | $2.22 | 11.1k | reviewer |
+| GPT-6.3 Astra | xhigh | 43.9% | 48.0% | $2.89 | 17.9k | |
+| Claude Haiku 5.5 | xhigh | 22.9% | 25.5% | $0.23 | 127.7k | previous scout |
 
-Neither source compares SWE-2.1 effort levels. The choice of `xhigh` for the implementer and `medium` for the scout is the user's, not a benchmark result.
+- Cognition makes SWE-2.1 and runs this benchmark, so it is not an independent source for that model.
+- SWE-2.1 ran in the Devin CLI, Astra in Codex, and Haiku in Claude Code. No row measures OpenCode, which every role uses.
+- Cost is the mean spend at list API prices. It does not show what a subscription or gateway charges.
+- The benchmark measures writing code. It does not directly measure review, recon, or gate runs.
+
+## Other benchmarks
+
+| Model | Source | Terminal-Bench 4.1 | Intelligence Index |
+| --- | --- | ---: | ---: |
+| SWE-2.1, effort not stated | Cognition | 50.0 | not published |
+| GPT-6.3 Astra, high | Artificial Analysis | 64.1 | 57.6 |
+| GPT-6.3 Astra, medium | Artificial Analysis | 60.6 | 53.7 |
+| Claude Haiku 5.5, xhigh | Artificial Analysis | 28.8 | 31.2 |
+
+The two sources use different harnesses, so compare across them only as a rough direction. Artificial Analysis also publishes FrontierCode 2.0 scores that differ from the leaderboard above, for example 45.0 for Astra at `high`. Do not mix the two sets.
 
 ## T3 target facts
 
@@ -33,9 +53,9 @@ Neither source compares SWE-2.1 effort levels. The choice of `xhigh` for the imp
 
 | Role | Target | Evidence |
 | --- | --- | --- |
-| implementer | SWE-2.1 on OpenCode, `xhigh` | Trained for long-horizon coding work. The model and effort are unchanged; only the provider moved. |
-| reviewer | GPT-6.3 Astra on OpenCode, `high` | Stronger published coding rows than SWE-2.1, and a different model family from the implementer, which avoids shared blind spots. |
-| scout | SWE-2.1 on OpenCode, `medium` | Published coding rows above Haiku's. The user judged `low` too weak, and recon and gate runs do not need the implementer's effort. |
+| implementer | SWE-2.1 on OpenCode, `xhigh` | Its highest permitted effort, 11.3 points above `medium` on FrontierCode. The model and effort are unchanged; only the provider moved. |
+| reviewer | GPT-6.3 Astra on OpenCode, `high` | Scores 1.9 points above the implementer on FrontierCode, and is a different model family, which reduces shared blind spots. |
+| scout | SWE-2.1 on OpenCode, `medium` | Scores 3.2 points above the previous Haiku target on FrontierCode, at a higher list cost. `low` drops 9.4 points, and the user judged it too weak. Recon and gate runs do not need the implementer's effort. |
 
 ## Access and cost constraints
 
