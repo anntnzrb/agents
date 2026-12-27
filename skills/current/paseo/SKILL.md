@@ -31,7 +31,7 @@ Background workspaces remain durable but are hidden from default lists and the s
 ## Choose settings before delegating
 
 1. List agent profiles with `list_profiles`, or `paseo daemon config get daemon.agentProfiles --json` from the CLI, and read every profile's notes. When `list_profiles` returns a `usage` map, match it through each profile's `usageReportIds` and weigh quota, balance, reset time, and staleness. Pick a profile the user named, else the one whose notes best fit the work.
-2. Materialize it: `provider/model` into the provider value, mode, thinking option, and features into the launch settings. There is no profile parameter.
+2. Materialize it: `provider/model` into the provider value; `modeId`, `thinkingOptionId`, and `systemPrompt` into the `create_agent` settings of the same name; and `options` into `settings.features`. Omit absent values. There is no profile parameter, and `paseo run` has no flag for `systemPrompt` or `options`.
 3. With no fitting profile, discover options with `paseo provider ls` and `paseo provider models <provider>`. Tell the user which fallback you chose.
 4. Prefer a different model family from your own for reviews and second opinions.
 
