@@ -14,6 +14,7 @@ Read `roles.toml` beside this file before the first delegation. Each role there 
 
 - Match each slice to the role whose `use_for` fits it. Never send a slice to a role whose `not_for` covers it.
 - Delegate only to the targets `roles.toml` lists. Never substitute another model without telling the user.
+- Before the first delegation in a thread, call `orchestrator_capabilities` with `search` set to the role's model. Confirm that the role's provider lists the model and reports `canRunChildTask: true`. Report a missing or disabled target to the user instead of dispatching to it.
 
 ## Stay non-blocking
 
@@ -103,9 +104,9 @@ Keep the first two lines in every brief. T3's orchestration instructions encoura
 }
 ```
 
-- Always pass `options`. A cross-provider target does not inherit options and falls back to the model's default effort, which can be lower.
+- Always pass `options`. A target on another provider or model does not inherit this thread's options. Without them, it uses the user's saved options for that model or the model's default effort, which can be lower.
 - Omit `isolation` for the shared default. Pass `"isolation": "worktree"` only under the separated-checkout rule above.
-- Pass only the option IDs `roles.toml` lists. The `opencode` driver accepts `variant` and `agent`; `reasoningEffort` and any other ID fail with `invalid_request`. An `opencode` child runs OpenCode's `build` agent, or `plan` in plan mode, regardless of `agent`.
+- Pass only the option IDs `roles.toml` lists. The `opencode` driver takes the effort as `variant`; an ID the model does not advertise, such as `reasoningEffort`, fails with `invalid_request`. An `opencode` child runs OpenCode's `build` agent, or `plan` in plan mode.
 - A child inherits this thread's runtime mode. Outside full access, an `opencode` child asks before shell and edit commands, and the request waits on the child thread for the user. When a child is stuck there, tell the user which `childThreadId` needs approval.
 - Use a distinct `clientRequestId` per slice and round. Reuse a `clientRequestId` only to retry the same call.
 - Keep each returned `taskId` and `childThreadId`.
@@ -135,7 +136,7 @@ A delegate's report is a claim. Always review the real diff and the verification
 4. When review finds an issue, fix it in the thread that owns the needed context. If the implementer owns it, send the finding and any unresolved objections to its `childThreadId` or in a new round with the original brief.
 5. Review each slice's diff as it arrives. When committing, commit dependent slices together at the end or run the commit tool once to split atomic commits.
 
-Infrastructure failures are not model failures and do not spend the retry in step 2. They include a driver crash or transport error, such as `Codex App Server transport operation ... failed`, and `provider_unavailable` or `model_unavailable`.
+Infrastructure failures are not model failures and do not spend the retry in step 2. They include a driver crash or transport error, and `provider_unavailable` or `model_unavailable`.
 
 - On a crash or transport error, check the diff, then re-dispatch once to the same target with the same brief and a new `clientRequestId`. If the failed run edited files, add the current diff to the brief.
 - On `provider_unavailable` or `model_unavailable`, follow the `orchestrator_capabilities` row under [Tools](#tools) instead of retrying.
@@ -154,12 +155,12 @@ Infrastructure failures are not model failures and do not spend the retry in ste
 | Stop a delegated thread's turn | `t3_thread_interrupt` |
 | Archive a finished delegated thread | `t3_thread_organize` (`action: "archive"`) |
 | Confirm the inherited checkout | `t3_worktree_status` |
-| Recover from `provider_unavailable` or `model_unavailable` | `orchestrator_capabilities` |
+| Confirm a role's target, or recover from `provider_unavailable` or `model_unavailable` | `orchestrator_capabilities` |
 | Register PR for thread | `link_pull_request` |
 | Passive PR wait on app wake | `watch_pull_request` |
 | Return thread to user inbox after PR wait | `unwatch_pull_request` |
 
-- `orchestrator_capabilities` returns a short default catalog; its `search` input replaces that list with matching model IDs and labels. Call it only after one of those errors, search for the role's provider or model, and report a missing target to the user.
+- `orchestrator_capabilities` returns a short default catalog; its `search` input replaces that list with matching model IDs and labels. After one of those errors, search again with `refresh: true`, and report a target that is still missing to the user.
 - Use `create_threads` only when the user asks for separate threads that share this checkout.
 - `t3_thread_fork` and `t3_thread_merge_back` are not delegation. Merge-back is lossy, and neither returns a `taskId`.
 - If the T3 tools are missing from the tool list, make one direct call to `orchestrator_capabilities`. If that fails, tell the user delegation is unavailable instead of doing the work as if delegated.
