@@ -51,9 +51,9 @@ Last checked on T3 0.1.18 for Windows on 2026-12-27. Recheck each fact against i
 
 ## Settled decisions
 
-The user settled decisions 1 to 11 on 2026-10-11 and 12 to 15 on 2026-10-15, amended 3, 4, 5, 6, 7, 8, and 15 on 2026-10-29, amended 3, 7, and 8 on 2026-11-18, amended 3 on 2026-12-03, and amended 3, 7, and 8 on 2026-12-27. A refresh MUST NOT silently reverse them. If evidence argues against one, report it and ask.
+The user settled decisions 1 to 11 on 2026-10-11 and 12 to 15 on 2026-10-15, amended 3, 4, 5, 6, 7, 8, and 15 on 2026-10-29, amended 3, 7, and 8 on 2026-11-18, amended 3 on 2026-12-03, and amended 1, 3, 7, and 8 on 2026-12-27. A refresh MUST NOT silently reverse them. If evidence argues against one, report it and ask.
 
-1. The orchestrator is the thread the user chats with: Claude Opus 5.5 at medium effort, the only effort the user has for Opus. It never appears in `roles.toml`.
+1. The orchestrator is the thread the user chats with. It can run any model at any effort, so this skill configures only the delegates and never names an orchestrator model. The orchestrator never appears in `roles.toml`.
 2. No role uses `max` effort.
 3. Every role runs on the `opencode` driver. The implementer and the scout run SWE-2.1, at `xhigh` and `medium` effort. The reviewer runs GPT-6.3 Astra at `high` effort, so a different model family reviews the implementer's work. The scout is the only delegated role an Anthropic model may serve.
 4. Three roles, ordered by importance: implementer, reviewer, scout. The scout does both read-only recon and gate runs. Both need the same model, driver, and options, so a separate runner role only added a routing decision. The orchestrator runs at most one quick targeted check itself and sends full suites and CI gates to the scout. The implementer runs only one targeted check. Escalation is one implementer retry, not a separate role. The retry uses `retry_options` when `roles.toml` defines them.
