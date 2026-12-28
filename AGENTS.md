@@ -34,12 +34,6 @@ Machine configuration owns long-running services and their updates. It can sched
 
 ## Git Contract
 
-Commits:
-- For harness-specific changes use `<harness>: ...`; for example `pi: configure fallback model`
-- For generic changes: `docs:`, `sync:`, `ci:`, `deps:`, `skills(<skill>):`, `tools(<tool>):`
+Use `<harness>:` for harness changes. Other prefixes are `docs:`, `sync:`, `ci:`, `deps:`, `skills(<skill>):`, and `tools(<tool>):`.
 
-Integration and publication:
-- Default to local integration into `main` and normal direct pushes after the relevant checks pass. Follow "Integrate and publish a change" in `docs/ci.md`.
-- Isolate parallel tasks on short `work/<8-lowercase-hex>` branches, with the suffix generated mechanically. Assign one owner to integrate the final target.
-- Preserve other work. Do not force-push, reset, discard changes, or mutate a shared checkout's branch or worktree state to integrate a task.
-- Use a pull request when requested or required by server rules; follow "Merge a pull request" in `docs/ci.md`. Never bypass server rules; report blockers.
+Follow [integration and publication](docs/ci.md#integrate-and-publish-a-change) for branch isolation, checks, and direct pushes to `main` by default. Use the [PR workflow](docs/ci.md#merge-a-pull-request) when requested or required. Report server blockers. Never bypass protections, force-push, reset, discard work, or change a shared checkout's branch or worktree state to integrate.
