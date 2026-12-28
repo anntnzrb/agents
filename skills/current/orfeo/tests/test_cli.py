@@ -52,6 +52,14 @@ def test_sort_without_tags_uses_the_file_name(tmp_path: Path) -> None:
     assert result.stdout.strip() == str(tmp_path / name / f"{name}.flac")
 
 
+def test_sort_uses_the_song_artist_on_a_compilation(tmp_path: Path) -> None:
+    """A soundtrack by various artists does not name the song."""
+    tags = {"title": "Song", "artist": "Artist", "album_artist": "Various Artists"}
+    song = make_song(tmp_path / "song.flac", tags=tags)
+    result = orfeo("sort", str(song), "--dry-run")
+    assert result.stdout.strip() == str(tmp_path / "artist-song" / "artist-song.flac")
+
+
 def test_sort_never_replaces_a_file(tmp_path: Path) -> None:
     """A second copy of a song stays where it is."""
     first = make_song(tmp_path / "a.flac")

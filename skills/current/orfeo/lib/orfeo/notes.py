@@ -10,7 +10,7 @@ import numpy as np
 from .audio import peak, read_audio
 from .errors import UsageError
 from .media import SAMPLE_RATE, ffmpeg, probe, read_tags
-from .naming import song_title
+from .naming import song_artist, song_title
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -237,7 +237,7 @@ def write_notes(root: Path, scratch: Path) -> list[Path]:
     if kind != "original":
         name = notes[0].name
         title = title.removesuffix(f" ({name})").removesuffix(f" [{name}]")
-    artist = tags.first("albumartist", "album_artist", "artist")
+    artist = song_artist(tags)
     data = {
         "format": 1,
         "title": title,

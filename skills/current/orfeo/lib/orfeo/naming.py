@@ -20,6 +20,7 @@ _RESERVED = re.compile(r"(?i)^(con|prn|aux|nul|com\d|lpt\d)$")
 _TRACK_NUMBER = re.compile(r"^\d{1,3}\s*[-.]\s+")
 _TIME = re.compile(r"^(?:(?:(\d+):)?([0-5]?\d):)?(\d+(?:\.\d+)?)$")
 _MINUTE = 60
+_COMPILATIONS = frozenset({"various artists", "various", "va"})
 
 
 def slug(text: str) -> str:
@@ -44,10 +45,18 @@ def song_title(tags: Tags, source: Path) -> str:
     return tags.first("title") or _TRACK_NUMBER.sub("", source.stem)
 
 
+def song_artist(tags: Tags) -> str:
+    """Return the album artist, or the song's artist on a compilation."""
+    artist = tags.first("albumartist", "album_artist", "artist")
+    if artist.casefold() in _COMPILATIONS:
+        return tags.first("artist")
+    return artist
+
+
 def song_name(tags: Tags, source: Path, title: str | None = None) -> str:
     """Return the file name of a song, such as `artist-title`."""
     title = title or song_title(tags, source)
-    artist = tags.first("albumartist", "album_artist", "artist")
+    artist = song_artist(tags)
     has_title = bool(tags.first("title"))
     return slug(f"{artist} {title}" if artist and has_title else title)
 
