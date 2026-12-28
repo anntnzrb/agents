@@ -48,6 +48,7 @@ const run = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem>): Promise<
 
 test("plans runtime, managed entries, hooks and skills", async () => {
   const env = fixture(["opencode", "pi", "omp"], true)
+  writeFileSync(path.join(env.paths.harnessesHome, "opencode/service.json"), "{}")
   mkdirSync(path.join(env.paths.harnessesHome, "pi", "agent"), { recursive: true })
   writeFileSync(path.join(env.paths.harnessesHome, "pi", "agent", "z"), "")
   const plan = await run(buildSyncPlan(env))

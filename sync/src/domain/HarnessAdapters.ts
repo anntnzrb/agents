@@ -172,6 +172,10 @@ export const HARNESS_ADAPTERS: readonly HarnessAdapter[] = [
         },
       }),
     },
+    // The opencode CLI writes these per-machine server settings, including a secret, into the managed file.
+    preserveJsonKeys: {
+      "service.json": ["password", "hostname", "port", "remote", "remoteAccepted", "cors", "env"],
+    },
     cliproxyTemplates: ["opencode.jsonc"],
     hooks: [{ kind: "ExtensionDeps", rootDir: "." }],
   },
