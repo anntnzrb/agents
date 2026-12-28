@@ -129,23 +129,31 @@ def follow(lines: Iterable[str], recipe: Recipe, progress: Progress) -> None:
         progress.update(label, fraction, work_s)
 
 
+def separator_command(
+    mix: Path, folder: Path, recipe: Recipe, models: Path
+) -> list[str]:
+    """Return the command that runs a recipe's models on a mix."""
+    script = SKILL_DIR / "scripts" / "separate.py"
+    command = ["uv", "run", "--script", str(script), str(mix), str(folder)]
+    command += ["--model-dir", str(models), "--model"]
+    command += [f"{model.name}={model.sha256}" for model in recipe.models]
+    return [*command, "--layers"] if recipe.layers else command
+
+
 def run_separator(
     mix: Path, folder: Path, recipe: Recipe, progress: Progress
 ) -> dict[str, Path]:
     """Run the models in their own environment and return the stem files."""
-    script = SKILL_DIR / "scripts" / "separate.py"
-    models = [f"{model.name}={model.sha256}" for model in recipe.models]
-    command = ["uv", "run", "--script", str(script), str(mix), str(folder)]
-    command += ["--model-dir", str(model_dir()), "--model", *models]
-    if recipe.layers:
-        command.append("--layers")
     progress.update("preparing the separator", 0)
+    # Low priority keeps the computer usable. The script lowers its own on POSIX.
+    priority = cast("int", getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
     try:
         process = subprocess.Popen(
-            command,
+            separator_command(mix, folder, recipe, model_dir()),
             stdout=subprocess.PIPE,
             encoding="utf-8",
             env={**os.environ, "PYTHONWARNINGS": "ignore"},
+            creationflags=priority,
         )
     except FileNotFoundError as err:
         raise MissingToolError("uv is not on PATH") from err

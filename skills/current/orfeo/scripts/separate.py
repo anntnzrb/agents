@@ -29,6 +29,8 @@ import hashlib
 import importlib
 import json
 import logging
+import os
+import sys
 import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, cast
@@ -216,6 +218,8 @@ def main() -> int:
     _ = parser.add_argument("--model-dir", type=Path, required=True)
     _ = parser.add_argument("--layers", action="store_true")
     args = parser.parse_args(namespace=Arguments())
+    if sys.platform != "win32":
+        _ = os.nice(10)
     args.model_dir.mkdir(parents=True, exist_ok=True)
     mix = cast("Audio", sf.read(args.mix, dtype="float32", always_2d=True)[0])
 
