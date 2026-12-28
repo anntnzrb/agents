@@ -188,6 +188,7 @@ def read_tags(source: Path, scratch: Path) -> Tags:
     flac = source
     if source.suffix.lower() != ".flac":
         flac = scratch / "tags.flac"
+        flac.unlink(missing_ok=True)
         origin = "0:s:a:0" if source.suffix.lower() in _STREAM_TAG_SUFFIXES else "0"
         ffmpeg(
             *("-i", str(source), "-t", "0.1"),
