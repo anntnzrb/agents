@@ -52,3 +52,16 @@ Mean over all 16 clips:
 | --- | --- | --- | --- |
 | Revive V2 | 17.230 | 17.236 | 17.274 |
 | SW | 16.792 | 16.806 | not measured |
+
+## Inference speed
+
+Revive V2 on one 45 second clip, best of three runs:
+
+| Setting | Seconds | Difference from the default output |
+| --- | --- | --- |
+| Default, 32-bit | 31.4 | |
+| Native 16-bit, used by `split` | 23.0 | -71 dB |
+| Autocast | 23.8 | -73 dB |
+| Regional `torch.compile` | 33.9 | None |
+
+The scores above come from the 32-bit default. With 16-bit, the `best` recipe took 227 seconds for a 232 second song, including loading, while other work ran on the machine.

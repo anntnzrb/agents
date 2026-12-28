@@ -76,6 +76,7 @@ class SeparatorFactory(Protocol):
         model_file_dir: str,
         output_dir: str,
         normalization_threshold: float,
+        use_native_fp16: bool,
     ) -> Separator:
         """Create a separator."""
         ...
@@ -166,6 +167,8 @@ def separate(
         model_file_dir=str(models),
         output_dir=tempfile.gettempdir(),
         normalization_threshold=1.0,
+        # Faster on a GPU, with inaudible differences; ignored on a CPU.
+        use_native_fp16=True,
     )
     emit("loading", 0)
     _ = separator.download_model_files(name)
