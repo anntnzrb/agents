@@ -18,19 +18,13 @@ Wrappers, harness configuration, skills, and runtime adapters must consume insta
 
 Keep shared artifacts, prompts, examples, and defaults independent of this repository's layout and policies, including commit conventions. Respect the target project's conventions and explicit invocation context. Keep harness-specific behavior in its harness and instance settings in documented configuration files.
 
-- Documentation MUST NOT mirror configuration: no per-key tables, current values, or enabled/disabled lists that a config file already states. Point to the file instead.
-- Document only what the file cannot express: procedures, architecture, constraints and traps, deliberately unset keys, ownership, and validation rules. Put one key's rationale in a comment beside it when the consumer accepts comments.
+## Documentation
 
-For changes routed to `docs/`:
+Apply [Galeno's file and prose rules](skills/current/galeno/references/rules.md#decide-what-earns-a-place). Document current behavior and lasting constraints. Omit account and billing state. Keep incidents, temporary decisions, and change history in commits and pull requests.
 
-1. Read `docs/index.md` and every related page completely; follow their cross-references before editing.
-2. Update the relevant existing page in the same change. Create a new focused topic page only when no current page fits.
-3. Link new pages from `docs/index.md`.
-4. Separate procedures, explanation, and reference with clear headings. Use direct language, concrete paths, and copy-pasteable commands.
-5. Derive claims from the implementation and validated behavior. Never document guessed behavior, secrets, local credentials, or generated machine-specific values.
-6. Validate links, paths, platform claims, and commands. Run `git diff --check` and the relevant code checks before handoff.
+Link to configuration instead of copying values or listing enabled settings. Explain deliberate omissions and traps. Put a key's rationale beside it when the format supports comments.
 
-Documentation-only changes must still preserve navigation and factual accuracy. Do not generate filler pages, duplicate existing guidance, or cargo-cult documentation templates.
+For `docs/` changes, use the [index](docs/index.md) to find the affected pages. Follow links only as needed to verify the change. Update the existing page or link a new topic from the index if none fits. Verify links, paths, platform claims, and commands against the implementation. Keep secrets, local credentials, and machine-specific generated values out. Run `git diff --check` and the relevant code checks.
 
 ## Sync Contract
 
