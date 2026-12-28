@@ -48,6 +48,7 @@ When the user hands over new songs, or asks to process one from a downloads fold
 - Outputs are 24-bit FLAC files beside the source, or in `--out <folder>`. They carry the source tags and cover. A video also gets a copy with the instrumental as its soundtrack.
 - `split` stops before the work starts when an output exists. Ask before deleting an earlier result.
 - Start from the best source available. A lossy file limits every stem.
+- Without a supported GPU, `best` takes roughly 12 times the length of the song and `fast` 4 times. Tell the user before you start, and offer `fast`.
 - Run one `split` at a time. Parallel runs compete for the same GPU memory.
 
 ### Report progress
