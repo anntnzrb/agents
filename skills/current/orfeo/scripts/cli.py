@@ -19,6 +19,7 @@ from lib.orfeo.analysis import analyze
 from lib.orfeo.errors import OrfeoError, UsageError
 from lib.orfeo.mixing import Change, mix, parse_gain
 from lib.orfeo.naming import parse_time
+from lib.orfeo.notes import write_notes
 from lib.orfeo.progress import Progress, active_runs
 from lib.orfeo.sorting import sort_song
 from lib.orfeo.splitting import load_recipes, split
@@ -75,6 +76,9 @@ def build_parser() -> argparse.ArgumentParser:
     _ = item.add_argument("--end", help="Change only up to here; default: the end")
     _ = item.add_argument("--out", type=Path, help="Folder; default: above the layers")
 
+    item = commands.add_parser("notes", help="Rewrite README.md and metadata.json")
+    _ = item.add_argument("folder", type=Path, help="Song folder")
+
     _ = commands.add_parser("status", help="Print the progress of running splits")
 
     item = commands.add_parser("trim", help="Cut a time range")
@@ -99,30 +103,45 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def run_split(args: Arguments, scratch: Path) -> None:
+    """Split one file and refresh the notes of its song folder."""
+    recipes = load_recipes()
+    if args.recipe not in recipes:
+        names = ", ".join(recipes)
+        raise UsageError(f"unknown recipe {args.recipe!r}; use {names}")
+    recipe = recipes[args.recipe]
+    with Progress(args.file.resolve(), recipe.name) as progress:
+        written = split(args.file, scratch, recipe, progress, out=args.out)
+    for path in [*written, *write_notes(written[0].parents[1], scratch)]:
+        print(path)
+
+
+def run_mix(args: Arguments, scratch: Path, start: float, end: float | None) -> None:
+    """Mix one version and refresh the notes of its song folder."""
+    change = Change(
+        without=tuple(name.lower() for name in args.without),
+        only=tuple(name.lower() for name in args.only),
+        gains=tuple(parse_gain(item) for item in args.gain),
+        start=start,
+        end=end,
+    )
+    target = mix(args.folder, scratch, change, out=args.out)
+    for path in [target, *write_notes(target.parents[1], scratch)]:
+        print(path)
+
+
 def run(args: Arguments, scratch: Path) -> None:
     """Run one command and print its result."""
     start = parse_time(args.start) if args.start else 0.0
     end = parse_time(args.end) if args.end else None
     match args.command:
         case "split":
-            recipes = load_recipes()
-            if args.recipe not in recipes:
-                names = ", ".join(recipes)
-                raise UsageError(f"unknown recipe {args.recipe!r}; use {names}")
-            recipe = recipes[args.recipe]
-            with Progress(args.file.resolve(), recipe.name) as progress:
-                written = split(args.file, scratch, recipe, progress, out=args.out)
-            for path in written:
-                print(path)
+            run_split(args, scratch)
         case "mix":
-            change = Change(
-                without=tuple(name.lower() for name in args.without),
-                only=tuple(name.lower() for name in args.only),
-                gains=tuple(parse_gain(item) for item in args.gain),
-                start=start,
-                end=end,
-            )
-            print(mix(args.folder, scratch, change, out=args.out))
+            run_mix(args, scratch, start, end)
+        case "notes":
+            for path in write_notes(args.folder.resolve(), scratch):
+                print(path)
         case "status":
             print(json.dumps(active_runs(), ensure_ascii=False, indent=2))
         case "trim":

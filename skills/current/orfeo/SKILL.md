@@ -8,7 +8,7 @@ metadata:
 
 # Orfeo
 
-Process local music and video files: `sort`, `split`, `mix`, `trim`, `analyze`. To download from YouTube, use the `youtube` skill first.
+Process local music and video files: `sort`, `split`, `mix`, `notes`, `trim`, `analyze`. To download from YouTube, use the `youtube` skill first.
 
 ## Public entrypoint
 
@@ -27,6 +27,7 @@ split song.flac
 split video.mp4 --recipe fast
 split song.flac --recipe layers
 mix "Artist - Song/Layers" --without drums
+notes "Artist - Song"
 trim clip.mp4 --start 1:05 --end 1:32.5
 analyze song.flac
 status
@@ -38,6 +39,23 @@ When the user hands over new songs, or asks to process one from a downloads fold
 
 - Sort only the songs that the request covers. Use `--dry-run` first when the tags look wrong or there are many files.
 - Without a title tag, the name comes from the file name. Fix wrong tags before sorting.
+
+## Song folder
+
+Everything about one song stays in its own folder. Run only what the user asked for; each command adds its files and rewrites the notes.
+
+```text
+Artist - Title/
+  README.md            for the user: what to play and where the sound is
+  metadata.json        for you: levels, sound ranges, and models of every file
+  Artist - Title.flac  the original
+  Versions/            instrumental, a cappella, and mixes
+  Layers/              one file per layer
+```
+
+- Read `metadata.json` before you answer questions about a file or choose layers. `sound_s` lists the ranges with sound, and `loudest_s` is the best place to start listening.
+- A layer that is silent for minutes can still hold a short part. Never call it empty or delete it without checking `sound_s`.
+- After you move, rename, or delete a file there, run `notes <song folder>`.
 
 ## Split
 
