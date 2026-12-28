@@ -1,7 +1,7 @@
 """Test the split pipeline with a stand-in for the models."""
 
 import json
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 import pytest
@@ -12,7 +12,7 @@ from lib.orfeo.media import open_flac
 from lib.orfeo.progress import Progress, active_runs
 from lib.orfeo.splitting import Model, Recipe, follow, load_recipes, split
 
-from .helpers import codecs, ffmpeg, make_song, make_video, seconds
+from .helpers import codecs, ffmpeg, make_song, make_video, probe, seconds
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -61,8 +61,8 @@ def run(song: Path, scratch: Path, recipe: Recipe = BEST) -> list[Path]:
         return split(song, scratch, recipe, progress, separate=separate)
 
 
-def test_stems_add_up_and_keep_the_metadata(tmp_path: Path, scratch: Path) -> None:
-    """Both stems share one gain and carry the source tags and cover."""
+def test_songs_are_m4a_with_the_metadata(tmp_path: Path, scratch: Path) -> None:
+    """Both songs carry the source tags and cover, and their share of the mix."""
     plain = make_song(tmp_path / "plain.flac")
     cover = tmp_path / "cover.png"
     ffmpeg("-f", "lavfi", "-i", "color=red:size=32x32", "-frames:v", "1", str(cover))
@@ -119,7 +119,7 @@ def test_video_also_gets_an_instrumental_copy(tmp_path: Path, scratch: Path) -> 
 def test_existing_output_stops_the_run_first(tmp_path: Path, scratch: Path) -> None:
     """Nothing is separated or replaced when an output exists."""
     song = make_song(tmp_path / "song.flac")
-    taken = tmp_path / "Artist - Song (Instrumental).flac"
+    taken = tmp_path / "Artist - Song (Instrumental).m4a"
     _ = taken.write_bytes(b"mine")
     with pytest.raises(UsageError, match="already exists"):
         _ = run(song, scratch)

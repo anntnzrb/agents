@@ -48,6 +48,8 @@ Both use other implementations of the same models, so compare their output with 
 - `split` averages waveforms. Across 1,307 tested configurations, nothing beat a plain average.
 - `OVERLAP` in `scripts/separate.py` is 1.5 for every recipe. Higher values multiplied the run time for under 0.05 dB, and lower ones cost single songs up to 0.14 dB.
 - One model runs at a time. A single model keeps the GPU at 100%, and a second one mostly adds memory use.
+- Processing stays in 32-bit float. Songs are written as AAC at 256 kbit/s because it plays on most devices. Layers are written as 16-bit FLAC because they are mixed again. For one 184 second song, nine 24-bit files took 167 MB and the same files in 16-bit took 79 MB.
+- Songs peak at 1 dB below full scale, because AAC can overshoot.
 - Orfeo uses local models only. Hosted ensembles score higher but need an upload.
 - Derived files drop the ISRC and streaming IDs, because those identify the original recording.
 - Titles follow the Apple Music Style Guide: `Instrumental` and `A Cappella`, the first extra in parentheses and further ones in brackets.

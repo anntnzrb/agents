@@ -10,8 +10,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 import numpy as np
-import soundfile as sf  # pyright: ignore[reportMissingTypeStubs]
 
+from .audio import peak, read_audio, write_audio, write_layer, write_song
 from .errors import MissingToolError, OrfeoError, UsageError
 from .media import (
     SAMPLE_RATE,
@@ -21,24 +21,25 @@ from .media import (
     publish,
     read_tags,
     require_file,
-    write_tags,
 )
+from .mixing import SONG_PEAK
 from .naming import safe_name, song_name, song_title, version_title
 from .progress import Progress, cache_dir
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
 
-    from numpy.typing import NDArray
+    from .audio import Audio
 
-    type Audio = NDArray[np.float32]
     type Separate = Callable[[Path, Path, Recipe, Progress], dict[str, Path]]
 
 SKILL_DIR = Path(__file__).resolve().parents[2]
 # Models see peaks of 0.5, so that no stem clips inside the separator.
 _MODEL_PEAK = 0.5
-_OUTPUT_PEAK = 0.99
+_LAYER_PEAK = 0.99
 _SILENCE = 1e-6
+# A layer that never gets within 60 dB of the loudest sample is empty.
+_EMPTY_LAYER = _MODEL_PEAK / 1000
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -167,18 +168,6 @@ def run_separator(
     return {path.stem: path for path in sorted(folder.glob("*.wav"))}
 
 
-def _read(path: Path) -> Audio:
-    # soundfile leaves the array type partly unknown.
-    return cast(
-        "Audio",
-        sf.read(path, dtype="float32", always_2d=True)[0],
-    )
-
-
-def _write(path: Path, audio: Audio, subtype: str) -> None:
-    sf.write(path, audio, SAMPLE_RATE, subtype=subtype)
-
-
 def _decode(source: Path, target: Path, *, video: bool) -> Audio:
     """Decode the first audio stream as 44.1 kHz stereo float."""
     # Pad a late audio track, so that stems stay in sync with the picture.
@@ -187,11 +176,11 @@ def _decode(source: Path, target: Path, *, video: bool) -> Audio:
         *("-i", str(source), "-map", "0:a:0", *sync),
         *("-ar", str(SAMPLE_RATE), "-ac", "2", "-c:a", "pcm_f32le", str(target)),
     )
-    return _read(target)
+    return read_audio(target)
 
 
 def _stems(mix: Audio, files: dict[str, Path], recipe: Recipe) -> list[Stem]:
-    audio = {name: _read(path) for name, path in files.items()}
+    audio = {name: read_audio(path) for name, path in files.items()}
     expected = {"instrumental"} if not recipe.layers else {"vocals", "drums", "bass"}
     if not expected <= audio.keys():
         raise OrfeoError(f"separator returned {sorted(audio)}, expected {expected}")
@@ -226,22 +215,25 @@ def split(  # noqa: PLR0913 - one linear pipeline
     out: Path | None = None,
     separate: Separate = run_separator,
 ) -> list[Path]:
-    """Write one tagged FLAC per stem, plus an instrumental copy of a video.
+    """Write one tagged file per stem, plus an instrumental copy of a video.
 
-    All stems share one gain, so their sum is a scaled copy of the source.
+    Songs become M4A files. Layers become FLAC files in their own folder, and
+    empty ones are left out. All stems share one gain, so their sum is a scaled
+    copy of the source.
     """
     source = require_file(path)
     facts = probe(source)
     tags = read_tags(source, scratch)
     title = song_title(tags, source)
-    folder = out or source.parent
+    folder = out or (source.parent / "Layers" if recipe.layers else source.parent)
+    extension = ".flac" if recipe.layers else ".m4a"
 
     def target(version: str, suffix: str) -> Path:
         name = song_name(tags, source, version_title(title, version))
         return folder / f"{name}{suffix}"
 
     planned = [] if recipe.layers else ["Instrumental", "A Cappella"]
-    outputs = [target(version, ".flac") for version in planned]
+    outputs = [target(version, extension) for version in planned]
     if facts.has_video and not recipe.layers:
         outputs.append(target("Instrumental", source.suffix.lower()))
     if taken := [str(item) for item in outputs if item.exists()]:
@@ -249,11 +241,11 @@ def split(  # noqa: PLR0913 - one linear pipeline
 
     progress.update("decoding", 0)
     mix = _decode(source, scratch / "decoded.wav", video=facts.has_video)
-    peak = float(cast("float", np.max(np.abs(mix), initial=0.0)))
-    if peak < _SILENCE:
+    loudest = peak(mix)
+    if loudest < _SILENCE:
         raise UsageError(f"the audio is silent: {source}")
-    mix *= _MODEL_PEAK / peak
-    _write(scratch / "mix.wav", mix, "FLOAT")
+    mix *= _MODEL_PEAK / loudest
+    write_audio(scratch / "mix.wav", mix, "FLOAT")
     stem_dir = scratch / "stems"
     stem_dir.mkdir()
     stems = _stems(
@@ -261,15 +253,17 @@ def split(  # noqa: PLR0913 - one linear pipeline
     )
 
     progress.update("writing files", 1)
-    loudest = max(float(cast("float", np.max(np.abs(stem.audio)))) for stem in stems)
-    gain = _OUTPUT_PEAK / max(loudest, _MODEL_PEAK)
+    if recipe.layers:
+        stems = [stem for stem in stems if peak(stem.audio) >= _EMPTY_LAYER]
+    loudest = max(peak(stem.audio) for stem in stems)
+    gain = (_LAYER_PEAK if recipe.layers else SONG_PEAK) / max(loudest, _MODEL_PEAK)
+    write = write_layer if recipe.layers else write_song
     origin = tags.first("isrc")
     models = ", ".join(model.name for model in recipe.models)
     comment = f"Unofficial AI separation{f' of ISRC {origin}' if origin else ''}"
     written: list[Path] = []
     for stem in stems:
-        work = scratch / f"{safe_name(stem.version)}.flac"
-        _write(work, stem.audio * np.float32(gain), "PCM_24")
+        work = scratch / f"{safe_name(stem.version)}{extension}"
         changes = {
             "TITLE": version_title(title, stem.version),
             "VERSION": stem.version,
@@ -277,14 +271,15 @@ def split(  # noqa: PLR0913 - one linear pipeline
         }
         if stem.version != "A Cappella" and tags.first("itunesadvisory"):
             changes["ITUNESADVISORY"] = "1" if stem.version == "Vocals" else "0"
-        write_tags(work, tags, changes)
-        written.append(publish(work, target(stem.version, ".flac")))
+        write(work, stem.audio * np.float32(gain), tags, changes)
+        written.append(publish(work, target(stem.version, extension)))
 
     if facts.has_video and not recipe.layers:
         suffix = source.suffix.lower()
         work = scratch / f"video{suffix}"
         ffmpeg(
-            *("-i", str(source), "-i", str(written[0])),
+            # The lossless master, so that the soundtrack is encoded only once.
+            *("-i", str(source), "-i", str(scratch / "Instrumental.flac")),
             *("-map", "0:V:0", "-map", "1:a:0", "-map_metadata", "0"),
             *("-c:v", "copy", *_video_audio_codec(suffix), str(work)),
         )
