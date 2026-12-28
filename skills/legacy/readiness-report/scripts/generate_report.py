@@ -95,7 +95,6 @@ def generate_markdown_report(data: dict) -> str:
 
     lines = []
 
-    # Header
     lines.append(f"# Agent Readiness Report: {repo_name}")
     lines.append("")
     lines.append(f"**Languages**: {', '.join(languages)}  ")
@@ -107,7 +106,6 @@ def generate_markdown_report(data: dict) -> str:
         lines.append("**Achieved Level**: **Not yet L1** (need 80% at L1)")
     lines.append("")
 
-    # Level Progress
     lines.append("## Level Progress")
     lines.append("")
     lines.append("| Level | Score | Status |")
@@ -123,11 +121,9 @@ def generate_markdown_report(data: dict) -> str:
         lines.append(f"| L{level} | {score:.0f}% | {status} |")
     lines.append("")
 
-    # Summary
     lines.append("## Summary")
     lines.append("")
 
-    # Strengths
     strengths = get_top_strengths(data)
     if strengths:
         lines.append("### Strengths")
@@ -140,7 +136,6 @@ def generate_markdown_report(data: dict) -> str:
                 lines.append(f"- **{pillar_name}** ({pct}%)")
         lines.append("")
 
-    # Opportunities
     opportunities = get_top_opportunities(data)
     if opportunities:
         lines.append("### Priority Improvements")
@@ -151,7 +146,6 @@ def generate_markdown_report(data: dict) -> str:
             lines.append(f"| `{crit_id}` | {reason} | {pillar} |")
         lines.append("")
 
-    # Detailed Results
     lines.append("## Detailed Results")
     lines.append("")
 
@@ -182,7 +176,6 @@ def generate_markdown_report(data: dict) -> str:
 
         lines.append("")
 
-    # Recommendations
     lines.append("## Recommended Next Steps")
     lines.append("")
 
@@ -227,7 +220,6 @@ def generate_brief_report(data: dict) -> str:
     lines.append(f"**{level_str}** | {pass_rate}% ({total_passed}/{total})")
     lines.append("")
 
-    # Quick level summary
     for level in range(1, 6):
         score = data["level_scores"].get(str(level), data["level_scores"].get(level, 0))
         bar = "█" * int(score / 10) + "░" * (10 - int(score / 10))
@@ -236,7 +228,6 @@ def generate_brief_report(data: dict) -> str:
 
     lines.append("")
 
-    # Top opportunities
     opps = get_top_opportunities(data, 3)
     if opps:
         lines.append("**Quick Wins:**")
@@ -267,7 +258,6 @@ def main():
 
     args = parser.parse_args()
 
-    # Load analysis
     analysis_path = Path(args.analysis_file)
     if not analysis_path.exists():
         print(f"❌ Analysis file not found: {args.analysis_file}")
@@ -278,7 +268,6 @@ def main():
 
     data = json.loads(analysis_path.read_text())
 
-    # Generate report
     if args.format == "markdown":
         report = generate_markdown_report(data)
     elif args.format == "brief":
@@ -286,7 +275,6 @@ def main():
     else:  # json
         report = json.dumps(data, indent=2)
 
-    # Output
     if args.output:
         Path(args.output).write_text(report)
         print(f"✅ Report saved to: {args.output}")

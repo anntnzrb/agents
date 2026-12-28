@@ -93,7 +93,6 @@ class RepoAnalyzer:
                     return True
                 continue
 
-            # Handle glob patterns
             if "*" in pattern:
                 matches = list(self.repo_path.glob(pattern))
                 exists = len(matches) > 0
@@ -155,7 +154,6 @@ class RepoAnalyzer:
 
     def _detect_repo_type(self):
         """Detect repository type for criterion skipping."""
-        # Check for library indicators
         if self._file_exists("setup.py", "setup.cfg") and not self._file_exists(
             "Dockerfile",
         ):
@@ -174,14 +172,12 @@ class RepoAnalyzer:
                     self.result.repo_type = "library"
                     return
 
-        # Check for CLI tool
         if self._file_exists("**/cli.py", "**/main.py", "**/cmd/**"):
             readme = self._read_file("README.md") or ""
             if any(x in readme.lower() for x in ["command line", "cli", "usage:"]):
                 self.result.repo_type = "cli"
                 return
 
-        # Check for database project
         if (
             "database" in self.result.repo_name.lower()
             or "db" in self.result.repo_name.lower()
@@ -189,7 +185,6 @@ class RepoAnalyzer:
             self.result.repo_type = "database"
             return
 
-        # Check for monorepo
         if self._file_exists(
             "packages/*",
             "apps/*",
@@ -269,7 +264,6 @@ class RepoAnalyzer:
             if criterion_id in ["monorepo_tooling", "version_drift_detection"]:
                 return True, "Single-application repository, not a monorepo"
 
-        # Skip prerequisites
         if criterion_id == "devcontainer_runnable":
             if not self._file_exists(".devcontainer/devcontainer.json"):
                 return True, "No devcontainer to test (prerequisite failed)"
@@ -279,7 +273,6 @@ class RepoAnalyzer:
                 return True, "No AGENTS.md exists (prerequisite failed)"
 
         if criterion_id == "dead_feature_flag_detection":
-            # Check if feature flags exist first
             if not self._check_feature_flags():
                 return True, "No feature flag infrastructure (prerequisite failed)"
 
@@ -287,7 +280,6 @@ class RepoAnalyzer:
 
     def _check_feature_flags(self) -> bool:
         """Check if feature flag infrastructure exists."""
-        # Check for common feature flag services
         patterns = [
             "launchdarkly",
             "statsig",
@@ -376,7 +368,6 @@ class RepoAnalyzer:
         pillar = "Style & Validation"
         results = []
 
-        # L1: formatter
         formatter_found = self._file_exists(
             ".prettierrc",
             ".prettierrc.json",
@@ -406,7 +397,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L1: lint_config
         lint_found = self._file_exists(
             ".eslintrc",
             ".eslintrc.js",
@@ -433,7 +423,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L1: type_check
         type_check = False
         if "Go" in self.result.languages or "Rust" in self.result.languages:
             type_check = True  # Statically typed by default
@@ -452,7 +441,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L2: strict_typing
         strict_typing = False
         if "Go" in self.result.languages or "Rust" in self.result.languages:
             strict_typing = True
@@ -474,7 +462,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L2: pre_commit_hooks
         pre_commit = self._file_exists(
             ".pre-commit-config.yaml",
             ".pre-commit-config.yml",
@@ -493,7 +480,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L2: naming_consistency
         naming = False
         eslint = self._read_file(".eslintrc.json") or self._read_file(".eslintrc") or ""
         if "naming" in eslint.lower() or "@typescript-eslint/naming" in eslint:
@@ -516,7 +502,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L2: large_file_detection
         large_file = self._file_exists(".gitattributes", ".lfsconfig")
         if not large_file:
             pre_commit_cfg = self._read_file(".pre-commit-config.yaml") or ""
@@ -533,7 +518,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: code_modularization
         modular = self._file_exists(".importlinter", "nx.json", "BUILD.bazel", "BUILD")
         results.append(
             self._make_result(
@@ -547,7 +531,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: cyclomatic_complexity
         complexity = False
         for config in [".golangci.yml", ".golangci.yaml", "pyproject.toml"]:
             content = self._read_file(config) or ""
@@ -569,7 +552,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: dead_code_detection
         dead_code = False
         workflows = list(self.repo_path.glob(".github/workflows/*.yml")) + list(
             self.repo_path.glob(".github/workflows/*.yaml"),
@@ -591,7 +573,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: duplicate_code_detection
         duplicate = False
         for wf in workflows[:5]:
             content = wf.read_text(errors="ignore")
@@ -610,7 +591,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L4: tech_debt_tracking
         tech_debt = False
         for wf in workflows[:5]:
             content = wf.read_text(errors="ignore")
@@ -627,7 +607,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L4: n_plus_one_detection
         n_plus_one = False
         deps = (
             (self._read_file("requirements.txt") or "")
@@ -653,7 +632,6 @@ class RepoAnalyzer:
         pillar = "Build System"
         results = []
 
-        # L1: build_cmd_doc
         readme = self._read_file("README.md") or ""
         agents_md = self._read_file("AGENTS.md") or self._read_file("CLAUDE.md") or ""
         build_doc = any(
@@ -683,7 +661,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L1: deps_pinned
         lockfile = self._file_exists(
             "package-lock.json",
             "yarn.lock",
@@ -707,7 +684,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L1: vcs_cli_tools
         code, output = self._run_command(["gh", "auth", "status"])
         vcs_cli = code == 0
         if not vcs_cli:
@@ -723,8 +699,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L2: fast_ci_feedback
-        # Check for CI config existence as proxy
         ci_exists = self._file_exists(
             ".github/workflows/*.yml",
             ".github/workflows/*.yaml",
@@ -743,7 +717,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L2: single_command_setup
         single_cmd = any(
             x in (readme + agents_md).lower()
             for x in [
@@ -769,7 +742,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L2: release_automation
         release_auto = self._search_files(
             ".github/workflows/*.yml",
             r"(release|publish|deploy)",
@@ -800,7 +772,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: release_notes_automation
         release_notes = self._search_files(
             ".github/workflows/*.yml",
             r"(changelog|release.notes|latest.changes)",
@@ -817,7 +788,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: agentic_development
         code, output = self._run_command(["git", "log", "--oneline", "-50"])
         agentic = any(
             x in output.lower()
@@ -833,7 +803,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: automated_pr_review
         pr_review = self._file_exists("danger.js", "dangerfile.js", "dangerfile.ts")
         if not pr_review:
             workflows = list(self.repo_path.glob(".github/workflows/*.yml"))
@@ -854,7 +823,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: feature_flag_infrastructure
         feature_flags = self._check_feature_flags()
         results.append(
             self._make_result(
@@ -868,7 +836,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L4: build_performance_tracking
         build_perf = False
         if self._file_exists("turbo.json", "nx.json"):
             build_perf = True
@@ -904,7 +871,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L4: unused_dependencies_detection
         unused_deps = False
         workflows = list(self.repo_path.glob(".github/workflows/*.yml"))
         for wf in workflows[:5]:
@@ -924,7 +890,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L4: dead_feature_flag_detection
         dead_flags = False  # Requires feature flag infra first
         results.append(
             self._make_result(
@@ -938,7 +903,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L4: monorepo_tooling
         monorepo_tools = self._file_exists(
             "lerna.json",
             "nx.json",
@@ -957,7 +921,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L4: version_drift_detection
         version_drift = False  # Complex to detect
         results.append(
             self._make_result(
@@ -971,7 +934,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L5: progressive_rollout
         progressive = False
         for pattern in ["*.yml", "*.yaml"]:
             if self._search_files(
@@ -992,7 +954,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L5: rollback_automation
         rollback = False
         results.append(
             self._make_result(
@@ -1013,7 +974,6 @@ class RepoAnalyzer:
         pillar = "Testing"
         results = []
 
-        # L1: unit_tests_exist
         tests_exist = self._file_exists(
             "tests/**/*.py",
             "test/**/*.py",
@@ -1036,7 +996,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L1: unit_tests_runnable
         readme = self._read_file("README.md") or ""
         agents_md = self._read_file("AGENTS.md") or self._read_file("CLAUDE.md") or ""
         test_cmd = any(
@@ -1065,7 +1024,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L2: test_naming_conventions
         naming = False
         if self._file_exists("pyproject.toml"):
             content = self._read_file("pyproject.toml") or ""
@@ -1086,7 +1044,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L2: test_isolation
         isolation = False
         if self._file_exists("pyproject.toml"):
             content = self._read_file("pyproject.toml") or ""
@@ -1111,7 +1068,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: integration_tests_exist
         integration = self._file_exists(
             "tests/integration/**",
             "integration/**",
@@ -1132,7 +1088,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: test_coverage_thresholds
         coverage = False
         for wf in workflows[:5]:
             content = wf.read_text(errors="ignore")
@@ -1153,7 +1108,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L4: flaky_test_detection
         flaky = False
         for wf in workflows[:5]:
             content = wf.read_text(errors="ignore")
@@ -1174,7 +1128,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L4: test_performance_tracking
         test_perf = False
         for wf in workflows[:5]:
             content = wf.read_text(errors="ignore")
@@ -1200,7 +1153,6 @@ class RepoAnalyzer:
         pillar = "Documentation"
         results = []
 
-        # L1: readme
         readme = self._file_exists("README.md", "README.rst", "README.txt", "README")
         results.append(
             self._make_result(
@@ -1212,7 +1164,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L2: agents_md
         agents_md = self._file_exists("AGENTS.md", "CLAUDE.md")
         results.append(
             self._make_result(
@@ -1224,7 +1175,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L2: documentation_freshness
         freshness = False
         code, output = self._run_command(
             ["git", "log", "-1", "--format=%ci", "--", "README.md"],
@@ -1243,7 +1193,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: api_schema_docs
         api_docs = self._file_exists(
             "openapi.yaml",
             "openapi.json",
@@ -1266,7 +1215,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: automated_doc_generation
         doc_gen = self._search_files(
             ".github/workflows/*.yml",
             r"(docs|documentation|mkdocs|sphinx|typedoc)",
@@ -1283,7 +1231,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: service_flow_documented
         diagrams = self._file_exists(
             "**/*.mermaid",
             "**/*.puml",
@@ -1302,7 +1249,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: skills
         skills = self._file_exists(
             ".claude/skills/**",
             ".factory/skills/**",
@@ -1318,7 +1264,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L4: agents_md_validation
         agents_validation = False
         workflows = list(self.repo_path.glob(".github/workflows/*.yml"))
         for wf in workflows[:5]:
@@ -1345,7 +1290,6 @@ class RepoAnalyzer:
         pillar = "Dev Environment"
         results = []
 
-        # L2: env_template
         env_template = self._file_exists(".env.example", ".env.template", ".env.sample")
         if not env_template:
             readme = self._read_file("README.md") or ""
@@ -1363,7 +1307,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: devcontainer
         devcontainer = self._file_exists(".devcontainer/devcontainer.json")
         results.append(
             self._make_result(
@@ -1375,7 +1318,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: devcontainer_runnable
         devcontainer_valid = False
         if devcontainer:
             content = self._read_file(".devcontainer/devcontainer.json")
@@ -1393,7 +1335,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: database_schema
         db_schema = self._file_exists(
             "migrations/**",
             "db/migrations/**",
@@ -1414,7 +1355,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: local_services_setup
         local_services = self._file_exists(
             "docker-compose.yml",
             "docker-compose.yaml",
@@ -1440,7 +1380,6 @@ class RepoAnalyzer:
         pillar = "Debugging & Observability"
         results = []
 
-        # L2: structured_logging
         logging_found = False
         deps = (
             (self._read_file("package.json") or "")
@@ -1476,7 +1415,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L2: code_quality_metrics
         quality_metrics = self._search_files(
             ".github/workflows/*.yml",
             r"(coverage|sonar|quality)",
@@ -1493,7 +1431,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: error_tracking_contextualized
         error_tracking = any(
             x in deps.lower() for x in ["sentry", "bugsnag", "rollbar", "honeybadger"]
         )
@@ -1507,7 +1444,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: distributed_tracing
         tracing = any(
             x in deps.lower()
             for x in ["opentelemetry", "jaeger", "zipkin", "datadog", "x-request-id"]
@@ -1524,7 +1460,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: metrics_collection
         metrics = any(
             x in deps.lower()
             for x in ["prometheus", "datadog", "newrelic", "statsd", "cloudwatch"]
@@ -1539,7 +1474,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: health_checks
         health = (
             self._search_files("**/*.py", r"health|ready|alive")
             or self._search_files("**/*.ts", r"health|ready|alive")
@@ -1555,7 +1489,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L4: profiling_instrumentation
         profiling = any(
             x in deps.lower() for x in ["pyinstrument", "py-spy", "pprof", "clinic"]
         )
@@ -1569,7 +1502,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L4: alerting_configured
         alerting = self._file_exists(
             "**/alerts*.yml",
             "**/alertmanager*",
@@ -1585,7 +1517,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L4: deployment_observability
         deploy_obs = self._search_files(
             ".github/workflows/*.yml",
             r"(datadog|grafana|newrelic|deploy.*notify)",
@@ -1602,7 +1533,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L4: runbooks_documented
         runbooks = self._file_exists("runbooks/**", "docs/runbooks/**", "ops/**")
         results.append(
             self._make_result(
@@ -1614,7 +1544,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L5: circuit_breakers
         circuit = any(
             x in deps.lower()
             for x in ["opossum", "resilience4j", "hystrix", "cockatiel"]
@@ -1636,7 +1565,6 @@ class RepoAnalyzer:
         pillar = "Security"
         results = []
 
-        # L1: gitignore_comprehensive
         gitignore = self._file_exists(".gitignore")
         comprehensive = False
         if gitignore:
@@ -1657,7 +1585,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L2: secrets_management
         secrets_mgmt = False
         workflows = list(self.repo_path.glob(".github/workflows/*.yml"))
         for wf in workflows[:5]:
@@ -1675,7 +1602,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L2: codeowners
         codeowners = self._file_exists("CODEOWNERS", ".github/CODEOWNERS")
         results.append(
             self._make_result(
@@ -1687,7 +1613,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L2: branch_protection
         branch_rules = self._file_exists(
             ".github/branch-protection.yml",
             ".github/rulesets/**",
@@ -1704,7 +1629,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: dependency_update_automation
         dep_updates = self._file_exists(
             ".github/dependabot.yml",
             "renovate.json",
@@ -1722,7 +1646,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: log_scrubbing
         log_scrub = False
         deps = (self._read_file("package.json") or "") + (
             self._read_file("requirements.txt") or ""
@@ -1739,7 +1662,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: pii_handling
         pii = self._search_files(
             "**/*.py",
             r"(redact|sanitize|mask|pii)",
@@ -1754,7 +1676,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L4: automated_security_review
         security_scan = self._search_files(
             ".github/workflows/*.yml",
             r"(codeql|snyk|sonar|security)",
@@ -1771,7 +1692,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L4: secret_scanning
         secret_scan = self._search_files(
             ".github/workflows/*.yml",
             r"(gitleaks|trufflehog|secret)",
@@ -1786,7 +1706,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L5: dast_scanning
         dast = self._search_files(".github/workflows/*.yml", r"(zap|dast|owasp|burp)")
         results.append(
             self._make_result(
@@ -1798,7 +1717,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L5: privacy_compliance
         privacy = self._file_exists("PRIVACY.md", "docs/privacy/**", "gdpr/**")
         results.append(
             self._make_result(
@@ -1819,7 +1737,6 @@ class RepoAnalyzer:
         pillar = "Task Discovery"
         results = []
 
-        # L2: issue_templates
         issue_templates = self._file_exists(
             ".github/ISSUE_TEMPLATE/**",
             ".github/ISSUE_TEMPLATE.md",
@@ -1836,7 +1753,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L2: issue_labeling_system
         labels = False
         if issue_templates:
             templates = list(self.repo_path.glob(".github/ISSUE_TEMPLATE/*.md"))
@@ -1855,7 +1771,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L2: pr_templates
         pr_template = self._file_exists(
             ".github/pull_request_template.md",
             ".github/PULL_REQUEST_TEMPLATE.md",
@@ -1871,7 +1786,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L3: backlog_health
         backlog = self._file_exists("CONTRIBUTING.md", ".github/CONTRIBUTING.md")
         results.append(
             self._make_result(
@@ -1892,7 +1806,6 @@ class RepoAnalyzer:
         pillar = "Product & Analytics"
         results = []
 
-        # L5: error_to_insight_pipeline
         error_pipeline = False
         workflows = list(self.repo_path.glob(".github/workflows/*.yml"))
         for wf in workflows[:5]:
@@ -1910,7 +1823,6 @@ class RepoAnalyzer:
             + (self._read_file("go.mod") or "")
         )
         if "sentry" in deps.lower():
-            # Check for issue creation automation
             for wf in workflows[:5]:
                 content = wf.read_text(errors="ignore")
                 if "issue" in content.lower() and "sentry" in content.lower():
@@ -1928,7 +1840,6 @@ class RepoAnalyzer:
             ),
         )
 
-        # L5: product_analytics_instrumentation
         analytics = False
         if any(
             x in deps.lower()
