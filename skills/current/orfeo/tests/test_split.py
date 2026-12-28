@@ -26,7 +26,7 @@ BEST = Recipe(
         Model(name="b.ckpt", sha256="", cost=1),
     ),
 )
-LAYERS = Recipe(name="layers", models=BEST.models[:1], layers=True)
+WITH_EMPTY = Recipe(name="empty", models=BEST.models[:1], layers=True)
 
 
 def read(path: Path) -> NDArray[np.float64]:
@@ -42,6 +42,8 @@ def separate(
     shares = {"vocals": 0.5, "drums": 0.3, "bass": 0.2}
     if not recipe.layers:
         shares = {"instrumental": 0.6}
+    elif recipe is WITH_EMPTY:
+        shares["guitar"] = 1e-5
     for name, share in shares.items():
         sf.write(folder / f"{name}.wav", read(mix) * share, 44_100, subtype="FLOAT")
     return {name: folder / f"{name}.wav" for name in shares}
@@ -75,36 +77,46 @@ def test_songs_are_m4a_with_the_metadata(tmp_path: Path, scratch: Path) -> None:
     outputs = run(song, scratch)
 
     assert [path.name for path in outputs] == [
-        "Artist - Song (Instrumental).flac",
-        "Artist - Song (A Cappella).flac",
+        "Artist - Song (Instrumental).m4a",
+        "Artist - Song (A Cappella).m4a",
     ]
-    total = read(outputs[0]) + read(outputs[1])
-    source = read(song)
-    gain = float(np.sum(total * source) / np.sum(source * source))
-    assert np.max(np.abs(total - gain * source)) < 1e-5
+    peaks: list[float] = []
+    for output in outputs:
+        decoded = tmp_path / f"{output.stem}.wav"
+        ffmpeg("-i", str(output), "-map", "0:a", "-c:a", "pcm_f32le", str(decoded))
+        peaks.append(float(np.std(read(decoded))))
+    assert peaks[0] / peaks[1] == pytest.approx(0.6 / 0.4, rel=0.01)
 
-    tags = open_flac(outputs[0]).tags or []
-    lowered = {key.lower(): value for key, value in tags}
-    assert lowered["title"] == "Song (Instrumental)"
-    assert lowered["version"] == "Instrumental"
-    assert lowered["album"] == "Album"
-    assert lowered["itunesadvisory"] == "0"
-    assert "isrc" not in lowered
-    assert "UKELY1700052" in lowered["comment"]
-    pictures = [picture.data for picture in open_flac(song).pictures]
-    assert len(pictures) == 1
-    assert [picture.data for picture in open_flac(outputs[0]).pictures] == pictures
+    container = cast("dict[str, dict[str, str]]", probe(outputs[0])["format"])
+    tags = {key.lower(): value for key, value in container["tags"].items()}
+    assert tags["title"] == "Song (Instrumental)"
+    assert tags["album"] == "Album"
+    assert tags["track"] == "2"
+    assert tags["rating"] == "0"
+    assert "isrc" not in tags
+    assert "UKELY1700052" in tags["comment"]
+    assert codecs(outputs[0]) == ["aac", "png"]
     assert not active_runs()
 
 
-def test_layers_become_one_file_each(tmp_path: Path, scratch: Path) -> None:
-    """Every stem of the layers recipe gets its own version title."""
-    outputs = run(make_song(tmp_path / "song.flac"), scratch, LAYERS)
-    assert sorted(path.name for path in outputs) == [
-        "Artist - Song (Bass).flac",
-        "Artist - Song (Drums).flac",
-        "Artist - Song (Vocals).flac",
+def test_layers_add_up_and_skip_empty_ones(tmp_path: Path, scratch: Path) -> None:
+    """Layers are 16-bit files that sum to a scaled copy of the source."""
+    song = make_song(tmp_path / "song.flac")
+    outputs = run(song, scratch, WITH_EMPTY)
+    folder = tmp_path / "Layers"
+    assert sorted(outputs) == [
+        folder / "Artist - Song (Bass).flac",
+        folder / "Artist - Song (Drums).flac",
+        folder / "Artist - Song (Vocals).flac",
     ]
+    assert all(sf.info(path).subtype == "PCM_16" for path in outputs)
+    total = np.sum([read(path) for path in outputs], axis=0)
+    source = read(song)
+    gain = float(np.sum(total * source) / np.sum(source * source))
+    # Three files, each off by at most one and a half 16-bit steps.
+    assert np.max(np.abs(total - gain * source)) < 4.6 / 32768
+    tags = {key.lower(): value for key, value in open_flac(outputs[0]).tags or []}
+    assert tags["version"] in {"Bass", "Drums", "Vocals"}
 
 
 def test_video_also_gets_an_instrumental_copy(tmp_path: Path, scratch: Path) -> None:
