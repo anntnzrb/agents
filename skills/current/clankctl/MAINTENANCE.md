@@ -38,7 +38,7 @@ Every model fact for Devin was verified for SWE-2.1 on Devin CLI 3000.17.16. A n
 4. Read the new model's Cognition release post and the Devin models pages. Record what they say about effort levels, quota, and limits, with URLs.
 5. Write `references/devin-snapshot-<new date>.md` with the evidence. Mark every claim as verified, from a source, or inferred. Keep the old snapshot until the new one is complete, then delete it.
 6. Change `src/backends/devin/models.ts` and `src/backends/devin/gate.ts`: the family id, the allowed-model pattern, and the rate-limit patterns. Change `test/fakes/fake-devin.ts` to report the new values.
-7. Run a timed comparison: the same brief at each effort on a real task. Update the effort table and the default in `SKILL.md` from the results, not from the previous model's guidance.
+7. Run a timed comparison: the same brief at each effort on a real task. Update the effort table and the default in `SKILL.md` from the results, not from the previous model's guidance. Keep the table to two efforts, one for small work and one for everything else, unless the user changes that decision.
 8. Run the checks in [Verify the package](#verify-the-package), then a live run with `run`, `send`, `cancel`, and `wait` against the real CLI.
 
 ## Pi facts to re-verify

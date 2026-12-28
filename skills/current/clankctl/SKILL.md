@@ -60,7 +60,7 @@ wait <id>... [--all] [--timeout 600]              block until any (or all) finis
 result <id> [--json]                               last finished turn
 status [<id>...] | inspect <id> | watch [<id>...] --until-done | tail <id> --follow | logs <id> | stats
 send <id>... | --all | parent --prompt "<text>"    steer a running turn or start the next one
-set <id> --effort high | cancel <id>... | --all | retry <id> | close <id>... | --all | rm <id>... [--force]
+set <id> --effort xhigh | cancel <id>... | --all | retry <id> | close <id>... | --all | rm <id>... [--force]
 resume <id>... | --all | adopt <id>... | --all | messages --to parent --follow | doctor [--backend pi] [--full] | schema
 ```
 
@@ -108,15 +108,14 @@ Run `wait` or `watch --until-done` through your harness's background tool so you
 
 `--effort` accepts `low`, `medium`, `high`, `xhigh`, or `max` (default `xhigh`). A higher effort plans, explores, and verifies more, so it spends more turns and time. On `pi`, the effort also scales token cost, and Pi clamps it to what the model supports.
 
+Choose between two levels. Use another one only when the user asks for it.
+
 | Task | Effort |
 | --- | --- |
-| Lookups, file searches, listing call sites, running one command | `low` |
-| A change the brief fully specifies: named files, exact behavior, a test command | `medium` |
-| Exploration that traces code, summarizing logs, routine fixes | `high` |
-| Open-ended feature work, multi-file refactors, reviews, debugging | `xhigh` |
-| A task that failed at `xhigh`, or an unusually hard bug | `max` |
+| Lookups, searches, running commands, summarizing logs, and small changes the brief fully specifies: named files, exact behavior, a test command | `medium` |
+| Everything else, and any task whose complexity you cannot judge | `xhigh` |
 
-- When you cannot judge the complexity, use `xhigh`. Use `max` rarely; it over-explores simple work. Do not use `low` for code changes. A precise brief buys more speed than a lower effort.
+- When a worker's result is wrong, take over instead of relaunching the task. A precise brief buys more speed than a lower effort.
 - Watch for workers that run far longer than the task warrants: compare `age` in `status` with the task size and check that `last_tool` keeps changing. An agent can emit no events while it generates a long file write, so check the worker's directory before calling it stalled. Each steer makes the worker re-read its context, so do not steer a worker that is writing. Split a large build into workers that own separate files.
 
 ## States
