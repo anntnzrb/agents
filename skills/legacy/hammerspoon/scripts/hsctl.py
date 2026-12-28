@@ -28,8 +28,6 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-# ── cache ──────────────────────────────────────────────────────────────
-
 
 def _cache_root() -> Path:
     xdg = os.environ.get("XDG_CACHE_HOME")
@@ -78,8 +76,6 @@ def _is_cache_stale(url: str, ttl: int = 86400) -> bool:
         return True
     return (time.time() - meta.get("fetched_at", 0)) > ttl
 
-
-# ── HTTP helpers ────────────────────────────────────────────────────────
 
 
 def fetch_url(
@@ -131,8 +127,6 @@ def fetch_url(
         raise RuntimeError(f"Network error fetching {url}: {exc.reason}") from exc
 
 
-# ── output helpers ──────────────────────────────────────────────────────
-
 
 def _emit_json(data: dict, exit_ok: bool = True) -> int:
     data.setdefault("ok", exit_ok)
@@ -163,8 +157,6 @@ def _discover_tool(name: str, *extra_paths: str) -> str | None:
             return str(candidate)
     return None
 
-
-# ── runtime commands ────────────────────────────────────────────────────
 
 
 def _hs_binary() -> str | None:
@@ -487,8 +479,6 @@ def cmd_config(args: argparse.Namespace) -> int:
     return 0
 
 
-# ── docs commands ───────────────────────────────────────────────────────
-
 DOCS_BASE = "https://www.hammerspoon.org/docs/"
 DOCS_INDEX = f"{DOCS_BASE}index.html"
 
@@ -712,8 +702,6 @@ def cmd_docs_refresh(args: argparse.Namespace) -> int:
     return 0
 
 
-# ── source commands ─────────────────────────────────────────────────────
-
 SOURCE_URLS = {
     "hammerspoon": "https://raw.githubusercontent.com/Hammerspoon/hammerspoon/master/extensions/ipc/ipc.lua",
 }
@@ -872,8 +860,6 @@ def cmd_spoons_source(args: argparse.Namespace) -> int:
         print(f"\n... ({size - 2000} more bytes)")
     return 0
 
-
-# ── Lua quality commands ────────────────────────────────────────────────
 
 
 def cmd_lint(args: argparse.Namespace) -> int:
@@ -1070,8 +1056,6 @@ def cmd_lsp_config(args: argparse.Namespace) -> int:
     return 0
 
 
-# ── argument parser ─────────────────────────────────────────────────────
-
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -1080,7 +1064,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    # -- runtime --
     s = sub.add_parser("status", help="Hammerspoon runtime health check")
     s.add_argument("--json", action="store_true")
     s.set_defaults(func=cmd_status)
@@ -1127,7 +1110,6 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--json", action="store_true")
     s.set_defaults(func=cmd_config)
 
-    # -- docs --
     s = sub.add_parser("docs", help="documentation commands")
     docs_sub = s.add_subparsers(dest="docs_command", required=True)
 
@@ -1151,7 +1133,6 @@ def build_parser() -> argparse.ArgumentParser:
     sd.add_argument("--json", action="store_true")
     sd.set_defaults(func=cmd_docs_refresh)
 
-    # -- source --
     s = sub.add_parser("source", help="source code commands")
     src_sub = s.add_subparsers(dest="source_command", required=True)
 
@@ -1165,7 +1146,6 @@ def build_parser() -> argparse.ArgumentParser:
     ss.add_argument("--if-needed", action="store_true", dest="if_needed")
     ss.set_defaults(func=cmd_source_fetch)
 
-    # -- spoon search/source --
     s = sub.add_parser("spoon", help="search and view Spoon sources")
     spoon_sub = s.add_subparsers(dest="spoon_command", required=True)
 
@@ -1179,7 +1159,6 @@ def build_parser() -> argparse.ArgumentParser:
     sps.add_argument("--json", action="store_true")
     sps.set_defaults(func=cmd_spoons_source)
 
-    # -- lua quality --
     s = sub.add_parser("lint", help="lint Lua with luacheck")
     s.add_argument("path")
     s.add_argument("--json", action="store_true")
