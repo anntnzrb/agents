@@ -43,7 +43,7 @@ def trim(  # noqa: PLR0913 - keyword-only options of one command
             f"range {start:g}-{stop:g}s is outside 0-{facts.duration_s:g}s"
         )
     label = f"{time_label(start)}-{time_label(stop)}"
-    target = out or source.with_name(f"{source.stem} [{label}]{source.suffix}")
+    target = out or source.with_name(f"{source.stem}-{label}{source.suffix}")
     if target.exists():
         raise UsageError(f"already exists: {target}")
     suffix = target.suffix.lower()

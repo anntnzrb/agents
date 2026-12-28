@@ -73,7 +73,7 @@ def test_trim_audio_keeps_the_codec(
     song = make_song(tmp_path / name)
     result = orfeo("trim", str(song), "--start", "1", "--end", "0:02.5")
     assert result.returncode == 0, result.stderr
-    output = song.with_name(f"song [0m01s-0m02.5s]{song.suffix}")
+    output = song.with_name(f"song-0m01s-0m02.5s{song.suffix}")
     assert result.stdout.strip() == str(output)
     assert seconds(output) == pytest.approx(1.5, abs=tolerance)
     assert codecs(output) == codecs(song)
@@ -84,7 +84,7 @@ def test_trim_video_is_exact(tmp_path: Path) -> None:
     video = make_video(tmp_path / "clip.mp4")
     result = orfeo("trim", str(video), "--start", "1.2", "--end", "3.2")
     assert result.returncode == 0, result.stderr
-    output = tmp_path / "clip [0m01.2s-0m03.2s].mp4"
+    output = tmp_path / "clip-0m01.2s-0m03.2s.mp4"
     assert seconds(output) == pytest.approx(2.0, abs=0.05)
     assert codecs(output) == ["h264", "aac"]
 
