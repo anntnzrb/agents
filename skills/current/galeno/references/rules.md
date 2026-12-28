@@ -1,12 +1,8 @@
-# Rules for writing agent instructions
-
-Read this before writing or editing any text that steers an agent: a prompt, a global or project instruction file, a skill, a subagent definition, or a tool description.
-
-One text serves every model and harness. Do not write per-model variants, overlays, or "if you are model X" sections. When one model misreads a rule, reword the rule for all of them.
+# File purpose and agent instructions
 
 ## Contents
 
-- [Decide whether the text should exist](#decide-whether-the-text-should-exist)
+- [Decide what earns a place](#decide-what-earns-a-place)
 - [State the work](#state-the-work)
 - [Set limits](#set-limits)
 - [Word the rule](#word-the-rule)
@@ -14,15 +10,24 @@ One text serves every model and harness. Do not write per-model variants, overla
 - [Delegate](#delegate)
 - [Change instructions safely](#change-instructions-safely)
 
-## Decide whether the text should exist
+## Decide what earns a place
 
-- Keep a line only if removing it would change what an agent does. Delete what the agent can read from the code, a config file, a schema, or `--help`.
-- Prefer a type, lint, test, or hook over a sentence. Once a check enforces a rule and has failed on a real violation, delete the sentence.
-- Keep operational, security, and data-loss rules until an equivalent check exists and passes. Before deleting a line that looks redundant, read its `git blame`; it may record a past failure.
-- Keep facts an agent cannot infer: traps in this codebase, local conventions, approvals, and where things live.
+For any file, ask who or what uses it and what would fail or become harder without it. If an existing file already does the job, use it. Skip a new file that adds nothing. Do not add a paragraph explaining why the file exists.
+
+Before removing an existing file, check its history, callers, links, automatic discovery, packaging, and external obligations. A missing reference alone proves nothing. If its purpose is uncertain, keep it and report the uncertainty. For an authorized removal, update affected references and verify the consuming workflow.
+
+- **Prose.** Keep what helps a reader decide, act, verify a result, or avoid a mistake. Cut introductions that repeat the heading and summaries that repeat the steps.
+- **Duplication.** Give each fact one authoritative source. Link to it where needed. Delete a stale copy instead of updating it. Verify unique guidance before correcting it. Keep a warning at the point of risk when a link alone would be unsafe.
+- **Source comments.** Explain a non-obvious constraint, tradeoff, or failure the code prevents. Cut narration of obvious operations and banners that repeat nearby names. Preserve licenses, tool directives, generation markers, and public API contracts. Check that removing a comment leaves behavior intact.
 
 ## State the work
 
+Use one text across models and harnesses. Do not add model-specific variants or overlays. When one model misreads a rule, reword it for all of them.
+
+- Keep instructions that change what an agent does. Delete restatements of code, configuration, schemas, or `--help`.
+- Prefer a type, lint, test, or hook over a sentence. Once a check enforces a rule and has failed on a real violation, delete the sentence.
+- Keep operational, security, and data-loss rules until an equivalent check exists and passes. Before deleting a line that looks redundant, read its `git blame`; it may record a past failure.
+- Keep facts an agent cannot infer: traps in this codebase, local conventions, approvals, and where things live.
 - Give the goal, the limits, and how to tell that the work is finished. Give steps only when order, safety, or interoperability depends on them.
 - When the user's request is vague, have the agent derive the finish line from the request and project rules. Do not require the user to write one.
 - Ask for the narrowest real check that exercises the change, and for a plain statement when no check can run. Do not stack rituals such as rechecking every step or adding a reviewer to every action.

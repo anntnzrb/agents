@@ -1,6 +1,6 @@
 ---
 name: galeno
-description: "Use when writing, trimming, auditing, or testing agent instructions: prompts, AGENTS.md, CLAUDE.md, subagent definitions, or SKILL.md files."
+description: "Use when writing, testing, or trimming agent prompts, AGENTS.md, CLAUDE.md, or SKILL.md, or auditing files, docs, and source comments for duplication or noise."
 license: AGPL-3.0-or-later
 metadata:
   author: Anthropic
@@ -8,11 +8,15 @@ metadata:
 
 # Galeno
 
-Write, audit, test, and package the text that steers agents. One text serves every model and harness.
+For an audit, report findings without editing unless the user also asks for fixes. Cite the file or line, explain the consequence, and propose the smallest change.
 
 When the repository's `AGENTS.md` names a skill gate, such as `docs/skills.md`, follow it. Its location, licensing, metadata, validation, and review rules override the defaults here.
 
-## Any instruction text
+## Files, documentation, and source comments
+
+[Check what earns a place](references/rules.md#decide-what-earns-a-place) before creating any file and when reviewing existing files and passages. When editing, trim adjacent noise within the requested scope. Report unrelated findings separately.
+
+## Agent instructions
 
 1. Read `references/rules.md`.
 2. Read the text as the agent receives it, together with the other instructions loaded for the same decision. Find contradictions, duplicates, stale facts, and lines that change nothing.
@@ -20,9 +24,7 @@ When the repository's `AGENTS.md` names a skill gate, such as `docs/skills.md`, 
 4. Make the smallest edit that fixes the finding. Delete before adding.
 5. Test a change that alters behavior. Use `references/ablation.md` when you cannot predict the effect of a cut.
 
-To trim or optimize a file that already exists, such as `AGENTS.md`, follow `references/tune-existing.md`. The file path is enough to start.
-
-An audit request ends with findings: quote the line, say what it makes an agent do, and propose the edit. Apply the edits only when the request includes fixing them.
+To tune existing instructions, follow `references/tune-existing.md`. The file path is enough to start.
 
 ## Skills
 
@@ -60,8 +62,8 @@ Run `lint` and `quick-validate` after every skill change.
 
 | Need | Read | When |
 | --- | --- | --- |
-| Shared writing rules | `references/rules.md` | Before writing or editing any instruction text |
-| Trimming or optimizing an existing file | `references/tune-existing.md` | The request names a file to trim, optimize, or fix because agents ignore it |
+| File purpose and writing rules | `references/rules.md` | Creating files, auditing docs or comments, or writing agent instructions |
+| Tuning existing instructions | `references/tune-existing.md` | Trimming instructions or investigating why agents ignore them |
 | Lab sources, conflicts, and tradeoffs | `references/lab-guidance-snapshot-2026-12-23.md` | Checking why a rule exists or settling conflicting advice |
 | Control and ablation runs | `references/ablation.md` | Testing a cut or rewrite with an uncertain effect |
 | Intent, skill anatomy, and operational consistency | `references/authoring.md` | Creating a skill or changing what a skill makes an agent do |
