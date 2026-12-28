@@ -4,6 +4,7 @@
 - Check the gateway's `/models` before naming a subagent model. Keep `omitClaudeMd` on the Explore override to preserve the built-in's instruction isolation.
 - Tool search requires the gateway to pass through `tool_reference`. Check this if MCP calls fail.
 - Foreground commands starting with `sleep` time out instead of moving to the background. A `Monitor` command must exit on its own or T3 Code can stay in Working.
+- On Linux, `pgrep -f` can match the shell running a wait loop, so the loop never exits. The guard denies those loops on every platform, because the command may run over SSH. It allows bracket patterns and `pgrep -A`, which macOS lacks.
 - Match T3 Code hooks on `CLAUDE_CODE_ENTRYPOINT`. Setting it in `env` masks the host's value. Unrelated processes also inherit `T3CODE_HOME`.
 - Skip `resume` in `SessionStart`. T3 Code resumes after idle release, and the transcript already contains the skill.
 - Keep credentials, runtime state, and `~/.claude.json` outside this directory.
