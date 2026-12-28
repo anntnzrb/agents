@@ -37,13 +37,16 @@ import numpy as np
 import soundfile as sf  # pyright: ignore[reportMissingTypeStubs]
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Callable, Iterator, Sequence
 
     from numpy.typing import NDArray
 
     Audio = NDArray[np.float32]
 
 RATE = 44_100
+# Chunk length divided by step. The package allows only whole numbers, and 2 takes
+# a third longer without scoring better.
+OVERLAP = 1.5
 # Configuration files are not worth reporting, and their sizes can be wrong.
 _SMALL_DOWNLOAD = 10_000_000
 
@@ -80,6 +83,12 @@ class SeparatorFactory(Protocol):
     ) -> Separator:
         """Create a separator."""
         ...
+
+
+class Chunker(Protocol):
+    """The class that plans where audio-separator's chunks start."""
+
+    _roformer_chunk_starts: "Callable[[int, int, int], list[int]]"
 
 
 class Arguments(argparse.Namespace):
@@ -139,6 +148,16 @@ def emit(stage: str, done: float) -> None:
     )
 
 
+def set_overlap(chunker: type[Chunker]) -> None:
+    """Make the chunk planner use `OVERLAP` instead of the model's own step."""
+    plan = chunker._roformer_chunk_starts  # pyright: ignore[reportPrivateUsage]
+
+    def starts(length: int, size: int, _step: int) -> list[int]:
+        return plan(length, size, int(size / OVERLAP))
+
+    chunker._roformer_chunk_starts = staticmethod(starts)  # pyright: ignore[reportPrivateUsage]
+
+
 def verify(path: Path, checksum: str) -> None:
     """Refuse a checkpoint that differs from the reviewed one.
 
@@ -161,6 +180,7 @@ def separate(
     )
     vars(module)["tqdm"] = Meter
     vars(chunks)["tqdm"] = Meter
+    set_overlap(cast("type[Chunker]", vars(chunks)["MDXCSeparator"]))
     factory = cast("SeparatorFactory", vars(module)["Separator"])
     separator = factory(
         log_level=logging.ERROR,

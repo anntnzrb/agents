@@ -16,8 +16,8 @@ layers = true
 # cost is the relative run time, which weights the reported progress.
 [models."bs_roformer_vocals_revive_v2_unwa.ckpt"]
 sha256 = "58098850c882a7472dad39f99fb8040ce6eaafe671cfe9881d89aea276bbb5f5"
-cost = 208
+cost = 294
 
 [models."BS-Roformer-SW.ckpt"]
 sha256 = "24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e"
-cost = 78
+cost = 148

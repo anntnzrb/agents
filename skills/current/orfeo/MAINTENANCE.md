@@ -30,15 +30,24 @@ Recheck these facts of `audio-separator` 0.49.2. Orfeo depends on them, and noth
 | Fact | Used by | Check |
 | --- | --- | --- |
 | The chunk loop and the downloads call a module-level `tqdm` | `Meter` in `scripts/separate.py` | `split` prints percentages between 0 and 100 |
+| `MDXCSeparator._roformer_chunk_starts` plans the chunks from a length, a chunk size, and a step | `set_overlap` in `scripts/separate.py` | A 45 second clip takes 6 chunks with Revive V2 |
 | `separate_numpy` returns stems by name and keeps the sample count | `separate` in `scripts/separate.py` | A real `split` passes the length check |
 | `diffq` has no wheels for Python 3.14 | The separate Python 3.12 environment | `uv pip compile` for 3.14 on all three systems |
 
 When the last fact no longer holds, merge `scripts/separate.py` into the main environment.
 
+## Faster engines to test
+
+Both use other implementations of the same models, so compare their output with the current one before you switch.
+
+- [turbo-roformer](https://github.com/LoggeL/turbo-roformer/blob/main/docs/benchmarks.md) for computers without a GPU. Its author reports 3:05 instead of 20:32 for a 4:12 song on a processor with bf16 instructions.
+- [pymss](https://github.com/pymss-project/pymss/blob/main/docs/accelerators.md) for Apple Silicon, through MLX.
+
 ## Settled decisions
 
 - `split` averages waveforms. Across 1,307 tested configurations, nothing beat a plain average.
-- The model overlap stays at the value in `models.toml` or the model's own configuration. Higher overlap multiplied the run time for under 0.05 dB.
+- `OVERLAP` in `scripts/separate.py` is 1.5 for every recipe. Higher values multiplied the run time for under 0.05 dB, and lower ones cost single songs up to 0.14 dB.
+- One model runs at a time. A single model keeps the GPU at 100%, and a second one mostly adds memory use.
 - Orfeo uses local models only. Hosted ensembles score higher but need an upload.
 - Derived files drop the ISRC and streaming IDs, because those identify the original recording.
 - Titles follow the Apple Music Style Guide: `Instrumental` and `A Cappella`, the first extra in parentheses and further ones in brackets.

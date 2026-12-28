@@ -7,7 +7,7 @@ Evidence behind `models.toml`. `MAINTENANCE.md` has the procedure that replaces 
 - 16 songs of the MUSDB18-HQ test set, one 20 second clip each at the loudest vocals. Eight songs were used to choose, and eight stayed hidden until the end.
 - Score: signal-to-distortion ratio (SDR) of the instrumental in dB, higher is better. Vocal leak: remaining vocal energy in dB, lower is better.
 - NVIDIA GTX 1080 with 8 GB, `audio-separator` 0.49.2, PyTorch 2.14.1 with CUDA 12.6.
-- Limits: some models may have been trained on MUSDB songs. Vocal quality, layer quality, macOS, and CPU-only runs were not measured.
+- Limits: some models may have been trained on MUSDB songs. Vocal quality, layer quality, and speed on Apple Silicon were not measured.
 
 ## Single models, hidden songs
 
@@ -46,12 +46,21 @@ The four-model blend gains 0.08 dB over the pair for about three times the run t
 
 ## Overlap
 
-Mean over all 16 clips:
+Higher overlap, mean over the 16 clips of 20 seconds:
 
 | Model | Overlap 2 | Overlap 4 | Overlap 8 |
 | --- | --- | --- | --- |
 | Revive V2 | 17.230 | 17.236 | 17.274 |
 | SW | 16.792 | 16.806 | not measured |
+
+Lower overlap, mean over 45 second clips of the same songs, in 16-bit:
+
+| Overlap | `best` recipe | Largest loss on one song | Seconds for all clips |
+| --- | --- | --- | --- |
+| 2 | 17.81 | | 586 |
+| 1.5, used by `split` | 17.82 | 0.08 dB | 442 |
+| 1.25 | 17.79 | 0.14 dB | 380 |
+| 1.1 | 17.81 | 0.10 dB | 344 |
 
 ## Inference speed
 
@@ -64,4 +73,13 @@ Revive V2 on one 45 second clip, best of three runs:
 | Autocast | 23.8 | -73 dB |
 | Regional `torch.compile` | 33.9 | None |
 
-The scores above come from the 32-bit default. With 16-bit, the `best` recipe took 227 seconds for a 232 second song, including loading, while other work ran on the machine.
+SW gained nothing from 16-bit. Computing only its vocal stem saved about 4%.
+
+Complete `split` runs with 16-bit on the GPU and overlap 1.5, including loading:
+
+| Computer | Audio | `best` | `fast` |
+| --- | --- | --- | --- |
+| GTX 1080, Windows | 232 s | 147 s | 57 s |
+| Core i5-12400 without a GPU, NixOS in WSL | 20 s | 251 s | 86 s |
+
+The model scores above come from the 32-bit default at overlap 2.
