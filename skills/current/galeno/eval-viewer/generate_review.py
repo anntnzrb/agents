@@ -38,10 +38,8 @@ if TYPE_CHECKING:
     import socketserver
     from collections.abc import Callable
 
-# Files to exclude from output listings
 METADATA_FILES: Final[set[str]] = {"transcript.md", "user_notes.md", "metrics.json"}
 
-# Extensions we render as inline text
 TEXT_EXTENSIONS: Final[set[str]] = {
     ".txt",
     ".md",
@@ -71,10 +69,8 @@ TEXT_EXTENSIONS: Final[set[str]] = {
     ".toml",
 }
 
-# Extensions we render as inline images
 IMAGE_EXTENSIONS: Final[set[str]] = {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"}
 
-# MIME type overrides for common types
 MIME_OVERRIDES: Final[dict[str, str]] = {
     ".svg": "image/svg+xml",
     ".json": "application/json",
@@ -288,7 +284,6 @@ def embed_file(path: Path) -> dict[str, object]:
             "type": "xlsx",
             "data_b64": b64,
         }
-    # Binary / unknown - base64 download link
     try:
         raw = path.read_bytes()
         b64 = base64.b64encode(raw).decode("ascii")
@@ -361,7 +356,6 @@ def generate_html(
     template_path = Path(__file__).parent / "viewer.html"
     template = template_path.read_text(encoding="utf-8")
 
-    # Build previous_feedback and previous_outputs maps for the template
     previous_feedback: dict[str, str] = {}
     previous_outputs: dict[str, list[object]] = {}
     if previous:
@@ -388,11 +382,6 @@ def generate_html(
         "/*__EMBEDDED_DATA__*/",
         f"const EMBEDDED_DATA = {data_json};",
     )
-
-
-# ---------------------------------------------------------------------------
-# HTTP server (stdlib only, zero dependencies)
-# ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True, slots=True)

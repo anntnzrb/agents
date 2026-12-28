@@ -325,11 +325,9 @@ def load_run_results(benchmark_dir: Path) -> dict[str, list[RunResult]]:
     for eval_idx, eval_dir in enumerate(eval_dirs):
         eval_id = _read_eval_id(eval_dir, eval_idx)
 
-        # Discover config directories dynamically rather than hardcoding names
         for config_dir in sorted(eval_dir.iterdir()):
             if not config_dir.is_dir():
                 continue
-            # Skip non-config directories (inputs, outputs, etc.)
             if not list(config_dir.glob("run-*")):
                 continue
             config = config_dir.name
@@ -468,7 +466,6 @@ def generate_benchmark(
     results = load_run_results(benchmark_dir)
     run_summary = aggregate_results(results)
 
-    # Build runs array for benchmark.json
     runs: list[dict[str, object]] = []
     for config, config_runs in results.items():
         for result in config_runs:
@@ -492,7 +489,6 @@ def generate_benchmark(
                 },
             )
 
-    # Determine eval IDs from results
     eval_ids: list[str] = sorted(
         {str(r["eval_id"]) for config_runs in results.values() for r in config_runs}
     )
@@ -524,7 +520,6 @@ def generate_markdown(benchmark: BenchmarkData) -> str:
     metadata = benchmark["metadata"]
     run_summary = benchmark["run_summary"]
 
-    # Determine config names (excluding "delta")
     configs = [k for k in run_summary if k != "delta"]
     config_a = configs[0] if configs else "config_a"
     config_b = configs[1] if len(configs) >= _MIN_DELTA_CONFIGS else "config_b"
@@ -555,7 +550,6 @@ def generate_markdown(benchmark: BenchmarkData) -> str:
     delta_obj = run_summary.get("delta", {})
     delta: dict[str, object] = delta_obj if _is_str_dict(delta_obj) else {}
 
-    # Format pass rate
     a_pr_obj = a_summary.get("pass_rate")
     a_pr = a_pr_obj if _is_str_dict(a_pr_obj) else {}
     b_pr_obj = b_summary.get("pass_rate")
@@ -565,7 +559,6 @@ def generate_markdown(benchmark: BenchmarkData) -> str:
     pass_delta = str(delta.get("pass_rate", "-"))
     lines.append(f"| Pass Rate | {a_rate} | {b_rate} | {pass_delta} |")
 
-    # Format time
     a_time_obj = a_summary.get("time_seconds")
     a_time = a_time_obj if _is_str_dict(a_time_obj) else {}
     b_time_obj = b_summary.get("time_seconds")
@@ -579,7 +572,6 @@ def generate_markdown(benchmark: BenchmarkData) -> str:
     time_delta = str(delta.get("time_seconds", "-"))
     lines.append(f"| Time | {a_dur} | {b_dur} | {time_delta}s |")
 
-    # Format tokens
     a_tok_obj = a_summary.get("tokens")
     a_tokens = a_tok_obj if _is_str_dict(a_tok_obj) else {}
     b_tok_obj = b_summary.get("tokens")
@@ -595,7 +587,6 @@ def generate_markdown(benchmark: BenchmarkData) -> str:
     tok_delta = str(delta.get("tokens", "-"))
     lines.append(f"| Tokens | {a_tok} | {b_tok} | {tok_delta} |")
 
-    # Notes section
     if benchmark.get("notes"):
         lines.extend(["", "## Notes", ""])
         for note in benchmark["notes"]:
@@ -647,28 +638,23 @@ def main() -> None:
     skill_name = str(getattr(ns, "skill_name", ""))
     skill_path = str(getattr(ns, "skill_path", ""))
 
-    # Generate benchmark
     benchmark = generate_benchmark(benchmark_dir, skill_name, skill_path)
 
-    # Determine output paths
     out_arg = getattr(ns, "output", None)
     output_json: Path = (
         out_arg if isinstance(out_arg, Path) else (benchmark_dir / "benchmark.json")
     )
     output_md = output_json.with_suffix(".md")
 
-    # Write benchmark.json
     with output_json.open("w", encoding="utf-8") as f:
         json.dump(benchmark, f, indent=2)
     print(f"Generated: {output_json}")
 
-    # Write benchmark.md
     markdown = generate_markdown(benchmark)
     with output_md.open("w", encoding="utf-8") as f:
         _ = f.write(markdown)
     print(f"Generated: {output_md}")
 
-    # Print summary
     run_summary = benchmark["run_summary"]
     configs = [k for k in run_summary if k != "delta"]
     delta_obj = run_summary.get("delta")

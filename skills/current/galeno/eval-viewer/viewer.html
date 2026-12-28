@@ -48,7 +48,6 @@
         flex-direction: column;
       }
 
-      /* ---- Header ---- */
       .header {
         background: var(--header-bg);
         color: var(--header-text);
@@ -74,7 +73,6 @@
         text-align: right;
       }
 
-      /* ---- Main content ---- */
       .main {
         flex: 1;
         overflow-y: auto;
@@ -84,7 +82,6 @@
         gap: 1.25rem;
       }
 
-      /* ---- Sections ---- */
       .section {
         background: var(--surface);
         border: 1px solid var(--border);
@@ -106,7 +103,6 @@
         padding: 1rem;
       }
 
-      /* ---- Config badge ---- */
       .config-badge {
         display: inline-block;
         padding: 0.2rem 0.625rem;
@@ -128,14 +124,12 @@
         color: #f57f17;
       }
 
-      /* ---- Prompt ---- */
       .prompt-text {
         white-space: pre-wrap;
         font-size: 0.9375rem;
         line-height: 1.6;
       }
 
-      /* ---- Outputs ---- */
       .output-file {
         border: 1px solid var(--border);
         border-radius: var(--radius);
@@ -232,7 +226,6 @@
         text-align: center;
       }
 
-      /* ---- Feedback ---- */
       .prev-feedback {
         background: var(--bg);
         border: 1px solid var(--border);
@@ -275,7 +268,6 @@
         min-height: 1.1em;
       }
 
-      /* ---- Grades (collapsible) ---- */
       .grades-toggle {
         display: flex;
         align-items: center;
@@ -350,7 +342,6 @@
         padding-left: 1.5rem;
       }
 
-      /* ---- View tabs ---- */
       .view-tabs {
         display: flex;
         gap: 0;
@@ -388,7 +379,6 @@
         overflow: hidden;
       }
 
-      /* ---- Benchmark view ---- */
       .benchmark-view {
         padding: 1.5rem 2rem;
         overflow-y: auto;
@@ -478,7 +468,6 @@
         padding: 3rem;
       }
 
-      /* ---- Navigation ---- */
       .nav {
         display: flex;
         justify-content: space-between;
@@ -533,7 +522,6 @@
       .done-btn.ready:hover {
         background: var(--accent-hover);
       }
-      /* ---- Done overlay ---- */
       .done-overlay {
         display: none;
         position: fixed;
@@ -579,7 +567,6 @@
       .done-card button:hover {
         background: var(--bg);
       }
-      /* ---- Toast ---- */
       .toast {
         position: fixed;
         bottom: 5rem;
@@ -626,7 +613,6 @@
       <!-- Outputs panel (qualitative review) -->
       <div class="view-panel active" id="panel-outputs">
         <div class="main">
-          <!-- Prompt -->
           <div class="section">
             <div class="section-header">
               Prompt
@@ -641,7 +627,6 @@
             </div>
           </div>
 
-          <!-- Outputs -->
           <div class="section">
             <div class="section-header">Output</div>
             <div class="section-body" id="outputs-body">
@@ -649,7 +634,6 @@
             </div>
           </div>
 
-          <!-- Previous Output (collapsible) -->
           <div class="section" id="prev-outputs-section" style="display: none">
             <div class="section-header">
               <div class="grades-toggle" onclick="togglePrevOutputs()">
@@ -660,7 +644,6 @@
             <div class="grades-content" id="prev-outputs-content"></div>
           </div>
 
-          <!-- Grades (collapsible) -->
           <div class="section" id="grades-section" style="display: none">
             <div class="section-header">
               <div class="grades-toggle" onclick="toggleGrades()">
@@ -671,7 +654,6 @@
             <div class="grades-content" id="grades-content"></div>
           </div>
 
-          <!-- Feedback -->
           <div class="section">
             <div class="section-header">Your Feedback</div>
             <div class="section-body">
@@ -705,7 +687,6 @@
           </button>
         </div>
       </div>
-      <!-- end panel-outputs -->
 
       <!-- Benchmark panel (quantitative stats) -->
       <div class="view-panel" id="panel-benchmark">
@@ -718,7 +699,6 @@
       </div>
     </div>
 
-    <!-- Done overlay -->
     <div class="done-overlay" id="done-overlay">
       <div class="done-card">
         <h2>Review Complete</h2>
@@ -732,19 +712,15 @@
       </div>
     </div>
 
-    <!-- Toast -->
     <div class="toast" id="toast"></div>
 
     <script>
-      // ---- Embedded data (injected by generate_review.py) ----
       /*__EMBEDDED_DATA__*/
 
-      // ---- State ----
       let feedbackMap = {}; // run_id -> feedback text
       let currentIndex = 0;
       let visitedRuns = new Set();
 
-      // ---- Init ----
       async function init() {
         // Load saved feedback from server — but only if this isn't a fresh
         // iteration (indicated by previous_feedback being present). When
@@ -769,7 +745,6 @@
           EMBEDDED_DATA.skill_name;
         showRun(0);
 
-        // Wire up feedback auto-save
         const textarea = document.getElementById("feedback");
         let saveTimeout = null;
         textarea.addEventListener("input", () => {
@@ -779,7 +754,6 @@
         });
       }
 
-      // ---- Navigation ----
       function navigate(delta) {
         const newIndex = currentIndex + delta;
         if (newIndex >= 0 && newIndex < EMBEDDED_DATA.runs.length) {
@@ -794,19 +768,15 @@
           currentIndex === EMBEDDED_DATA.runs.length - 1;
       }
 
-      // ---- Show a run ----
       function showRun(index) {
         currentIndex = index;
         const run = EMBEDDED_DATA.runs[index];
 
-        // Progress
         document.getElementById("progress").textContent =
           `${index + 1} of ${EMBEDDED_DATA.runs.length}`;
 
-        // Prompt
         document.getElementById("prompt-text").textContent = run.prompt;
 
-        // Config badge
         const badge = document.getElementById("config-badge");
         const configMatch = run.id.match(
           /(with_skill|without_skill|new_skill|old_skill)/,
@@ -824,7 +794,6 @@
           badge.style.display = "none";
         }
 
-        // Outputs
         renderOutputs(run);
 
         // Previous outputs
@@ -860,7 +829,6 @@
         document.querySelector(".main").scrollTop = 0;
       }
 
-      // ---- Render outputs ----
       function renderOutputs(run) {
         const container = document.getElementById("outputs-body");
         container.innerHTML = "";
@@ -927,7 +895,6 @@
         }
       }
 
-      // ---- XLSX rendering via SheetJS ----
       function renderXlsx(container, b64Data) {
         try {
           const raw = Uint8Array.from(atob(b64Data), (c) => c.charCodeAt(0));
@@ -955,7 +922,6 @@
         }
       }
 
-      // ---- Grades ----
       function renderGrades(run) {
         const section = document.getElementById("grades-section");
         const content = document.getElementById("grades-content");
@@ -1038,7 +1004,6 @@
         arrow.classList.toggle("open");
       }
 
-      // ---- Previous outputs (collapsible) ----
       function renderPrevOutputs(run) {
         const section = document.getElementById("prev-outputs-section");
         const content = document.getElementById("prev-outputs-content");
@@ -1054,7 +1019,6 @@
         content.classList.remove("open");
         document.getElementById("prev-outputs-arrow").classList.remove("open");
 
-        // Render the files into the content area
         content.innerHTML = "";
         const wrapper = document.createElement("div");
         wrapper.style.padding = "1rem";
@@ -1117,7 +1081,6 @@
         arrow.classList.toggle("open");
       }
 
-      // ---- Feedback (saved to server -> feedback.json) ----
       function saveCurrentFeedback() {
         const run = EMBEDDED_DATA.runs[currentIndex];
         const text = document.getElementById("feedback").value;
@@ -1128,7 +1091,6 @@
           feedbackMap[run.id] = text;
         }
 
-        // Build reviews array from map
         const reviews = [];
         for (const [run_id, feedback] of Object.entries(feedbackMap)) {
           if (feedback.trim()) {
@@ -1156,7 +1118,6 @@
           });
       }
 
-      // ---- Done ----
       function showDoneDialog() {
         // Save current textarea to feedbackMap (but don't POST yet)
         const run = EMBEDDED_DATA.runs[currentIndex];
@@ -1205,12 +1166,10 @@
       }
 
       function closeDoneDialog() {
-        // Reset status back to in_progress
         saveCurrentFeedback();
         document.getElementById("done-overlay").classList.remove("visible");
       }
 
-      // ---- Toast ----
       function showToast(message) {
         const toast = document.getElementById("toast");
         toast.textContent = message;
@@ -1218,7 +1177,6 @@
         setTimeout(() => toast.classList.remove("visible"), 2000);
       }
 
-      // ---- Keyboard nav ----
       document.addEventListener("keydown", (e) => {
         // Don't capture when typing in textarea
         if (e.target.tagName === "TEXTAREA") return;
@@ -1232,7 +1190,6 @@
         }
       });
 
-      // ---- Util ----
       function getDownloadUri(file) {
         if (file.data_uri) return file.data_uri;
         if (file.data_b64)
@@ -1250,7 +1207,6 @@
         return div.innerHTML;
       }
 
-      // ---- View switching ----
       function switchView(view) {
         document
           .querySelectorAll(".view-tab")
@@ -1264,12 +1220,10 @@
         document.getElementById("panel-" + view).classList.add("active");
       }
 
-      // ---- Benchmark rendering ----
       function renderBenchmark() {
         const data = EMBEDDED_DATA.benchmark;
         if (!data) return;
 
-        // Show the tabs
         document.getElementById("view-tabs").style.display = "flex";
 
         const container = document.getElementById("benchmark-content");
@@ -1279,7 +1233,6 @@
 
         let html = "";
 
-        // Header
         html +=
           "<h2 style='font-family: Poppins, sans-serif; margin-bottom: 0.5rem;'>Benchmark Results</h2>";
         html +=
@@ -1294,7 +1247,6 @@
           (metadata.runs_per_configuration || "?") + " runs per configuration";
         html += "</p>";
 
-        // Summary table
         html += '<table class="benchmark-table">';
 
         function fmtStat(stat, pct) {
@@ -1455,7 +1407,6 @@
                 html += "</tr>";
               }
 
-              // Average row
               const rates = configRuns.map(
                 (r) => (r.result || {}).pass_rate || 0,
               );
@@ -1569,7 +1520,6 @@
           }
         }
 
-        // Notes
         if (notes.length > 0) {
           html += '<div class="benchmark-notes">';
           html += "<h3>Analysis Notes</h3>";
@@ -1583,7 +1533,6 @@
         container.innerHTML = html;
       }
 
-      // ---- Start ----
       init();
       renderBenchmark();
     </script>

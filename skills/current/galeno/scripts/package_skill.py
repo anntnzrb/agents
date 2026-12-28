@@ -32,7 +32,6 @@ if isinstance(sys.stdout, io.TextIOWrapper):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 if isinstance(sys.stderr, io.TextIOWrapper):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
-# Patterns to exclude when packaging skills.
 EXCLUDE_DIRS: Final[set[str]] = {
     ".git",
     ".hg",
@@ -183,7 +182,6 @@ def package_skill(
         return None
     skill_dir = raw_skill_dir.resolve()
 
-    # Validate skill folder exists
     if not skill_dir.exists():
         print(f"❌ Error: Skill folder not found: {skill_dir}")
         return None
@@ -192,7 +190,6 @@ def package_skill(
         print(f"❌ Error: Path is not a directory: {skill_dir}")
         return None
 
-    # Determine output location
     skill_name = skill_dir.name
     output_path = Path(output_dir).resolve() if output_dir else Path.cwd()
 
@@ -212,7 +209,6 @@ def package_skill(
         print(f"❌ Error: SKILL.md not found in {skill_dir}")
         return None
 
-    # Run validation before packaging
     print("🔍 Validating skill...")
     valid, message = validate_skill(skill_dir)
     if not valid:
