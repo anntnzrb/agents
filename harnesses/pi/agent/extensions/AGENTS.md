@@ -1,10 +1,6 @@
 # Pi extension engineering policy
 
-## Scope and routing
-
-This policy applies to active Pi extensions under this directory. Pi loads each extension as a hosted TypeScript module.
-
-Load the TypeScript skill for implementation, tests, compiler config, ESM, packages, and Bun tooling. Also load the Effect skill for Effect code. Those skills own the general stack. This file owns Pi-specific constraints. Pi's hosted boundary overrides standalone-application instructions.
+Active extensions run as hosted TypeScript modules. Load the TypeScript skill and, for Effect code, the Effect skill. Pi's host constraints override standalone application guidance.
 
 ## Respect the Pi host
 
@@ -30,7 +26,6 @@ Before coding, read the installed Pi `README.md` and `docs/extensions.md` comple
 For custom tools:
 
 - Use Pi's TypeBox contract for `registerTool` parameters. Effect `Schema` may own domain and external-data boundaries, not Pi's tool schema.
-- Pass cancellation signals to blocking work and throw to report failure.
 - Truncate output at Pi's current limits and identify where complete output is stored.
 - Wrap the full read-modify-write window in `withFileMutationQueue`. Resolve the real target path first.
 - Preserve the exact result shape when overriding a built-in tool.
@@ -54,4 +49,4 @@ pi --no-extensions -e <extension.ts> --no-session --mode json -p --tools <tools>
 
 Use JSONL events and filesystem effects as evidence. Import success, `--help`, and type checks do not prove runtime behavior.
 
-Update the extension README when public commands, tools, configuration, or behavior change. Run the owning skills' gates and `git diff --check`. Report whether Pi needs `/reload` or restart.
+Document only non-obvious setup, constraints, and validation beside the extension. Run the owning skills' gates and `git diff --check`. Report whether Pi needs `/reload` or restart.
