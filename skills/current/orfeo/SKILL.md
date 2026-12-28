@@ -26,7 +26,7 @@ sort *.flac --dry-run
 split song.flac
 split video.mp4 --recipe fast
 split song.flac --recipe layers
-mix "Artist - Song/Layers" --without drums
+mix "Artist - Song" --without drums
 notes "Artist - Song"
 trim clip.mp4 --start 1:05 --end 1:32.5
 analyze song.flac
@@ -65,7 +65,7 @@ Artist - Title/
 | `fast` | The same outputs from one model, when the user wants speed over quality |
 | `layers` | Separate vocals, drums, bass, guitar, piano, and other |
 
-- `best` and `fast` write 256 kbit/s M4A files beside the source, for listening. `layers` writes 16-bit FLAC files to a `Layers` folder there, for `mix`. `--out <folder>` replaces either folder.
+- `best` and `fast` write 256 kbit/s M4A files to `Versions`, for listening. `layers` writes 16-bit FLAC files to `Layers`, for `mix`. `--out <folder>` sets another song folder.
 - Outputs carry the source tags and cover. A video also gets a copy with the instrumental as its soundtrack.
 - `layers` leaves out empty layers. A missing `Guitar` file means that the model found no guitar. Synthesizers and effects usually land in `Other`.
 - `split` stops before the work starts when an output exists. Ask before deleting an earlier result.
@@ -86,18 +86,18 @@ When it ends, stdout lists the written files, one per line. Link them for the us
 
 ## Mix
 
-`mix <layers folder>` builds a new version from existing layers in seconds, without running a model. If the song has no layers yet, run `split --recipe layers` first.
+`mix <song folder>` builds a new version from existing layers in seconds, without running a model. If the song has no layers yet, run `split --recipe layers` first.
 
 ```text
-mix Layers --without drums
-mix Layers --only bass other
-mix Layers --gain vocals=-6 drums=3
-mix Layers --without drums --start 0:40 --end 1:10
+mix "Artist - Song" --without drums
+mix "Artist - Song" --only bass other
+mix "Artist - Song" --gain vocals=-6 drums=3
+mix "Artist - Song" --without drums --start 0:40 --end 1:10
 ```
 
 - Layer names are `vocals`, `drums`, `bass`, `guitar`, `piano`, and `other`. An error lists the ones that exist.
 - With `--start` or `--end`, the change applies only inside that range. The rest of the song keeps every layer.
-- The result is an M4A file beside the `Layers` folder. Always mix from the layers, not from an earlier M4A file.
+- The result is an M4A file in `Versions`. Always mix from the layers, not from an earlier M4A file.
 - Keep the `Layers` folder unless the user asks to delete it.
 
 ## Trim

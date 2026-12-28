@@ -103,7 +103,7 @@ def test_layers_add_up_and_skip_empty_ones(tmp_path: Path, scratch: Path) -> Non
     """Layers are 16-bit files that sum to a scaled copy of the source."""
     song = make_song(tmp_path / "song.flac")
     outputs = run(song, scratch, WITH_EMPTY)
-    folder = tmp_path / "Layers"
+    folder = tmp_path / "Artist - Song" / "Layers"
     assert sorted(outputs) == [
         folder / "Artist - Song (Bass).flac",
         folder / "Artist - Song (Drums).flac",
@@ -131,7 +131,8 @@ def test_video_also_gets_an_instrumental_copy(tmp_path: Path, scratch: Path) -> 
 def test_existing_output_stops_the_run_first(tmp_path: Path, scratch: Path) -> None:
     """Nothing is separated or replaced when an output exists."""
     song = make_song(tmp_path / "song.flac")
-    taken = tmp_path / "Artist - Song (Instrumental).m4a"
+    taken = tmp_path / "Artist - Song" / "Versions" / "Artist - Song (Instrumental).m4a"
+    taken.parent.mkdir(parents=True)
     _ = taken.write_bytes(b"mine")
     with pytest.raises(UsageError, match="already exists"):
         _ = run(song, scratch)

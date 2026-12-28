@@ -59,10 +59,12 @@ def build_parser() -> argparse.ArgumentParser:
         default="best",
         help="best (default), fast, or layers; see models.toml",
     )
-    _ = item.add_argument("--out", type=Path, help="Folder; default: beside the source")
+    _ = item.add_argument(
+        "--out", type=Path, help="Song folder; default: Artist - Title"
+    )
 
     item = commands.add_parser("mix", help="Combine layers into a new version")
-    _ = item.add_argument("folder", type=Path, help="Folder that split wrote")
+    _ = item.add_argument("folder", type=Path, help="Song folder with Layers in it")
     _ = item.add_argument("--without", nargs="+", default=(), metavar="LAYER")
     _ = item.add_argument("--only", nargs="+", default=(), metavar="LAYER")
     _ = item.add_argument(
@@ -74,7 +76,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _ = item.add_argument("--start", help="Change only from here; default: 0")
     _ = item.add_argument("--end", help="Change only up to here; default: the end")
-    _ = item.add_argument("--out", type=Path, help="Folder; default: above the layers")
+    _ = item.add_argument("--out", type=Path, help="Song folder; default: the same one")
 
     item = commands.add_parser("notes", help="Rewrite README.md and metadata.json")
     _ = item.add_argument("folder", type=Path, help="Song folder")

@@ -10,6 +10,7 @@ from .audio import peak, read_audio, write_song
 from .errors import UsageError
 from .media import SAMPLE_RATE, publish, read_tags
 from .naming import song_name, time_label, version_title
+from .notes import LAYERS_DIR, VERSIONS_DIR
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -109,7 +110,9 @@ def _inside(length: int, start: float, stop: float) -> NDArray[np.float32]:
 
 def mix(folder: Path, scratch: Path, change: Change, *, out: Path | None) -> Path:
     """Write a version of the song with some layers removed or changed."""
-    layers = _layers(folder)
+    root = folder.resolve()
+    root = root.parent if root.name == LAYERS_DIR else root
+    layers = _layers(root / LAYERS_DIR)
     factors = _factors(list(layers), change)
     audio = {name: read_audio(path) for name, (path, _) in layers.items()}
     if len({item.shape for item in audio.values()}) != 1:
@@ -125,7 +128,8 @@ def mix(folder: Path, scratch: Path, change: Change, *, out: Path | None) -> Pat
     layer = tags.first("version")
     title = tags.first("title").removesuffix(f" ({layer})").removesuffix(f" [{layer}]")
     title = version_title(title, version)
-    target = (out or folder.resolve().parent) / f"{song_name(tags, first, title)}.m4a"
+    name = song_name(tags, first, title)
+    target = (out or root) / VERSIONS_DIR / f"{name}.m4a"
     if target.exists():
         raise UsageError(f"already exists: {target}")
 

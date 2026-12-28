@@ -24,12 +24,14 @@ from .media import (
 )
 from .mixing import SONG_PEAK
 from .naming import safe_name, song_name, song_title, version_title
+from .notes import LAYERS_DIR, VERSIONS_DIR
 from .progress import Progress, cache_dir
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
 
     from .audio import Audio
+    from .media import Tags
 
     type Separate = Callable[[Path, Path, Recipe, Progress], dict[str, Path]]
 
@@ -206,6 +208,12 @@ def _video_audio_codec(suffix: str) -> list[str]:
     return ["-c:a", "aac", "-b:a", "320k"]
 
 
+def song_folder(source: Path, tags: Tags) -> Path:
+    """Return the song's own folder, which `sort` creates around the source."""
+    name = song_name(tags, source)
+    return source.parent if source.parent.name == name else source.parent / name
+
+
 def split(  # noqa: PLR0913 - one linear pipeline
     path: Path,
     scratch: Path,
@@ -217,15 +225,17 @@ def split(  # noqa: PLR0913 - one linear pipeline
 ) -> list[Path]:
     """Write one tagged file per stem, plus an instrumental copy of a video.
 
-    Songs become M4A files. Layers become FLAC files in their own folder, and
-    empty ones are left out. All stems share one gain, so their sum is a scaled
+    Songs become M4A files in `Versions`. Layers become FLAC files in `Layers`,
+    and empty ones are left out. All stems share one gain, so their sum is a scaled
     copy of the source.
     """
     source = require_file(path)
     facts = probe(source)
     tags = read_tags(source, scratch)
     title = song_title(tags, source)
-    folder = out or (source.parent / "Layers" if recipe.layers else source.parent)
+    folder = (out or song_folder(source, tags)) / (
+        LAYERS_DIR if recipe.layers else VERSIONS_DIR
+    )
     extension = ".flac" if recipe.layers else ".m4a"
 
     def target(version: str, suffix: str) -> Path:

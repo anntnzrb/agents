@@ -50,8 +50,8 @@ def test_mix_changes_only_the_named_layers(
     """Every other layer keeps its volume."""
     result = orfeo("mix", str(layers), *args)
     assert result.returncode == 0, result.stderr
-    output = layers.parent / f"Artist - Song ({name}).m4a"
-    assert result.stdout.strip() == str(output)
+    output = layers.parent / "Versions" / f"Artist - Song ({name}).m4a"
+    assert result.stdout.splitlines()[0] == str(output)
     assert codecs(output) == ["aac"]
     changes = [
         level(output, tone, 0.5, 3.5) / level(layers / f"{layer}.flac", tone, 0.5, 3.5)
@@ -66,7 +66,7 @@ def test_mix_can_change_a_time_range(layers: Path) -> None:
         "mix", str(layers), "--without", "drums", "--start", "1", "--end", "3"
     )
     assert result.returncode == 0, result.stderr
-    output = layers.parent / "Artist - Song (No Drums, 0m01s-0m03s).m4a"
+    output = layers.parent / "Versions" / "Artist - Song (No Drums, 0m01s-0m03s).m4a"
     spans = [(0.2, 0.8), (1.2, 2.8), (3.2, 3.8)]
     drums = layers / "Drums.flac"
     changes = [level(output, 440, *span) / level(drums, 440, *span) for span in spans]
