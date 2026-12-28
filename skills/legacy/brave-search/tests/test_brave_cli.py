@@ -140,10 +140,6 @@ def _err_field(envelope: Mapping[str, object], name: str) -> object:
     return envelope.get(f"error.{name}")
 
 
-# ---------------------------------------------------------------------------
-# 1. web applies default count=5 and result_filter=web
-# ---------------------------------------------------------------------------
-
 
 def test_web_applies_default_count_and_result_filter(
     brave_cli: _BraveCli,
@@ -168,10 +164,6 @@ def test_web_applies_default_count_and_result_filter(
     )
     assert qs.get("q") == ["rust async"], f"q missing or wrong; got qs={qs}"
 
-
-# ---------------------------------------------------------------------------
-# 2. compact web projection drops noisy fields, keeps title/url/description
-# ---------------------------------------------------------------------------
 
 
 def test_compact_web_projection_drops_noisy_fields(
@@ -221,10 +213,6 @@ def test_compact_web_projection_drops_noisy_fields(
         )
 
 
-# ---------------------------------------------------------------------------
-# 3. raw streams upstream bytes unchanged
-# ---------------------------------------------------------------------------
-
 
 def test_raw_streams_upstream_bytes_unchanged(
     brave_cli: _BraveCli,
@@ -250,10 +238,6 @@ def test_raw_streams_upstream_bytes_unchanged(
     assert "result_filter" not in qs, f"raw must not inject result_filter; got qs={qs}"
 
 
-# ---------------------------------------------------------------------------
-# 4. count=50 returns rc=2 before any network call
-# ---------------------------------------------------------------------------
-
 
 def test_count_50_returns_rc2_no_network(
     brave_cli: _BraveCli,
@@ -273,10 +257,6 @@ def test_count_50_returns_rc2_no_network(
     )
     assert captured.err.strip(), "expected a concise stderr explanation"
 
-
-# ---------------------------------------------------------------------------
-# 5. HTTP HTML error emits compact JSON envelope, not raw HTML
-# ---------------------------------------------------------------------------
 
 
 def test_http_html_error_emits_compact_json(
@@ -330,10 +310,6 @@ def test_http_html_error_emits_compact_json(
         f"bad body_truncated: {envelope}"
     )
 
-
-# ---------------------------------------------------------------------------
-# 6. summarizer-key without an API key returns non-zero with a clear message
-# ---------------------------------------------------------------------------
 
 
 def test_summarizer_key_without_api_key_returns_nonzero(
