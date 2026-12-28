@@ -1,0 +1,95 @@
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["librosa>=1.0.1", "mutagen>=1.48", "numpy>=2.5", "soundfile>=0.14"]
+# ///
+"""Split, trim, analyze, and sort music and video files."""
+
+import argparse
+import io
+import json
+import sys
+import tempfile
+from dataclasses import asdict
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from lib.orfeo.analysis import analyze
+from lib.orfeo.naming import parse_time
+from lib.orfeo.progress import Progress, active_runs
+from lib.orfeo.sorting import sort_song
+from lib.orfeo.splitting import load_recipes, split
+
+    from collections.abc import Sequence
+
+
+class Arguments(argparse.Namespace):
+    """Typed command-line arguments of every command."""
+
+    command: str = ""
+    file: Path = Path()
+    files: tuple[Path, ...] = ()
+    recipe: str = "best"
+    out: Path | None = None
+    start: str | None = None
+    end: str | None = None
+    copy: bool = False
+    dry_run: bool = False
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Create the public command grammar."""
+    parser = argparse.ArgumentParser(prog="orfeo", description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    item = commands.add_parser("split", help="Write instrumental and vocal stems")
+    _ = item.add_argument("file", type=Path)
+    _ = item.add_argument(
+        "--recipe",
+        default="best",
+        help="best (default), fast, or layers; see models.toml",
+    )
+    _ = item.add_argument("--out", type=Path, help="Folder; default: beside the source")
+
+    _ = commands.add_parser("status", help="Print the progress of running splits")
+
+    return parser
+
+
+def run(args: Arguments, scratch: Path) -> None:
+    """Run one command and print its result."""
+    start = parse_time(args.start) if args.start else 0.0
+    end = parse_time(args.end) if args.end else None
+    match args.command:
+        case "split":
+            recipes = load_recipes()
+            if args.recipe not in recipes:
+                names = ", ".join(recipes)
+                raise UsageError(f"unknown recipe {args.recipe!r}; use {names}")
+            recipe = recipes[args.recipe]
+            with Progress(args.file.resolve(), recipe.name) as progress:
+                written = split(args.file, scratch, recipe, progress, out=args.out)
+            for path in written:
+                print(path)
+        case "status":
+            print(json.dumps(active_runs(), ensure_ascii=False, indent=2))
+        case "trim":
+            print(
+def main(argv: Sequence[str] | None = None) -> int:
+    """Parse arguments, run the command, and return its exit code."""
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
+    args = build_parser().parse_args(argv, namespace=Arguments())
+    try:
+        with tempfile.TemporaryDirectory(prefix="orfeo-") as scratch:
+            run(args, Path(scratch))
+    except OrfeoError as err:
+        print(f"orfeo: {err}", file=sys.stderr)
+        return err.exit_code
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

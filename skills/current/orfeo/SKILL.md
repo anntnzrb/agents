@@ -1,0 +1,64 @@
+---
+name: orfeo
+description: "Use when splitting vocals from songs, making instrumentals or stems, trimming audio or video, sorting music files, or analyzing tempo and key."
+license: AGPL-3.0-or-later
+metadata:
+  author: anntnzrb
+---
+
+# Orfeo
+
+Process local music and video files: `sort`, `split`, `trim`, `analyze`. To download from YouTube, use the `youtube` skill first.
+
+## Public entrypoint
+
+```text
+uv run --script <skill-dir>/scripts/cli.py <command> [options]
+```
+
+Requires `ffmpeg`, `ffprobe`, and `uv` on `PATH`. `split` runs on an NVIDIA GPU or Apple Silicon when it finds one, and on the CPU otherwise. The first `split` downloads several gigabytes of packages and models.
+
+## Common calls
+
+```text
+split song.flac
+split video.mp4 --recipe fast
+status
+```
+
+
+## Split
+
+| Recipe | Use |
+| --- | --- |
+| `best` (default) | Instrumental and a cappella at the highest measured quality |
+| `fast` | The same outputs from one model, when the user wants speed over quality |
+| `layers` | Separate vocals, drums, bass, guitar, piano, and other |
+
+- Outputs are 24-bit FLAC files beside the source, or in `--out <folder>`. They carry the source tags and cover. A video also gets a copy with the instrumental as its soundtrack.
+- `split` stops before the work starts when an output exists. Ask before deleting an earlier result.
+- Start from the best source available. A lossy file limits every stem.
+- Run one `split` at a time. Parallel runs compete for the same GPU memory.
+
+### Report progress
+
+`split` takes minutes. Start it as a background job that notifies you when it ends, then continue with other work or end the turn.
+
+1. Progress lines go to stderr at every 5%, such as `orfeo: 45% running model 1 of 2, 2m 10s elapsed, about 2m 35s left`.
+2. `status` prints the same state as JSON from any other process: `stage`, `percent`, `elapsed_s`, `left_s`, and `updated_s_ago`. Run it when the user asks how far the job is. Do not poll it in a loop.
+3. Give the user times only from these numbers. `left_s` is `null` until the first chunk is done, and it excludes later downloads and model loading.
+4. A growing `updated_s_ago` means that a chunk is slow or the process died. Check that the `pid` is alive before you call the job stuck.
+
+When it ends, stdout lists the written files, one per line. Link them for the user. The recipes were chosen by measurement on other songs, so do not claim that a result is free of vocal traces unless you checked it.
+## Exit codes
+
+`0` success, `1` runtime failure, `2` invalid input, `127` missing `ffmpeg` or `uv`. Errors go to stderr. After `checksum mismatch`, delete the named model file and run the command again. If it repeats, stop: the published model changed.
+
+`ORFEO_MODEL_DIR` moves the model files to another folder.
+
+## Required follow-up reads
+
+| Need | Read | When |
+| --- | --- | --- |
+| Scores, run times, and rejected models | The newest `references/model-snapshot-<date>.md` | The user asks how good a recipe is or why it uses these models |
+| Replacing a model or upgrading the separator | `MAINTENANCE.md` | The user asks for a better model, or a fresh download fails its checksum twice |
