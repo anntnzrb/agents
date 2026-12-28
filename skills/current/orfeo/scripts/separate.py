@@ -44,6 +44,8 @@ if TYPE_CHECKING:
     Audio = NDArray[np.float32]
 
 RATE = 44_100
+# Configuration files are not worth reporting, and their sizes can be wrong.
+_SMALL_DOWNLOAD = 10_000_000
 
 
 class Separator(Protocol):
@@ -115,9 +117,11 @@ class Meter:
             emit("running", index / len(self._items))
 
     def update(self, count: int) -> None:
-        """Report downloaded bytes, once per percent."""
+        """Report the progress of a model download, once per percent."""
         self._done += count
-        percent = 100 * self._done // self._total if self._total else 0
+        if self._total < _SMALL_DOWNLOAD:
+            return
+        percent = min(100, 100 * self._done // self._total)
         if percent != self._shown:
             self._shown = percent
             emit("downloading", percent / 100)
