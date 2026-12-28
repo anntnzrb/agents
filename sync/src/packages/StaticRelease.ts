@@ -191,8 +191,8 @@ const publish = Effect.fn("StaticRelease.publish")(function* (
   yield* publishMan(release, home, version)
 })
 
-// Windows ships bsdtar, which reads ZIP archives. Elsewhere `tar` may be GNU tar, which does not, so use
-// `unzip`. Both reject traversal by default.
+// Any `tar` on PATH may be GNU tar, which cannot read ZIP archives. Windows ships bsdtar in System32, which
+// reads both ZIP and gzip tar; elsewhere use `unzip`. Both reject traversal by default.
 const extractZip = Effect.fn("StaticRelease.extractZip")(function* (
   archive: Uint8Array,
   stage: string,
@@ -200,11 +200,15 @@ const extractZip = Effect.fn("StaticRelease.extractZip")(function* (
 ) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
+  const host = yield* Host
   const proc = yield* Proc
   const file = yield* fs.makeTempFileScoped({ suffix: ".zip" })
   yield* fs.writeFile(file, archive)
+  const systemRoot = host.env["SystemRoot"] ?? host.env["SYSTEMROOT"] ?? String.raw`C:\Windows`
   const command =
-    path.sep === "\\" ? ["tar.exe", "-xf", file, "-C", stage] : ["unzip", "-q", file, "-d", stage]
+    path.sep === "\\"
+      ? [path.join(systemRoot, "System32", "tar.exe"), "-xf", file, "-C", stage]
+      : ["unzip", "-q", file, "-d", stage]
   const result = yield* proc.run(command, { timeoutMs })
   if (!processSucceeded(result)) {
     return yield* failure(`archive extraction failed: ${result.stderr || `${command[0]} failed`}`)

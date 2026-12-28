@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import {
+  copyFileSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -13,7 +14,18 @@ import {
 import { homedir, tmpdir } from "node:os"
 import path from "node:path"
 
-import { String as Str } from "effect"
+import { BunServices } from "@effect/platform-bun"
+import { Effect, Layer, Option, String as Str } from "effect"
+
+import type { StaticRelease } from "#domain/HarnessAdapters"
+import { prepareStaticRelease } from "#packages/StaticRelease"
+import { PosixLayer } from "#platform/Host"
+import { LinksPosix } from "#platform/Links"
+import { LockPosix } from "#platform/Lock"
+import { Proc, ProcLive } from "#platform/Proc"
+import { RunningExecutables } from "#platform/RunningExecutables"
+import { Http, HttpError } from "#services/Http"
+import { Output } from "#services/Output"
 
 const syncRoot = path.resolve(import.meta.dir, "../..")
 
@@ -169,4 +181,102 @@ test.if(process.platform === "win32")(
     }
   },
   180_000,
+)
+
+test.if(process.platform === "win32")(
+  "installs a ZIP release with the system tar when PATH leads with another tar",
+  async () => {
+    const home = mkdtempSync(path.join(tmpdir(), "static-release-"))
+    const system = path.join(process.env["SystemRoot"] ?? String.raw`C:\Windows`, "System32")
+    const originalPath = process.env["PATH"] ?? ""
+    try {
+      // The system curl is a small executable that answers `--version`.
+      copyFileSync(path.join(system, "curl.exe"), path.join(home, "tool.exe"))
+      const archivePath = path.join(home, "tool.zip")
+      const zip = Bun.spawnSync([
+        path.join(system, "tar.exe"),
+        "-a",
+        "-cf",
+        archivePath,
+        "-C",
+        home,
+        "tool.exe",
+      ])
+      expect(zip.exitCode, zip.stderr.toString()).toBe(0)
+      const archive = new Uint8Array(readFileSync(archivePath))
+      expect(new TextDecoder().decode(archive.slice(0, 2))).toBe("PK")
+      // Any other program named tar.exe fails to extract, as GNU tar does.
+      const shadow = path.join(home, "shadow")
+      mkdirSync(shadow)
+      copyFileSync(path.join(system, "where.exe"), path.join(shadow, "tar.exe"))
+      process.env["PATH"] = `${shadow}${path.delimiter}${originalPath}`
+      const responses: Record<string, Uint8Array> = {
+        "https://cdn.test/version.txt": new TextEncoder().encode("1.0.0"),
+        "https://cdn.test/tool.sha256": new TextEncoder().encode(
+          new Bun.CryptoHasher("sha256").update(archive).digest("hex"),
+        ),
+        "https://cdn.test/tool.zip": archive,
+      }
+      const release: StaticRelease = {
+        source: {
+          _tag: "Cdn",
+          versionUrl: "https://cdn.test/version.txt",
+          assetUrl: "https://cdn.test/{target}.zip",
+          checksumUrl: "https://cdn.test/{target}.sha256",
+        },
+        installSegments: ["install"],
+        executableSegments: ["tool"],
+        tarRoot: null,
+        targets: { "win32-x64": "tool" },
+        manSegments: null,
+        manDestSegments: null,
+      }
+      const noRunning: ReadonlySet<string> = new Set()
+      const running = RunningExecutables.of({ get: Effect.succeedSome(noRunning) })
+      const layer = Layer.mergeAll(
+        BunServices.layer,
+        PosixLayer,
+        LinksPosix,
+        LockPosix,
+        ProcLive,
+        Layer.succeed(
+          Http,
+          Http.of({
+            getOk: (url) => {
+              const body = responses[url]
+              return body === undefined
+                ? Effect.fail(HttpError.make({ url, message: "not found" }))
+                : Effect.succeed(body)
+            },
+            redirectLocation: (url) => Effect.fail(HttpError.make({ url, message: "unexpected redirect" })),
+          }),
+        ),
+        Layer.succeed(
+          Output,
+          Output.of({
+            write: () => Effect.void,
+            writeError: () => Effect.void,
+            err: () => Effect.void,
+            warn: () => Effect.void,
+          }),
+        ),
+        Layer.succeed(RunningExecutables, running),
+      )
+      const pathTar = await Effect.runPromise(
+        Effect.gen(function* () {
+          return yield* (yield* Proc).resolveExecutable("tar.exe")
+        }).pipe(Effect.provide(ProcLive)),
+      )
+      expect(Option.getOrNull(pathTar)).toBe(path.join(shadow, "tar.exe"))
+      const installed = await Effect.runPromise(
+        prepareStaticRelease(release, home, 30_000).pipe(Effect.provide(layer)),
+      )
+      expect(installed).toBe(path.join(home, "install", "_versions", "1.0.0", "tool.exe"))
+      expect(existsSync(installed)).toBe(true)
+    } finally {
+      process.env["PATH"] = originalPath
+      rmSync(home, { recursive: true, force: true })
+    }
+  },
+  60_000,
 )
