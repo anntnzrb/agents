@@ -23,6 +23,7 @@ Requires `ffmpeg`, `ffprobe`, and `uv` on `PATH`. `split` runs on an NVIDIA GPU 
 ```text
 split song.flac
 split video.mp4 --recipe fast
+trim clip.mp4 --start 1:05 --end 1:32.5
 status
 ```
 
@@ -50,6 +51,13 @@ status
 4. A growing `updated_s_ago` means that a chunk is slow or the process died. Check that the `pid` is alive before you call the job stuck.
 
 When it ends, stdout lists the written files, one per line. Link them for the user. The recipes were chosen by measurement on other songs, so do not claim that a result is free of vocal traces unless you checked it.
+
+## Trim
+
+- Times are `90`, `1:30`, or `1:02:03.5`. The output name contains the range unless `--out` sets it.
+- FLAC and WAV cuts are exact and lossless. MP3, M4A, and Opus are cut at the nearest audio frame without encoding again.
+- Video is encoded again so that the cut is exact. `--copy` avoids that, but the video then starts at the previous keyframe.
+
 ## Exit codes
 
 `0` success, `1` runtime failure, `2` invalid input, `127` missing `ffmpeg` or `uv`. Errors go to stderr. After `checksum mismatch`, delete the named model file and run the command again. If it repeats, stop: the published model changed.

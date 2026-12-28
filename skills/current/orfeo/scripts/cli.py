@@ -21,6 +21,7 @@ from lib.orfeo.progress import Progress, active_runs
 from lib.orfeo.sorting import sort_song
 from lib.orfeo.splitting import load_recipes, split
 
+if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
@@ -54,6 +55,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     _ = commands.add_parser("status", help="Print the progress of running splits")
 
+    item = commands.add_parser("trim", help="Cut a time range")
+    _ = item.add_argument("file", type=Path)
+    _ = item.add_argument("--start", help="90, 1:30, or 1:02:03.5; default: 0")
+    _ = item.add_argument("--end", help="Same formats; default: the end")
+    _ = item.add_argument(
+        "--copy",
+        action="store_true",
+        help="Never re-encode; a video then starts at the previous keyframe",
+    )
+    _ = item.add_argument("--out", type=Path, help="Output file")
     return parser
 
 
@@ -76,6 +87,17 @@ def run(args: Arguments, scratch: Path) -> None:
             print(json.dumps(active_runs(), ensure_ascii=False, indent=2))
         case "trim":
             print(
+                trim(
+                    args.file,
+                    scratch,
+                    start=start,
+                    end=end,
+                    copy=args.copy,
+                    out=args.out,
+                )
+            )
+        case "analyze":
+            result = analyze(args.file, scratch, start=start, end=end)
 def main(argv: Sequence[str] | None = None) -> int:
     """Parse arguments, run the command, and return its exit code."""
     for stream in (sys.stdout, sys.stderr):

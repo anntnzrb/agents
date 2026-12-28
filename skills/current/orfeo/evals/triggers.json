@@ -2,6 +2,7 @@
   { "query": "Make me an instrumental of ~/Downloads/song.flac", "expect": "orfeo" },
   { "query": "Quítale la voz a esta canción: ./tema.mp3", "expect": "orfeo" },
   { "query": "Split this track into drums, bass, vocals and the rest.", "expect": "orfeo" },
+  { "query": "Cut ./concert.mp4 from 1:05 to 1:32.", "expect": "orfeo" },
   { "query": "Download the audio of https://www.youtube.com/watch?v=I845O57ZSy4", "expect": "youtube" },
   { "query": "Summarize the podcast in ./episode.mp3", "expect": "summarize" },
   { "query": "Extract the action items from ./meeting.m4a", "expect": "mneme" },

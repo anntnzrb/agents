@@ -25,3 +25,17 @@ def test_safe_name(text: str, expected: str) -> None:
     """Names are valid on Windows too."""
     assert safe_name(text) == expected
 
+
+@pytest.mark.parametrize(
+    ("text", "seconds", "label"),
+    [
+        ("90", 90, "1m30s"),
+        ("1:30", 90, "1m30s"),
+        ("1:02:03.5", 3723.5, "62m03.5s"),
+        ("7.25", 7.25, "0m07.25s"),
+    ],
+)
+def test_time(text: str, seconds: float, label: str) -> None:
+    """Every accepted form parses, and labels keep fractions."""
+    assert parse_time(text) == pytest.approx(seconds)
+    assert time_label(seconds) == label

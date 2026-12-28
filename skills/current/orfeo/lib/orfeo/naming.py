@@ -47,3 +47,17 @@ def version_title(title: str, version: str) -> str:
 
 def parse_time(text: str) -> float:
     """Parse `90`, `1:30`, or `1:02:03.5` as seconds."""
+    match = _TIME.match(text.strip())
+    if match is None:
+        raise UsageError(f"invalid time {text!r}; use 90, 1:30, or 1:02:03.5")
+    hours, minutes, seconds = match.groups(default="0")
+    if ":" in text and float(seconds) >= _MINUTE:
+        raise UsageError(f"invalid time {text!r}; seconds must be below 60")
+    return int(hours) * _MINUTE**2 + int(minutes) * _MINUTE + float(seconds)
+
+
+def time_label(seconds: float) -> str:
+    """Format seconds for a file name, such as `1m30s` or `0m07.25s`."""
+    minutes, rest = divmod(round(seconds, 3), _MINUTE)
+    whole = f"{rest:06.3f}".rstrip("0").rstrip(".")
+    return f"{int(minutes)}m{whole.zfill(2)}s"
