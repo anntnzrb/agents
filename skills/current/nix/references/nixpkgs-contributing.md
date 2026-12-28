@@ -1,89 +1,102 @@
 # Contributing to Nixpkgs
 
-Read when adding, updating, or removing a package or module in Nixpkgs, or preparing a PR that CI and reviewers will accept.
+Read when adding, updating, or removing a package or module in Nixpkgs, or when helping with a pull request there.
+
+Nixpkgs changes its contribution rules at any time, so this file does not repeat them. It says where the current rules are, and it covers the work that the rules do not explain.
 
 ## Contents
 
-- Repository layout and `pkgs/by-name` rules
-- Package expression conventions
-- Scaffolding and version bumps
-- Review with nixpkgs-review
-- Branch choice and staging flow
-- Commit and PR conventions
-- Formatting and CI checks
-- Maintainers and the merge bot
-- Release notes, removals, security, AI policy
+- [Read the current rules first](#read-the-current-rules-first)
+- [Look beyond the rules](#look-beyond-the-rules)
+- [Before you package](#before-you-package)
+- [Write and check the change](#write-and-check-the-change)
+- [While the pull request waits](#while-the-pull-request-waits)
 
-## Repository layout and `pkgs/by-name` rules
+## Read the current rules first
 
-- New top-level packages go into `pkgs/by-name/<prefix>/<name>/package.nix`, where `<prefix>` is the lowercase first two letters of the attribute name. No entry in `pkgs/top-level/all-packages.nix` is needed; the directory is auto-discovered ([pkgs/by-name README](https://github.com/NixOS/nixpkgs/blob/master/pkgs/by-name/README.md)).
-- `package.nix` MUST be a function taking its dependencies as named arguments (`{ lib, stdenv, ... }`) and returning a derivation. Files outside the package directory cannot be referenced; keep supporting files inside the package directory.
-- Limits: only packages called with `pkgs.callPackage` (not e.g. `python3Packages.callPackage`), only top-level attributes. Non-conforming packages use the category hierarchy (`pkgs/<category>/...`) plus `all-packages.nix` ([limitations](https://github.com/NixOS/nixpkgs/blob/master/pkgs/by-name/README.md#limitations)).
-- When a dependency version differs from the default (`libbar_2` instead of `libbar`), use the versioned name as the argument name rather than overriding in `all-packages.nix`; it makes the requirement part of the package interface.
-- Validate locally before pushing: `./ci/nixpkgs-vet.sh master` runs the same `nixpkgs-vet` checks CI uses ([ci/README](https://github.com/NixOS/nixpkgs/blob/master/ci/README.md)).
+Read them from `master` at the start of every contribution, even when you remember them. A local checkout can be weeks old. Fetch without changing the checked-out branch:
 
-## Package expression conventions
+```sh
+git fetch https://github.com/NixOS/nixpkgs master
+git show FETCH_HEAD:CONTRIBUTING.md
+```
 
-From [pkgs/README](https://github.com/NixOS/nixpkgs/blob/master/pkgs/README.md):
+Without a checkout, fetch `https://raw.githubusercontent.com/NixOS/nixpkgs/master/<path>`.
 
-- `pname` matches the upstream name and must not contain uppercase letters. Attribute names are valid Nix identifiers; digit-leading names get an underscore prefix (`0ad` -> `_0ad`). Keep hyphens, do not convert them to snake or camel case.
-- `version` MUST start with a digit (needed for `nix-env` name parsing). Untagged commits use `<prev-version>-unstable-YYYY-MM-DD` or `0-unstable-YYYY-MM-DD` when there is no preceding release ([versioning](https://github.com/NixOS/nixpkgs/blob/master/pkgs/README.md#versioning)). `fetchFromGitHub` rev can then be a commit hash.
-- `meta` goes last in the derivation. `meta.description`: one sentence, capitalized, no leading article, no package name, no trailing period or punctuation. `meta.license` must be set and match upstream. `meta.maintainers` must be set for new packages. `meta.mainProgram` is required when one obvious executable exists in `$out/bin` (or `$bin/bin`), as a hardcoded string, never `pname`; omit it when there is no single main executable.
-- `meta.sourceProvenance = [ lib.sourceTypes.binaryNativeCode ]` when repackaging binaries; it must be set whenever the package is not built from source.
-- Conditional dependencies: `buildInputs = lib.optional cond pkg`, never `if cond then [ pkg ] else null`.
-- Import-from-derivation is banned in nixpkgs; commit generated files instead ([pkgs README IFD](https://github.com/NixOS/nixpkgs/blob/master/pkgs/README.md#import-from-derivation)).
-- Package internal tests go in `passthru.tests`; run them with `nix-build -A <pkg>.passthru.tests`. New NixOS modules should also link their VM test into the package's `passthru.tests`.
+Before you write any commit message, pull request text, review, or comment, read the whole automation and AI policy in `CONTRIBUTING.md`, including its exemptions. It decides which text an agent may write and what must be disclosed. When the policy reserves text for a person and no exemption applies, give the user the facts to cover and check their draft for accuracy, but do not write wording for them to paste.
 
-## Scaffolding and version bumps
+For the rest, list the headings of the file with `grep '^#'` and read the sections that match:
 
-- `nix-init` (package `nix-init` in nixpkgs, or `nix run github:nix-community/nix-init`) interactively generates a `package.nix` skeleton from a URL, with correct fetcher and hash. Language-specific generators within it cover common ecosystems.
-- `nurl <url> <rev>` computes a hash for a fetcher invocation quickly, useful for manual bumps.
-- Manual bump procedure: edit `version`, set hash to `lib.fakeHash`, build, copy the `got:` hash from the mismatch error.
-- Automated bump: `nix-update <attr>` (package `nix-update`) edits the version and hashes in place. Flags: `--version branch` (or `branch=<name>`) updates to the latest commit of a branch, `--version-regex` filters tags, `--commit` creates the commit. Run from the nixpkgs checkout root.
-- Per-package automation: `passthru.updateScript = nix-update-script { };` (optionally `extraArgs`, `attrPath`) so the `@r-ryantm` bot keeps the package updated automatically. Alternatives: `gitUpdater`, `unstableGitUpdater` (for `-unstable-` versions), `directoryListingUpdater`, or a custom script/attrset as documented in [pkgs README automatic updates](https://github.com/NixOS/nixpkgs/blob/master/pkgs/README.md#automatic-package-updates). Update scripts that declare the `commit` supported feature print a documented JSON object per updated attribute; `update.nix --argstr commit true` then creates one Git commit per object.
+| Question | File on `master` |
+| --- | --- |
+| Which README covers the part I am changing? | `CONTRIBUTING.md`, overview |
+| May an agent write this text, and what must I disclose? | `CONTRIBUTING.md`, automation and AI policy |
+| Does this package belong in Nixpkgs? | `pkgs/README.md`, the questions before the steps for adding a package |
+| Which base branch? How many rebuilds are too many? What can be backported? | `CONTRIBUTING.md`, branch and staging sections |
+| How do I split and name commits? | `CONTRIBUTING.md`, commit conventions, and the README of the changed part |
+| How do I name, version, source, patch, and describe a package? | `pkgs/README.md`, conventions |
+| Where does the package file go? | `pkgs/by-name/README.md` |
+| What will a reviewer check? | `pkgs/README.md` or `nixos/README.md`, the review sections |
+| How do I remove or rename a package? | `pkgs/README.md`, removal steps |
+| How do I add a module and its test? | `nixos/README.md` and `nixos/doc/manual/development/` |
+| Does this need a release note? | `CONTRIBUTING.md`, release notes |
+| How do I become a maintainer? | `maintainers/README.md` |
+| What does CI check, and who can use the merge bot? | `ci/README.md` |
+| What does the pull request form ask? | `.github/PULL_REQUEST_TEMPLATE.md` |
+| What does this language or hook expect? | `doc/languages-frameworks/` and `doc/hooks/` |
 
-## Review with nixpkgs-review
+If a file or section has moved, start again from the overview in `CONTRIBUTING.md`.
 
-- Build a PR and everything that depends on changed packages: `nixpkgs-review pr <N>` (e.g. via `nix run nixpkgs#nixpkgs-review -- pr <N>` or `nix-shell -p nixpkgs-review --run "nixpkgs-review pr <N>"`).
-- `nixpkgs-review wip` reviews uncommitted changes (`--staged` restricts to staged ones); `nixpkgs-review rev HEAD` the last commit.
-- After the run it drops you in a shell with the built packages on PATH; `nixpkgs-review` prints a per-package result list you paste into the PR review. It reuses ofborg evaluation results to skip local evaluation when available, falling back to local evaluation otherwise ([README](https://github.com/Mic92/nixpkgs-review)).
+## Look beyond the rules
 
-## Branch choice and staging flow
+| Need | Source |
+| --- | --- |
+| What reviewers ask for today | Review comments on recently merged pull requests of the same kind, such as `init at` for the same language |
+| How to express something in Nix | A recently changed package that uses the same builder. Old packages keep old patterns |
+| Why something was refused or reverted | The whole discussion on that pull request and the ones it links |
+| Whether a rule is about to change | Open pull requests that edit `CONTRIBUTING.md` or `pkgs/README.md`, and the development category on [Discourse](https://discourse.nixos.org/c/dev/14) |
+| Where to ask for a review | `CONTRIBUTING.md`, the advice on getting a pull request merged. It links the current threads and rooms |
+| Which channels contain a merged change | [Pull request tracker](https://nixpk.gs/pr-tracker.html) |
 
-Decision order, from [CONTRIBUTING.md](https://github.com/NixOS/nixpkgs/blob/master/CONTRIBUTING.md):
+Wiki pages, blog posts, forum answers, and one reviewer's preference are leads. Confirm them on `master` before you present them as rules.
 
-- Default: `master`.
-- Mass rebuild: CI assigns `rebuild` labels automatically. As a rule of thumb, at 500+ rebuilds consider `staging`; at 1000+ the PR is a mass rebuild and MUST target `staging` instead of `master` ([CONTRIBUTING.md](https://github.com/NixOS/nixpkgs/blob/master/CONTRIBUTING.md#changes-causing-mass-rebuilds)). Release-branch mass rebuilds go to `staging-YY.MM`. Linux kernel updates are an exception: they go to `staging-nixos`.
-- Changes rebuilding all NixOS tests (label `10.rebuild-nixos-tests`) and Linux kernel updates: `staging-nixos`, which is merged into `master` roughly weekly, typically when mainline kernel updates or critical security fixes land.
-- Flow: `staging` is manually merged into `staging-next` (Hydra-built), `staging-next` is manually merged into `master` via PR once regressions are ruled out. Automated merges run continuously in the other direction: `master` into `staging-next`, and `staging-next` into `staging` ([branch overview](https://github.com/NixOS/nixpkgs/blob/master/CONTRIBUTING.md#staging)).
-- Backports: acceptable changes are new packages/modules, security fixes, patch versions with fixes, and minor versions without breaking changes; breaking major updates only for security-critical applications (firefox, chromium) and clients that fail without updates (spotify, steam, discord) ([acceptable for releases](https://github.com/NixOS/nixpkgs/blob/master/CONTRIBUTING.md#changes-acceptable-for-releases)). A maintainer adds the `backport release-YY.MM` label, which opens the backport PR automatically. Manual backports: cherry-pick with `git cherry-pick -x` (or `-xe` with a reason), base branch `release-YY.MM`. NEVER use `nixos-YY.MM` as a base; it is the tested channel pointer. Oldest supported release: `nix-instantiate --eval -A lib.trivial.oldestSupportedRelease`.
-- Rebasing a PR from `master` to `staging`: `git rebase --onto upstream/staging... upstream/master` (rebases onto the merge base to avoid mass local rebuilds), force-push, edit the PR base on GitHub, then final `git rebase upstream/staging` if conflicts require it.
+## Before you package
 
-## Commit and PR conventions
+Do these checks before writing an expression. Each one can end the work early.
 
-- Package commits: `<attr>: <old> -> <new>`, `<attr>: init at <version>`, `<attr>: fix build`, etc. Body links release notes/changelog. Example: `firefox: 54.0.1 -> 55.0`. For multi-version package sets use the unversioned attribute (`python3Packages.requests`), braces for several: `python3Packages.{numpy,scipy}: fix build`. The prefix drives CI auto-builds, so it is functional, not cosmetic.
-- Module commits: `nixos/<module>: <what>` e.g. `nixos/nginx: refactor config generation`.
-- Maintainer commits: `maintainers: add <handle>` as a separate commit, ordered before the commits that use it.
-- One logical change per commit; squash fixups; no trailing period in the summary line.
-- PR title starting with `WIP:` or containing `[WIP]` suppresses automatic builds; marking a PR as draft does NOT prevent automatic builds ([pkgs README](https://github.com/NixOS/nixpkgs/blob/master/pkgs/README.md#commit-conventions)). Test with sandboxing enabled (`sandbox = true` in `/etc/nix/nix.conf`, default on Linux, off on other platforms).
-- PR template checkboxes: tick only what you actually did; inapplicable entries may be removed. Neither is a merge requirement.
+1. **Search for earlier attempts.** Include closed, merged, and reverted pull requests:
 
-## Formatting and CI checks
+   ```sh
+   gh pr list --repo NixOS/nixpkgs --state all --search '<name> in:title' --json number,title,state,url
+   gh issue list --repo NixOS/nixpkgs --state all --search '<name> in:title' --json number,title,state,url
+   ```
 
-- CI enforces the official `nixfmt` (RFC-style) formatter on all Nix files via `.github/workflows/lint.yml`. Run `nix fmt`, `nix develop --command treefmt`, or `nix-shell --run treefmt` from the repo root. The treefmt configuration lives in `ci/treefmt.nix`.
-- `nixpkgs-vet` validates the `pkgs/by-name` structure in CI; locally `./ci/nixpkgs-vet.sh master`.
-- `ofborg` builds changed packages and runs NixOS tests; it still exists and its results appear on the PR, but it is not a required status check. The required checks are the `PR / ...` GitHub Actions jobs ([CONTRIBUTING.md merge section](https://github.com/NixOS/nixpkgs/blob/master/CONTRIBUTING.md#how-to-merge-pull-requests)).
+   A merged `init` does not mean that the package is still there. Look for a later `Revert` and confirm the file on `master`.
+2. **Check that the package belongs in Nixpkgs.** Answer the questions in `pkgs/README.md` with evidence, such as the upstream README, release history, and users. Tell the user about a weak answer before you build anything.
+3. **Confirm the latest version upstream.** Use the project's own repository, tags, or changelog. The download manifest or URL that an existing package uses can stop updating while upstream releases elsewhere.
+4. **Look for the source.** Check the upstream organization, not only the download page. If only binaries exist, recheck before each review round, because source can be published later.
+5. **Check every dependency on `master`,** including compilers and build tools. For a missing one, repeat step 1 with its name.
 
-## Maintainers and the merge bot
+When a dependency is missing or was reverted, report the blocker. Do not vendor a compiler or toolchain inside the package to avoid it: that hides the refused package from the review it needs. The remaining choices are to wait, to contribute the dependency if it passes step 2 itself, or to keep the package in a personal flake or overlay.
 
-- Adding yourself as maintainer: edit `maintainers/maintainer-list.nix` in a commit `maintainers: add <handle>`, then reference `lib.maintainers.<handle>` in `meta.maintainers`. After merge you are invited to the `NixOS/nixpkgs-maintainers` team (invite valid one week, arrives by email).
-- Merge bot: comment `@NixOS/nixpkgs-merge-bot merge` on a PR. Constraints ([ci/README merge-bot](https://github.com/NixOS/nixpkgs/blob/master/ci/README.md#nixpkgs-merge-bot)): the PR targets a development branch, touches only `pkgs/by-name` packages, is not a draft, is opened by a committer or `@r-ryantm` or backported via label or approved by a committer, you are in the `nixpkgs-maintainers` team and a maintainer of all touched packages, and no committer has an outstanding "changes requested" review. If CI is green the bot adds the PR to the merge queue; if pending it enables auto-merge; if CI already failed, fix it and comment again.
-- Branch classes for CI: `master`/`release-*` are primary development branches (PRs required), `staging-*`/`haskell-updates` secondary, `backport-*`/`wip-*`/`revert-*` short-lived work branches, `nixos-*`/`nixpkgs-*` are channel branches that never receive PRs.
+## Write and check the change
 
-## Release notes, modules, removals, security, AI policy
+- `nix-init` drafts a package from a URL, `nurl <url> <rev>` prints a fetcher call with its hash, and `nix-update <attr>` changes a version and its hashes. Review their output as you would review your own.
+- Write the package with `packaging.md` and `language-builders.md`. Prove that it works with `testing.md`.
+- Run the formatter and the local CI checks that `CONTRIBUTING.md` and `ci/README.md` name.
+- `nixpkgs-review rev HEAD` builds the last commit and the packages that depend on it. Use `wip` for uncommitted changes and `pr <number>` for a pull request. It builds `passthru.tests` only with `--tests`.
+- Test an update script by running it. Set the package back to an older version with wrong hashes, run the script, and check that it restores the current file exactly.
+- Claim only the platforms, tests, and tools that you ran on the submitted commit. A matching hash does not show that a platform works.
 
-- Release notes: breaking/significant package changes go into `doc/release-notes/rl-<next>.section.md`; NixOS module additions/removals and breaking module changes go into `nixos/doc/manual/release-notes/rl-<next>.section.md`. Package removals do NOT get release notes; they get a throwing alias instead.
-- New NixOS module: add the module file under `nixos/modules/`, register it in `nixos/modules/module-list.nix`, add a VM test in `nixos/tests/` registered in `nixos/tests/all-tests.nix`, wire the test into the package's `passthru.tests`. Removed options use `mkRemovedOptionModule`, renames `mkRenamedOptionModuleWith`; details in `modules.md` and `testing.md`.
-- Removing a package: delete its directory, remove from `all-packages.nix` if present, add a throwing alias in `pkgs/top-level/aliases.nix` explaining why and when (`pkgname = throw "'pkgname' was removed because ..."; # added YYYY-MM-DD`), verify with `nix-env -qaP -f . --show-trace`. Commit message `<pkg>: remove` with the reason and upstream reference.
-- Security fixes: acceptable for backport at any severity. Security-critical fast-moving packages such as Chrome or Firefox and their forks must have at least one committer among the maintainers ([pkgs README](https://github.com/NixOS/nixpkgs/blob/master/pkgs/README.md)).
-- AI/automation policy ([full text](https://github.com/NixOS/nixpkgs/blob/master/CONTRIBUTING.md#automationai-policy)): contributors must understand and review every contribution before submission; vibe coding without review is not permitted. LLM-based tool use on commits MUST be disclosed with an `Assisted-by:` commit trailer naming at least the tool and the primary model name/version; `Co-authored-by` does not satisfy this. LLM output is banned in prose of comments, issues, PR bodies, reviews, and commit message bodies (subject lines and trailers of commit messages are exempt). `nix-update`, `@r-ryantm`, CI bots and other standard community automation are exempt. Draft PRs may contain not fully reviewed automation output if it is reviewed by the time the PR is marked ready. Enforcement: violations can close or hide the contribution; deliberate violations count as Code of Conduct breaches ("wasting other people's time with low quality contributions").
+## While the pull request waits
+
+CI results describe the day they ran. Upstream and `master` keep changing. Before you mark a pull request ready, ask for a review, or answer a reviewer, check these points again:
+
+- **Links.** Request the homepage, changelog, update manifest, and every platform's source URL. A cached source hides a dead link, so a passing build is not evidence. After the source has been built once, `nix-build -A <name>.src --check` downloads it again. A Nixpkgs mirror can still answer for a dead `fetchurl` link, so request the upstream URL itself too.
+- **Version and source.** Repeat steps 3 and 4 above.
+- **Dependencies.** Confirm that each one is still on `master`, then evaluate the package on top of current `master`.
+- **Text.** Check that code comments and the description are still true, such as a comment that says no source is available.
+
+If any check fails, tell the user and keep the pull request in draft until it is fixed.
+
+Keep unfinished work on a pushed branch of the user's fork, because a local branch can disappear. Ask first if the user has not approved pushing. Use a separate branch when the work cannot pass yet, for example while it waits for a dependency. The pull request branch then stays reviewable. Confirm the pushed commit with `git ls-remote`.

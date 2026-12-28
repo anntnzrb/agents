@@ -66,6 +66,7 @@ Evaluation and builds are safe. The following actions change a machine, a lock f
 - Any `disko` or `nixos-anywhere` run. Both can erase disks
 - Adding a substituter, a trusted key, or a trusted user. A trusted user is equivalent to root
 - Pushing to a binary cache
+- Opening a pull request, marking it ready, or commenting on an upstream project
 
 ## Required follow-up reads
 
@@ -83,10 +84,10 @@ Read the rows that match the task. Most tasks need one or two.
 | Rust, Go, Python, Node, .NET, JVM, and other builders | `references/language-builders.md` | Packaging a project in one of these ecosystems |
 | Cross compilation, static builds, containers, images | `references/cross-images.md` | Targeting another platform or producing an image |
 | Options, types, merging, service modules | `references/modules.md` | Writing or debugging a module |
-| Package checks, unit tests, NixOS VM tests | `references/testing.md` | Adding or running tests |
+| Package checks, unit tests, NixOS VM tests | `references/testing.md` | Adding or running tests, proving that a package works, or handling upstream tests that fail |
 | NixOS rebuilds, upgrades, services, recovery | `references/nixos.md` | Changing or operating a NixOS machine |
 | Remote deployment, disko, secrets | `references/deployment-secrets.md` | Installing or deploying hosts, or handling secrets |
 | Home Manager and nix-darwin | `references/home-manager-darwin.md` | Configuring a user environment or macOS |
 | Error messages, failed builds, closure size, slow evaluation | `references/debugging.md` | Anything fails or is unexpectedly slow |
-| Nixpkgs contribution rules | `references/nixpkgs-contributing.md` | Preparing a change for the nixpkgs repository |
+| Where the live Nixpkgs rules are, checks before packaging, waiting pull requests | `references/nixpkgs-contributing.md` | Before starting any change for the nixpkgs repository, and before each update to its pull request |
 | Third-party tools, their status, and how to choose | `references/ecosystem.md` | Adding a Nix tool or flake input, or working with an unfamiliar one |

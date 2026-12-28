@@ -111,7 +111,7 @@ When enabled, attributes are passed to the builder as shell variables from `$NIX
 - Lists become real bash arrays: iterate with `for flag in "''${cmakeFlags[@]}"`, not over a space-split string.
 - `passAsFile` is disabled; read `$NIX_ATTRS_JSON_FILE` instead.
 - Attributes meant to be exported as environment variables must be set in the nested `env` attrset; attributes outside `env` become local shell variables in the build script.
-- The nixpkgs manual states new top-level packages MUST enable it.
+- Nixpkgs can require it for new packages. Check the current rule in `doc/stdenv/stdenv.chapter.md` on `master`.
 
 Defaults as of 26.11 (verified in [rl-2611](https://github.com/NixOS/nixpkgs/blob/nixos-26.11/doc/release-notes/rl-2611.section.md)):
 
@@ -241,7 +241,7 @@ All used via `nativeBuildInputs` (or `nativeInstallCheckInputs` for installCheck
 
 `passthru` ([manual](https://nixos.org/manual/nixpkgs/stable/#chap-passthru)):
 
-- `passthru.tests`: package tests run by ofborg/nixpkgs-review, e.g. `passthru.tests.version = testers.testVersion { package = finalAttrs.finalPackage; };` or NixOS VM tests via `nixosTests.foo`.
+- `passthru.tests`: package tests that `nixpkgs-review --tests` builds, e.g. `passthru.tests.version = testers.testVersion { package = finalAttrs.finalPackage; };` or NixOS VM tests via `nixosTests.foo`.
 - `passthru.updateScript`: consumed by `nix-shell maintainers/scripts/update.nix` and `nix-update`; commonly `passthru.updateScript = nix-update-script { };` or `gitUpdater`/`unstableGitUpdater` variants ([manual](https://nixos.org/manual/nixpkgs/stable/#var-passthru-updateScript)).
 - `requireFile`-based derivations default to `meta.license = lib.licenses.unfree` since 26.11, so they need unfree allowance to evaluate.
 - Changing `passthru` does not rebuild the package, because it is not part of the derivation.

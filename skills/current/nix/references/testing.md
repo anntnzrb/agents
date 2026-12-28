@@ -5,6 +5,8 @@ Read when writing checks, package tests, `lib` unit tests, or NixOS VM tests, or
 ## Contents
 
 - The testing pyramid
+- Prove that a package works
+- Upstream tests that fail in the sandbox
 - `pkgs.testers.*` quick reference
 - Library unit tests: `lib.debug.runTests`, nix-unit
 - Complete NixOS VM test example
@@ -21,10 +23,49 @@ Cheapest first; prefer the highest level that actually exercises the failure you
 2. Evaluation with errors: `lib.evalModules` probing modules and their assertions without building anything.
 3. Build-time checks: `runCommand` derivations, `testers.testEqualContents`, `installCheckPhase` inside a package build, `doCheck`/`checkPhase`.
 4. `nix flake check`: builds all `checks.<system>` plus evaluates flake-level schema.
-5. `passthru.tests`: attribute set of test derivations attached to a package, picked up by ofborg and `nixpkgs-review`; link NixOS tests via `passthru.tests = { inherit (nixosTests) myservice; }` ([linking-nixos-tests](https://nixos.org/manual/nixos/unstable/#sec-linking-nixos-tests-to-packages)).
+5. `passthru.tests`: attribute set of test derivations attached to a package, built by `nixpkgs-review --tests`; link NixOS tests via `passthru.tests = { inherit (nixosTests) myservice; }` ([linking-nixos-tests](https://nixos.org/manual/nixos/unstable/#sec-linking-nixos-tests-to-packages)).
 6. NixOS VM tests: full-system integration, minutes each. Reserve for service interaction, boot, networking.
 
 `installCheckPhase` runs after `fixupPhase` inside the package build itself; use it for `versionCheckHook`-style smoke tests that need the installed result. It is distinct from `checkPhase`, which runs before install. Hooks such as `versionCheckHook` are added to `nativeInstallCheckInputs` and require `doInstallCheck = true` ([stdenv.chapter.md](https://nixos.org/manual/nixpkgs/stable/#ssec-installCheck-phase)).
+
+## Prove that a package works
+
+A successful build shows only that the build finished. Choose the checks below that match what the package claims.
+
+- **Use plain nixpkgs.** `nix-build` in a nixpkgs checkout also loads the user's `~/.config/nixpkgs`, so a personal overlay can supply a dependency that nixpkgs does not have. Turn both off:
+
+  ```sh
+  nix-build --arg config '{ }' --arg overlays '[ ]' -A <name>
+  ```
+
+  If a dependency exists only in a test overlay, report that the package does not evaluate in nixpkgs yet.
+- **Run it on each platform in `meta.platforms`.** Run the installed program on real input, not only `--version`. List the platforms that you did not run.
+- **Read the runtime closure.** `nix path-info -rsSh <store-path>` lists it with sizes. A compiler, source tree, or `-dev` output there is usually a leaked reference. Find its origin with `nix why-depends <store-path> <unwanted-path>`.
+- **Check the CPU requirement.** Some compilers target the build machine or a recent CPU level by default. Set the generic target of the platform, then run the program on an older emulated CPU. `qemu-x86_64` comes from `qemu-user`:
+
+  ```sh
+  qemu-x86_64 -cpu Nehalem <program> <args>
+  ```
+
+  Nehalem has no AVX, so a program that needs it dies with an illegal instruction. The run covers only the code that it executes. To cover the rest, count AVX registers with `objdump -d <program> | grep -cE '%[yz]mm'`. A nonzero count can be harmless when the program selects code at run time.
+- **Compare with the reference tool.** When a program claims compatibility with another, run both on the same input and compare standard output, standard error, and exit codes. Include cases that match, cases that match nothing, and errors. Two empty results prove little, so check that the matching cases print something.
+- **Check the check.** Before you trust a zero count or an empty diff, run the same command on input that must give another result. A missing tool or a wrong path also produces nothing.
+
+## Upstream tests that fail in the sandbox
+
+Do not patch or skip a test until you know why it fails. Read the full log and list every failure, because a truncated log hides some of them. Then classify each one:
+
+| Cause | Evidence | Action |
+| --- | --- | --- |
+| Sandbox | The test needs something that the sandbox lacks, and it passes once you supply that | Supply it, or substitute the path in the test source |
+| Outdated test | The program behaves as documented or like the reference tool, and upstream has since changed the test | Use the upstream fix as a patch, or skip that test by name with a comment that links the upstream change |
+| Real bug | The wrong behavior reproduces outside the sandbox with the installed program | Fix the package or report it upstream. Do not skip the test |
+
+The Linux sandbox has `/bin/sh` but no `/usr/bin/env` and no other program in `/bin` or `/usr/bin`. It also has no network, no terminal, an unset locale, a `HOME` that does not exist, and few entries in `/etc`. `patchShebangs` fixes scripts that are in the source tree when it runs. It does not fix a path inside a test's code or a script that the test writes while it runs. Use `substituteInPlace --replace-fail` for those paths.
+
+Rerun the whole suite after each fix. A failure that remains needs its own cause. To decide between an outdated test and a real bug, reproduce the case by hand with the package, the reference tool, and an upstream build if one exists.
+
+When no reason fits, report the test as unexplained. Do not turn off the whole suite to hide it.
 
 ## pkgs.testers
 
@@ -193,7 +234,7 @@ Port forwarding single-VM tests without the backdoor: `QEMU_NET_OPTS="hostfwd=tc
 CI patterns:
 
 - GitHub Actions: `nix build .#checks.x86_64-linux.<name>` after installing Nix with KVM available (Ubuntu runners expose `/dev/kvm`). For large job matrices use `nix-eval-jobs --flake` (newline-delimited JSON, `--gc-roots-dir` prevents GC races, `--check-cache-status` adds a `cacheStatus` field) or `nix-fast-build --skip-cached` to build only cache misses.
-- Hydra/ofborg: expose tests in flake `checks` or hydraJobs; `passthru.tests` linkage lets `nixpkgs-review` build them automatically for changed packages.
+- Hydra: expose tests in flake `checks` or `hydraJobs`.
 - Bound the runtime: tests default to a one hour timeout; set `globalTimeout` in the test module to fail fast in CI.
 
 Testing modules without a VM: evaluate with `lib.evalModules` and compare values from `config`. `assertions` and `warnings` are NixOS options, so a module that sets them needs `lib.nixosSystem` or stub declarations:
