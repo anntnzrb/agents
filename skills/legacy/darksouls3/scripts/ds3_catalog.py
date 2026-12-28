@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from ds3_core import *
 
-# ── Build-Rings Mapping ─────────────────────────────────────────
 # Maps build archetypes to recommended ring name sets.
 
 BUILD_RINGS: dict[str, set[str]] = {
@@ -117,15 +116,11 @@ BUILD_RINGS: dict[str, set[str]] = {
     },
 }
 
-# ── Spell-Type Key ──────────────────────────────────────────────
-
 SPELL_TYPE_KEY: dict[str, str] = {
     "sorcery": "sorceries",
     "miracle": "miracles",
     "pyromancy": "pyromancies",
 }
-
-# ── Ring Category Metadata ──────────────────────────────────────
 
 RING_CATEGORY_ORDER = [
     "hp",
@@ -159,7 +154,6 @@ RING_CATEGORY_NAMES: dict[str, str] = {
     "resistance": "Status Resistance",
 }
 
-# ── NPC Questlines Catalog ─────────────────────────────────────
 # 17 NPCs with questline steps, rewards, missable flags, and cutoff conditions.
 # Data from Fextralife Wiki cross-referenced with Wikidot (June 2026).
 
@@ -488,7 +482,6 @@ NPC_QUESTS: dict[str, dict] = {
     },
 }
 
-# ── Spell Catalog ─────────────────────────────────────────────────
 # All base-game spells required for Master achievements.
 # Data from Fextralife Wiki + Wikidot, cross-referenced (June 2026).
 
@@ -1462,7 +1455,6 @@ SPELLS: dict[str, list[dict]] = {
 }
 
 RINGS: list[dict] = [
-    # ── Life Ring series ──
     {
         "name": "Life Ring",
         "effect": "Increases max HP by 7%",
@@ -1499,7 +1491,6 @@ RINGS: list[dict] = [
         "category": "hp",
         "builds": ["all"],
     },
-    # ── Chloranthy Ring series ──
     {
         "name": "Chloranthy Ring",
         "effect": "Increases stamina recovery speed (+7/s)",
@@ -1536,7 +1527,6 @@ RINGS: list[dict] = [
         "category": "stamina",
         "builds": ["all"],
     },
-    # ── Havel's Ring series ──
     {
         "name": "Havel's Ring",
         "effect": "Increases max equip load by 15%",
@@ -1573,7 +1563,6 @@ RINGS: list[dict] = [
         "category": "equip_load",
         "builds": ["all"],
     },
-    # ── Ring of Favor series ──
     {
         "name": "Ring of Favor",
         "effect": "+3% HP, +10% stamina, +5% equip load",
@@ -1610,7 +1599,6 @@ RINGS: list[dict] = [
         "category": "equip_load",
         "builds": ["all"],
     },
-    # ── Ring of Steel Protection series ──
     {
         "name": "Ring of Steel Protection",
         "effect": "Reduces physical damage taken by 10%",
@@ -1647,7 +1635,6 @@ RINGS: list[dict] = [
         "category": "defense",
         "builds": ["all"],
     },
-    # ── Flame Stoneplate Ring series ──
     {
         "name": "Flame Stoneplate Ring",
         "effect": "Increases fire damage absorption by 13%",
@@ -1675,7 +1662,6 @@ RINGS: list[dict] = [
         "category": "elemental",
         "builds": ["all"],
     },
-    # ── Thunder Stoneplate Ring series ──
     {
         "name": "Thunder Stoneplate Ring",
         "effect": "Increases lightning damage absorption by 13%",
@@ -1703,7 +1689,6 @@ RINGS: list[dict] = [
         "category": "elemental",
         "builds": ["all"],
     },
-    # ── Dark Stoneplate Ring series ──
     {
         "name": "Dark Stoneplate Ring",
         "effect": "Increases dark damage absorption by 13%",
@@ -1731,7 +1716,6 @@ RINGS: list[dict] = [
         "category": "elemental",
         "builds": ["all"],
     },
-    # ── Magic Stoneplate Ring series ──
     {
         "name": "Magic Stoneplate Ring",
         "effect": "Increases magic damage absorption by 13%",
@@ -1759,7 +1743,6 @@ RINGS: list[dict] = [
         "category": "elemental",
         "builds": ["all"],
     },
-    # ── Speckled Stoneplate Ring ──
     {
         "name": "Speckled Stoneplate Ring",
         "effect": "Increases fire, magic, lightning, and dark absorption by 5%",
@@ -1778,7 +1761,6 @@ RINGS: list[dict] = [
         "category": "elemental",
         "builds": ["all"],
     },
-    # ── Clutch Rings ──
     {
         "name": "Fire Clutch Ring",
         "effect": "Increases fire attack by 15%, reduces physical absorption by 10%",
@@ -1815,7 +1797,6 @@ RINGS: list[dict] = [
         "category": "damage",
         "builds": ["sorcerer"],
     },
-    # ── Wolf Ring series ──
     {
         "name": "Wolf Ring",
         "effect": "Increases poise by 4",
@@ -1852,7 +1833,6 @@ RINGS: list[dict] = [
         "category": "covenant",
         "builds": ["all"],
     },
-    # ── Wood Grain Ring series ──
     {
         "name": "Wood Grain Ring",
         "effect": "Extends roll invincibility frames slightly",
@@ -1880,7 +1860,6 @@ RINGS: list[dict] = [
         "category": "stamina",
         "builds": ["dex"],
     },
-    # ── Covetous Gold Serpent Ring series ──
     {
         "name": "Covetous Gold Serpent Ring",
         "effect": "Item discovery +50 (boosts drop rate)",
@@ -1917,7 +1896,6 @@ RINGS: list[dict] = [
         "category": "discovery",
         "builds": ["luck"],
     },
-    # ── Covetous Silver Serpent Ring series ──
     {
         "name": "Covetous Silver Serpent Ring",
         "effect": "Souls gained +10%",
@@ -1954,7 +1932,6 @@ RINGS: list[dict] = [
         "category": "discovery",
         "builds": ["all"],
     },
-    # ── Ring of the Evil Eye series ──
     {
         "name": "Ring of the Evil Eye",
         "effect": "Restores 30 HP per enemy killed",
@@ -1991,7 +1968,6 @@ RINGS: list[dict] = [
         "category": "recovery",
         "builds": ["all"],
     },
-    # ── Stat Rings ──
     {
         "name": "Knight's Ring",
         "effect": "Raises Strength by 5",
@@ -2046,7 +2022,6 @@ RINGS: list[dict] = [
         "category": "stat",
         "builds": ["all"],
     },
-    # ── Spell Rings ──
     {
         "name": "Bellowing Dragoncrest Ring",
         "effect": "Boosts sorcery damage by 20%",
@@ -2200,7 +2175,6 @@ RINGS: list[dict] = [
         "category": "spell",
         "builds": ["sorcerer", "cleric"],
     },
-    # ── Utility Rings ──
     {
         "name": "Silvercat Ring",
         "effect": "Negates fall damage (except lethal falls)",
@@ -2426,7 +2400,6 @@ RINGS: list[dict] = [
         "category": "utility",
         "builds": ["sorcerer", "cleric"],
     },
-    # ── Status Resistance Rings ──
     {
         "name": "Bloodbite Ring",
         "effect": "Increases bleed resistance by 90 points",
@@ -2491,8 +2464,6 @@ RINGS: list[dict] = [
         "builds": ["all"],
     },
 ]
-
-# ── Catalog Lookup Helpers ──────────────────────────────────────
 
 
 def rings_by_build(build: str) -> list[dict]:

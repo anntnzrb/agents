@@ -23,8 +23,6 @@ CACHE_DIR = Path(
     os.environ.get(CACHE_ENV, "~/.cache/darksouls3-companion"),
 ).expanduser()
 
-# ── Source Registry ──────────────────────────────────────────────
-
 
 @dataclass
 class SourceRecord:
@@ -146,8 +144,6 @@ SOURCES: dict[str, SourceRecord] = {
     ),
 }
 
-# ── Cache helpers ─────────────────────────────────────────────────
-
 
 def cache_dir() -> Path:
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -186,8 +182,6 @@ def fetch_cached(key: str, url: str, *, force: bool = False) -> str:
     return content
 
 
-# ── Spoiler filter ───────────────────────────────────────────────
-
 # Names the player has already encountered (tracking-file driven or explicitly mentioned)
 known_names: set[str] = set()
 
@@ -210,8 +204,6 @@ def spoiler_safe(name: str) -> str:
         return name.title()
     return "an area you haven't reached yet"
 
-
-# ── Data Constants ───────────────────────────────────────────────
 
 ORIGINS: dict[str, dict] = {
     "knight": {

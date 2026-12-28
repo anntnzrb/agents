@@ -78,10 +78,6 @@ _ARMOR_NAMES: dict[int, str] = {}
 _RING_NAMES: dict[int, str] = {}
 _GOODS_NAMES: dict[int, str] = {}
 
-# ---------------------------------------------------------------------------
-# Types
-# ---------------------------------------------------------------------------
-
 
 class StatBlock(TypedDict):
     name: str
@@ -234,10 +230,6 @@ class MissedSummary(TypedDict):
     stats: StatBlock
     progress: ProgressSummary
 
-
-# ---------------------------------------------------------------------------
-# BND4 parsing
-# ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -395,10 +387,6 @@ def read_stats(path: str | Path, slot: int = 0) -> StatBlock:
 def read_name(path: str | Path, slot: int = 0) -> str:
     return read_stats(path, slot)["name"]
 
-
-# ---------------------------------------------------------------------------
-# Event flag / boss / bonfire readers
-# ---------------------------------------------------------------------------
 
 
 def _boss_flags_supported() -> bool:
