@@ -84,7 +84,6 @@ if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
     sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8")
 
 
-# ============ CONFIGURATION ============
 REASONING_FILE: str = "ui-reasoning.csv"
 BOX_WIDTH: int = 90
 HEX_COLOR_LENGTH: int = 6
@@ -97,7 +96,6 @@ SEARCH_CONFIG: dict[str, dict[str, int]] = {
     "typography": {"max_results": 2},
 }
 
-# ============ DESIGN DIALS (1-10) ============
 # Inspired by taste-skill's DESIGN_VARIANCE / MOTION_INTENSITY / VISUAL_DENSITY
 # knobs: three optional 1-10 sliders that bias the existing query-based search
 # instead of replacing it. Each dial buckets into a low/mid/high tier.
@@ -445,7 +443,6 @@ def _score_match(result: dict[str, str], priority_keywords: list[str]) -> int:
     return score
 
 
-# ============ DESIGN SYSTEM GENERATOR ============
 @final
 class DesignSystemGenerator:
     """Generates design system recommendations from aggregated searches."""
@@ -640,14 +637,12 @@ class DesignSystemGenerator:
         motion_info = _resolve_dial("motion", motion)
         density_info = _resolve_dial("density", density)
 
-        # Step 1: First search product to get category
         product_raw = search(query, "product", 1)
         product_results = self._extract_results(product_raw)
         category = "General"
         if product_results:
             category = product_results[0].get("Product Type", "General")
 
-        # Step 2: Get reasoning rules for this category
         reasoning = self._apply_reasoning(category, query)
         style_priority = _as_str_list(reasoning.get("style_priority"))
 
@@ -658,13 +653,11 @@ class DesignSystemGenerator:
             kw_list = _as_str_list(variance_info.get("style_keywords"))
             effective_style_priority = kw_list + style_priority
 
-        # Step 3: Multi-domain search with style priority hints
         search_results = self._multi_domain_search(
             query, category, reasoning, effective_style_priority
         )
         search_results["product"] = product_raw  # Reuse product search
 
-        # Step 4: Select best matches from each domain using priority
         style_results = self._extract_results(_as_obj_dict(search_results.get("style")))
         color_results = self._extract_results(_as_obj_dict(search_results.get("color")))
         typography_results = self._extract_results(
@@ -705,8 +698,6 @@ class DesignSystemGenerator:
             elif motion_matches:
                 motion_snippet = motion_matches[0]
 
-        # Step 5: Build final recommendation
-        # Combine effects from both reasoning and style search
         style_effects = str(best_style.get("Effects & Animation", ""))
         reasoning_effects = str(reasoning.get("key_effects", ""))
         combined_effects = style_effects or reasoning_effects
@@ -804,7 +795,6 @@ class DesignSystemGenerator:
         }
 
 
-# ============ OUTPUT FORMATTERS ============
 def hex_to_ansi(hex_color: str) -> str:
     """Convert hex color to ANSI True Color swatch (██) with fallback."""
     if not hex_color or not hex_color.startswith("#"):
@@ -1292,7 +1282,6 @@ def format_markdown(design_system: dict[str, object]) -> str:
     return "\n".join(lines)
 
 
-# ============ MAIN ENTRY POINT ============
 def generate_design_system(  # noqa: PLR0913, PLR0917 - public API signature required by search.py and CLI
     query: str,
     project_name: str | None = None,
@@ -1345,7 +1334,6 @@ def generate_design_system(  # noqa: PLR0913, PLR0917 - public API signature req
     return {"text": text, "design_system": design_system, "persistence": persistence}
 
 
-# ============ PERSISTENCE FUNCTIONS ============
 def safe_slug(name: str, fallback: str = "default") -> str:
     """Convert a name to a safe single path segment."""
     return re.sub(r"[^a-z0-9_-]+", "-", name.lower()).strip("-") or fallback
@@ -1409,7 +1397,6 @@ def persist_design_system(
 
     created_files: list[str] = []
 
-    # Create directories
     design_system_dir.mkdir(parents=True, exist_ok=True)
     pages_dir.mkdir(parents=True, exist_ok=True)
 
@@ -1878,7 +1865,6 @@ def format_page_override_md(
     timestamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
     page_title = page_name.replace("-", " ").replace("_", " ").title()
 
-    # Detect page type and generate intelligent overrides
     page_overrides = _generate_intelligent_overrides(
         page_name,
         page_query,
@@ -2065,7 +2051,6 @@ def _generate_intelligent_overrides(
     query_lower = (page_query or "").lower()
     combined_context = f"{page_lower} {query_lower}"
 
-    # Search across multiple domains for page-specific guidance
     style_search = search(combined_context, "style", max_results=1)
     ux_search = search(combined_context, "ux", max_results=3)
     landing_search = search(combined_context, "landing", max_results=1)
@@ -2126,7 +2111,6 @@ def _detect_page_type(context: str, style_results: list[dict[str, str]]) -> str:
     return "General"
 
 
-# ============ CLI SUPPORT ============
 if __name__ == "__main__":
     import argparse
 

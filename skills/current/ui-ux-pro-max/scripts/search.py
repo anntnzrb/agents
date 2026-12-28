@@ -186,7 +186,6 @@ if __name__ == "__main__":
     _ = parser.add_argument(
         "--full", action="store_true", help="Do not truncate long field values"
     )
-    # Design system generation
     _ = parser.add_argument(
         "--design-system",
         "-ds",
@@ -207,7 +206,6 @@ if __name__ == "__main__":
         default="ascii",
         help="Output format for design system",
     )
-    # Persistence (Master + Overrides pattern)
     _ = parser.add_argument(
         "--persist",
         action="store_true",
@@ -258,7 +256,6 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
-    # Design system takes priority
     if _flag(args, "design_system"):
         query = _req_str(args, "query")
         result = generate_design_system(
@@ -312,7 +309,6 @@ if __name__ == "__main__":
                         + "Otherwise, use MASTER.md."
                     )
                 print("=" * 60)
-    # Stack search
     elif _opt_str(args, "stack"):
         result = search_stack(
             _req_str(args, "query"),
@@ -323,7 +319,6 @@ if __name__ == "__main__":
             print(json.dumps(result, indent=2, ensure_ascii=False))
         else:
             print(format_output(result, full=_flag(args, "full")))
-    # Domain search
     else:
         result = search(
             _req_str(args, "query"),

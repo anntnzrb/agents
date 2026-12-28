@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING, TypedDict
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-# ============ CONFIGURATION ============
 MAX_RESULTS = 3
 _MAX_RESULTS_LIMIT = 20
 _MIN_TOKEN_LENGTH = 2
@@ -499,7 +498,6 @@ _DOMAIN_QUERY_REWRITES: dict[str, dict[str, str | None]] = {
 }
 
 
-# ============ TOKENIZATION ============
 # Common two-letter/three-letter words that add noise without adding search
 # signal. Deliberately short -- domain-relevant short tokens (ui, ux, ai,
 # css, 3d, js, os, md, gsap) must stay searchable, which is why we don't
@@ -566,7 +564,6 @@ def _normalize(text: str) -> str:
     return normalized
 
 
-# ============ BM25 IMPLEMENTATION ============
 class BM25:
     """BM25 ranking algorithm for text search."""
 
@@ -644,7 +641,6 @@ class BM25:
         return list(self.idf.keys())
 
 
-# ============ CSV / INDEX CACHE ============
 # Data files are small and reused across multiple domain searches within a
 # single --design-system run; avoid re-reading + re-indexing the same file
 # repeatedly in one process.
@@ -720,7 +716,6 @@ def _get_bm25(
     return index
 
 
-# ============ SEARCH FUNCTIONS ============
 def _query_coverage(index: BM25, query: str) -> float:
     tokens = set(index.tokenize(query))
     if not tokens:
