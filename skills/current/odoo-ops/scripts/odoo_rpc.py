@@ -814,8 +814,6 @@ class OdooRpcClient:
             raise ValueError(message)
         return self.execute(model, method, args, kwargs, allow_custom=True)
 
-    # --- Read & Query Operations ---
-
     def search_read(  # noqa: PLR0917 - mirrors Odoo's search_read signature position-for-position
         self,
         model: str,
@@ -895,8 +893,6 @@ class OdooRpcClient:
                 {"options": options or {}},
             )
         )
-
-    # --- Safe Introspection Operations ---
 
     def get_metadata(
         self,
@@ -1140,7 +1136,6 @@ def _add_query_parsers(
     add_parser: Callable[..., argparse.ArgumentParser],
 ) -> None:
     """Register read-query subcommands."""
-    # --- Query Commands ---
     sr_parser = add_parser("search_read", help="Execute search_read query")
     _ = sr_parser.add_argument("model", help="Model name (e.g. crm.lead)")
     _ = sr_parser.add_argument(
@@ -1658,7 +1653,6 @@ def check_production_denylist(
     if is_loopback(config):
         return
 
-    # 1. Method patterns
     check_method: str | None = None
     if command in ("unlink", "delete"):
         check_method = "unlink"
@@ -2046,7 +2040,6 @@ def _run_mutation_commands(
         message = f"Unknown mutation command: {command}."
         raise ValueError(message)
 
-    # Check production deny-list
     check_production_denylist(
         client.config,
         command,
@@ -2241,7 +2234,6 @@ def _run_apply(
             if str(k).lstrip("-").isdigit() and isinstance(v, dict)
         }
 
-    # Re-check production deny-list
     check_production_denylist(
         client.config,
         command,

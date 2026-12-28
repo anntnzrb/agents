@@ -214,7 +214,6 @@ class TestCmdTestLifecycle:
 
             assert code == 0
             mock_popen.assert_called_once()
-            # Verify stale container cleanup
             rm_calls: list[list[str]] = []
             for call in mock_run.call_args_list:
                 call_args = mock_call_args(call)
@@ -265,7 +264,6 @@ class TestCmdTestLifecycle:
             ):
                 _ = odooctl.cmd_test(args)
 
-            # Verify podman stop and podman rm -f were called
             run_commands: list[list[str]] = []
             for call in mock_run.call_args_list:
                 call_args = mock_call_args(call)
@@ -319,9 +317,7 @@ class TestCmdTestLifecycle:
                 code = odooctl.cmd_test(args)
 
             assert code == 0
-            # Live logs streamed to stderr
             assert "Starting test..." in stderr.getvalue()
-            # Clean JSON parseable from stdout
             parsed_payload = parse_json(stdout.getvalue())
             json_payload = parsed_payload if is_obj_dict(parsed_payload) else {}
             assert bool(json_payload.get("success")) is True
@@ -546,7 +542,6 @@ class TestDatabaseAndSafetyValidation:
 
     def test_is_local_container_endpoint(self) -> None:
         """Verify endpoint parser strictly validates loopback IPs/hosts without substring bypasses."""
-        # Valid local endpoints
         assert (
             odooctl._is_local_container_endpoint("unix:///var/run/podman.sock") is True
         )
@@ -658,7 +653,6 @@ class TestDatabaseAndSafetyValidation:
     def test_ensure_podman_checks_container_host(self) -> None:
         """Verify _ensure_podman accepts local sockets/machine and rejects external remote hosts."""
         with patch("shutil.which", return_value="/usr/bin/podman"):
-            # Local endpoints pass
             for local_uri in (
                 "unix:///Users/user/.local/share/containers/podman/machine/podman.sock",
                 "ssh://core@127.0.0.1:52134/run/user/501/podman/podman.sock",
@@ -667,7 +661,6 @@ class TestDatabaseAndSafetyValidation:
                 with patch.dict(os.environ, {"CONTAINER_HOST": local_uri}):
                     odooctl._ensure_podman()
 
-            # Remote endpoints rejected
             for remote_uri in (
                 "ssh://user@192.168.1.50:22/run/podman/podman.sock",
                 "tcp://remote-odoo-server.internal:2999",

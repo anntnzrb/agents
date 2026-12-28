@@ -198,10 +198,8 @@ class OdooXmlViewLinter:
 
         violations: list[ViewViolation] = []
 
-        # 1. Regex-based checks on raw content (e.g. commented-out code blocks)
         self._check_dead_comments(path, content_text, violations)
 
-        # 2. AST-based checks with lxml
         try:
             parser = etree.XMLParser(
                 recover=False,
@@ -234,7 +232,6 @@ class OdooXmlViewLinter:
         if self.odoo_version >= LIST_VIEW_SINCE:
             self._check_tree_view_type(path, tree, violations)
 
-        # Sort violations by line number
         violations.sort(key=lambda v: (v["line"], v["rule_id"]))
         return violations
 
@@ -355,7 +352,6 @@ class OdooXmlViewLinter:
             line = xpath_node.sourceline or 1
             expr = xpath_node.attrib.get("expr", "")
 
-            # Check exact @class matching
             if EXACT_CLASS_XPATH_PATTERN.search(expr):
                 match = EXACT_CLASS_XPATH_PATTERN.search(expr)
                 exact_class_str = match.group(0) if match else ""
@@ -371,7 +367,6 @@ class OdooXmlViewLinter:
                     )
                 )
 
-            # Check positional index matching
             if POSITIONAL_XPATH_PATTERN.search(expr):
                 violations.append(
                     ViewViolation(
@@ -389,11 +384,9 @@ class OdooXmlViewLinter:
         self, path: Path, tree: _XmlElement, violations: list[ViewViolation]
     ) -> None:
         """Rule ODOO_XML_005: Duplicate field names in the same view arch."""
-        # Find view architectures
         for arch_node in tree.xpath("//field[@name='arch']"):
             seen_fields: dict[str, tuple[int, _XmlElement]] = {}
             for field_node in arch_node.xpath(".//form//field | .//tree//field"):
-                # Check if this field belongs to an embedded relational sub-form or sub-tree
                 ancestors = list(field_node.iterancestors())
                 # If there is a <field> ancestor between field_node and arch_node, it is a sub-field of a relational field
                 field_ancestors = [
@@ -480,7 +473,6 @@ class OdooXmlViewLinter:
                 continue
 
             # If inside an inherited xpath with position="after"/"inside", it should have a name
-            # Check if group has fields or string
             has_fields = any(tag == "field" for tag in child_tags)
             group_string = group_node.attrib.get("string")
             if has_fields:
@@ -551,7 +543,6 @@ class OdooXmlViewLinter:
             return violations
 
         for xml_file in sorted(path.rglob("*.xml")):
-            # Skip hidden folders or test output files if any
             if any(part.startswith(".") for part in xml_file.parts):
                 continue
             violations.extend(self.lint_file(xml_file))
@@ -598,7 +589,6 @@ def format_violations_human(violations: list[ViewViolation]) -> str:
         f"Summary: {critical_count} Critical, {warning_count} Warnings, {info_count} Info\n",
     ]
 
-    # Group by file
     by_file: dict[str, list[ViewViolation]] = {}
     for v in violations:
         by_file.setdefault(v["file"], []).append(v)

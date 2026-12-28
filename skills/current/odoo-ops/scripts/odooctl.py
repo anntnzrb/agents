@@ -80,9 +80,6 @@ def _to_str_dict(val: object) -> dict[str, object]:
     return {}
 
 
-# ==============================================================================
-
-# Script Directories
 SCRIPT_DIR = Path(__file__).resolve().parent
 PROFILE_DIR = SCRIPT_DIR.parent / "profiles"
 CONFIG_DIR = SCRIPT_DIR.parent / "config"
@@ -95,7 +92,6 @@ JS_PACKAGES = (
     "prettier@2.8.8",
 )
 
-# Network & Ports (Zero Magic Numbers)
 DEFAULT_HTTP_BIND = os.environ.get("ODOO_HTTP_BIND", "0.0.0.0")  # noqa: S104 - user-configurable pod bind
 DEFAULT_DB_HOST = "127.0.0.1"
 DEFAULT_DB_USER = "odoo"
@@ -104,13 +100,11 @@ DEFAULT_ADMIN_DB = "postgres"
 # Postgres listens on this port inside the pod; RUNTIME.postgres_port is the host publish port.
 POD_POSTGRES_PORT = 5432
 
-# Container Topology (Local Podman Pod)
 DEFAULT_PROFILE = "erptech17"
 DEFAULT_POSTGRES_IMAGE = "docker.io/library/postgres:15"
 # Seconds postgres gets to finish its shutdown checkpoint before SIGKILL.
 DB_STOP_TIMEOUT = 60
 
-# Standard Base Addons required by Odoo web/enterprise engine
 BASE_ODOO_ADDONS = (
     "web",
     "web_enterprise",
@@ -122,7 +116,6 @@ BASE_ODOO_ADDONS = (
     "portal",
 )
 
-# Standard Exclusions for module scans
 IGNORED_ADDON_DIRS = {
     "__pycache__",
     ".git",
@@ -136,7 +129,6 @@ IGNORED_ADDON_DIRS = {
     "docs",
 }
 
-# Odoo Engine Hot-Reload Flags
 DEV_MODE_FLAGS = "--dev=reload,xml,qweb,werkzeug"
 ODOO_CONFIG_SUBPATH = Path("config/odoo.conf")
 ODOO_SOURCE_SUBPATH = Path("source")
@@ -144,7 +136,6 @@ ODOO_DATA_WEB_SUBPATH = Path("data/web")
 ODOO_DATA_DB_SUBPATH = Path("data/db")
 SOURCE_ADDONS_GLOB = "odoo-*/odoo/addons"
 
-# Security & AST Redaction
 SECRET_TOKENS = ("passwd", "password", "token", "secret", "key")
 WRITE_HINTS = {
     "create",
@@ -162,11 +153,6 @@ WRITE_HINTS = {
     "truncate",
     "flush",
 }
-
-
-# ==============================================================================
-# DATA MODELS & ERROR TYPES
-# ==============================================================================
 
 
 class CliError(Exception):
@@ -260,11 +246,6 @@ class ControllerInfo(TypedDict):
     methods: list[str]
     file: str
     line: int
-
-
-# ==============================================================================
-# RECURSIVE AST & SQL EXTRACTOR
-# ==============================================================================
 
 
 class _OdooASTVisitor(ast.NodeVisitor):
@@ -471,11 +452,6 @@ class _OdooASTVisitor(ast.NodeVisitor):
             )
 
 
-# ==============================================================================
-# SUBPROCESS & PODMAN EXECUTOR
-# ==============================================================================
-
-
 def _run(
     cmd: Sequence[str],
     *,
@@ -570,11 +546,6 @@ def _ensure_podman() -> None:
             raise CliError("Selected Podman connection was not found.")
     if container_host and not _is_local_container_endpoint(container_host):
         raise CliError("Remote Podman host detected. Use the confirmed local replica.")
-
-
-# ==============================================================================
-# RUNTIME, WORKSPACE & PROFILE DISCOVERY
-# ==============================================================================
 
 
 def _resolve_runtime() -> Path:
@@ -918,17 +889,14 @@ def _resolve_target_paths(
 ) -> list[Path]:
     """Resolve target module paths from single module name or profile workflow."""
     addons = _resolve_addons()
-    # 0. Direct file path check
     direct_file = Path(target) if Path(target).is_absolute() else (addons / target)
     if direct_file.is_file():
         return [direct_file]
 
-    # 1. Single module direct directory check
     mod_path = addons / target
     if mod_path.is_dir():
         return [mod_path]
 
-    # 2. Workflow resolution in profile
     try:
         profile = _load_workflow_profile(profile_name, target)
         mods_to_use = profile.lint_modules if for_lint else profile.test_modules
@@ -947,11 +915,6 @@ def _resolve_target_paths(
         f"nor a valid workflow in profile {profile_name!r}"
     )
     raise CliError(msg)
-
-
-# ==============================================================================
-# POSTGRESQL INTROSPECTION & POD INTERACTION
-# ==============================================================================
 
 
 def _exec_sql(
@@ -1057,11 +1020,6 @@ def _passlib_pbkdf2_sha512(password: str, salt: bytes, rounds: int = 600000) -> 
     return f"$pbkdf2-sha512${rounds}${salt_ab64}${checksum_ab64}"
 
 
-# ==============================================================================
-# TYPED ARGPARSE HELPERS
-# ==============================================================================
-
-
 def _require_str(args: argparse.Namespace, key: str, default: str = "") -> str:
     """Extract required string from argparse namespace."""
     val: object = getattr(args, key, default)
@@ -1096,11 +1054,6 @@ def _optional_int(args: argparse.Namespace, key: str) -> int | None:
     if isinstance(val, str) and val.isdigit():
         return int(val)
     return None
-
-
-# ==============================================================================
-# PODMAN RUNTIME ENGINE (START, STOP, DEV, TEST)
-# ==============================================================================
 
 
 def _get_pod_status(pod_name: str | None = None) -> str | None:
@@ -1285,7 +1238,6 @@ def _ensure_runtime_pod(
             status = None
 
         if not status:
-            # Create shared network Pod
             _ = _run(
                 [
                     "podman",
@@ -1300,7 +1252,6 @@ def _ensure_runtime_pod(
                 ]
             )
 
-        # Ensure Database Container
         db_status = _run(
             [
                 "podman",
@@ -1748,7 +1699,6 @@ def _run_baseline_test_comparison(
 
         _cleanup_stale_test_containers()
 
-        # Current suite runs SECOND
         container_curr_name = f"{RUNTIME.test_container_prefix}curr-{int(time.time())}"
         cmd_curr = _build_test_cmd(
             ctx,
@@ -2656,11 +2606,6 @@ def cmd_logs(args: argparse.Namespace) -> int:
     cmd.append(target)
     proc = subprocess.run(cmd, check=False)
     return proc.returncode
-
-
-# ==============================================================================
-# INTROSPECTION & DIAGNOSTIC SUBCOMMANDS
-# ==============================================================================
 
 
 def _is_db_container_running() -> bool:
@@ -3718,11 +3663,6 @@ def cmd_prune(args: argparse.Namespace) -> int:
     return 0
 
 
-# ==============================================================================
-# MAIN ENTRYPOINT & CLI PARSER
-# ==============================================================================
-
-
 def _add_global_flags(
     target: argparse.ArgumentParser, *, json_default: object, profile_default: object
 ) -> None:
@@ -3756,7 +3696,6 @@ def _build_parser() -> argparse.ArgumentParser:
 
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    # Dev Command
     p_dev = subparsers.add_parser(
         "dev",
         parents=[parent_parser],
@@ -3767,7 +3706,6 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     _ = p_dev.add_argument("--db", help="Target database name override")
 
-    # Test Command
     p_test = subparsers.add_parser(
         "test", parents=[parent_parser], help="Run isolated Odoo unit tests"
     )
@@ -3813,7 +3751,6 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
 
-    # Lint Command
     p_lint = subparsers.add_parser(
         "lint",
         parents=[parent_parser],
@@ -3860,7 +3797,6 @@ def _build_parser() -> argparse.ArgumentParser:
         "--format", action="store_true", help="Enable Prettier formatting checks"
     )
 
-    # Fmt Command
     p_fmt = subparsers.add_parser(
         "fmt",
         parents=[parent_parser],
@@ -3876,7 +3812,6 @@ def _build_parser() -> argparse.ArgumentParser:
         "--check", action="store_true", help="Check formatting without modifying files"
     )
 
-    # Lint Views Command
     p_lint_views = subparsers.add_parser(
         "lint-views",
         parents=[parent_parser],
@@ -3899,7 +3834,6 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Lint all discoverable custom addons in workspace",
     )
 
-    # Stop Command
     p_stop = subparsers.add_parser(
         "stop",
         parents=[parent_parser],
@@ -3911,7 +3845,6 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Stop only the odoo-web container (keep pod and postgres running)",
     )
 
-    # Logs Command
     p_logs = subparsers.add_parser(
         "logs", parents=[parent_parser], help="Tail logs of the active Odoo container"
     )
@@ -3929,7 +3862,6 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Target container to tail: web, db, or test (default: web)",
     )
 
-    # Env Inspect
     p_env = subparsers.add_parser(
         "env",
         parents=[parent_parser],
@@ -3937,12 +3869,10 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     _ = p_env.add_argument("--db", help="Target database name")
 
-    # Addons
     _ = subparsers.add_parser(
         "addons", parents=[parent_parser], help="List all discoverable custom addons"
     )
 
-    # Module Inspect
     p_mod = subparsers.add_parser(
         "module",
         parents=[parent_parser],
@@ -3950,13 +3880,11 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     _ = p_mod.add_argument("module", help="Module directory name")
 
-    # Routes
     p_routes = subparsers.add_parser(
         "routes", parents=[parent_parser], help="List all exposed HTTP routes"
     )
     _ = p_routes.add_argument("module", nargs="?", help="Filter by specific module")
 
-    # DB Summary
     p_dbsum = subparsers.add_parser(
         "db-summary",
         parents=[parent_parser],
@@ -3964,7 +3892,6 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     _ = p_dbsum.add_argument("--db", help="Target database name")
 
-    # DB Tables
     p_dbtables = subparsers.add_parser(
         "db-tables", parents=[parent_parser], help="List largest tables by disk usage"
     )
@@ -3973,7 +3900,6 @@ def _build_parser() -> argparse.ArgumentParser:
         "--limit", type=int, default=20, help="Max tables to return"
     )
 
-    # DB Query
     p_query = subparsers.add_parser(
         "db-query", parents=[parent_parser], help="Execute SQL query against PostgreSQL"
     )
@@ -3993,14 +3919,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "--unsafe", action="store_true", help="Allow DDL/DML mutation queries"
     )
 
-    # DB List
     _ = subparsers.add_parser(
         "db-list",
         parents=[parent_parser],
         help="List local databases and their disk sizes (excluding templates/postgres)",
     )
 
-    # DB Drop
     p_drop = subparsers.add_parser(
         "db-drop",
         parents=[parent_parser],
@@ -4016,7 +3940,6 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Allow dropping a seed database containing '_seed_'",
     )
 
-    # DB Clone
     p_clone = subparsers.add_parser(
         "db-clone",
         parents=[parent_parser],
@@ -4028,7 +3951,6 @@ def _build_parser() -> argparse.ArgumentParser:
         "--force", action="store_true", help="Drop target if already exists"
     )
 
-    # DB Restore
     p_restore = subparsers.add_parser(
         "db-restore",
         parents=[parent_parser],
@@ -4040,7 +3962,6 @@ def _build_parser() -> argparse.ArgumentParser:
         "--force", action="store_true", help="Drop target if already exists"
     )
 
-    # Shell Command
     p_shell = subparsers.add_parser(
         "shell",
         parents=[parent_parser],
@@ -4064,7 +3985,6 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Rollback transaction at script end instead of committing",
     )
 
-    # Health Command
     p_health = subparsers.add_parser(
         "health",
         parents=[parent_parser],
@@ -4082,14 +4002,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Wait/poll timeout in seconds until ready (default: 0)",
     )
 
-    # Prune Command
     _ = subparsers.add_parser(
         "prune",
         parents=[parent_parser],
         help="Remove stale odoo-test-* containers",
     )
 
-    # Auth-Temp Command
     p_auth_temp = subparsers.add_parser(
         "auth-temp",
         parents=[parent_parser],
@@ -4104,7 +4022,6 @@ def _build_parser() -> argparse.ArgumentParser:
         "--login", help="User login (default: user id 2 / base.user_admin)"
     )
 
-    # Auth-Restore Command
     p_auth_restore = subparsers.add_parser(
         "auth-restore",
         parents=[parent_parser],
