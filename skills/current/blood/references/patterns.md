@@ -47,7 +47,8 @@ Contracts and refined types are checked while the program runs. They stop bad da
 - Give each function the exact services it uses in `needs`. Never list one "to be safe": the list tells a reader what the function can touch.
 - Let `main` declare `needs`. Host layers are then connected automatically.
 - Use `provide` for host layers only in `main` and in tests.
-- List only the needed `caps` in `package.blood`, and give a dependency `caps: []` when it only parses.
+- Set `caps` in each workspace member. Omitting it allows all host capabilities. Give a parser dependency `caps: []`. A function can still use services its caller supplies through `needs`.
+- Review any transitive `Grant` that `blood pkg add` requests before adding it to `workspace.blood` or a standalone `package.blood`. A direct dependency's `caps` alone cannot grant that access.
 
 ## Files and processes
 
