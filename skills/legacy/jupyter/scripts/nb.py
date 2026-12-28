@@ -33,10 +33,6 @@ if TYPE_CHECKING:
     from nbformat import NotebookNode
 
 
-# =============================================================================
-# Domain Types
-# =============================================================================
-
 
 @dataclass(frozen=True)
 class CellInfo:
@@ -81,20 +77,12 @@ class CellMatch:
     source: str
 
 
-# =============================================================================
-# Constants
-# =============================================================================
-
 IMAGE_FORMATS: dict[str, str] = {
     "image/png": ".png",
     "image/jpeg": ".jpg",
     "image/svg+xml": ".svg",
 }
 
-
-# =============================================================================
-# Errors
-# =============================================================================
 
 
 class NotebookError(Exception):
@@ -119,20 +107,12 @@ class CellExecutionError(NotebookError):
         super().__init__(f"Cell {cell_index} failed: {error}")
 
 
-# =============================================================================
-# Protocols
-# =============================================================================
-
 
 class OutputPrinter(Protocol):
     """Protocol for output printing strategies."""
 
     def print(self, output: dict, raw: bool = False) -> None: ...
 
-
-# =============================================================================
-# Core Functions
-# =============================================================================
 
 
 def load_notebook(path: str) -> NotebookNode:
@@ -331,10 +311,6 @@ def validate_notebook(
     return ValidationResult(errors=tuple(errors), warnings=tuple(warnings))
 
 
-# =============================================================================
-# Commands
-# =============================================================================
-
 
 def cmd_inspect(args: argparse.Namespace) -> int:
     """Inspect notebook structure."""
@@ -377,7 +353,6 @@ def cmd_show(args: argparse.Namespace) -> int:
 
         cell = nb.cells[i]
 
-        # Filter by type
         if args.type and cell.cell_type != args.type:
             continue
 
@@ -435,7 +410,6 @@ def cmd_execute(args: argparse.Namespace) -> int:
         if not args.allow_errors:
             return 1
 
-    # Save or show results
     if args.in_place:
         save_notebook(nb, args.notebook)
         print(f"Saved: {args.notebook}", file=sys.stderr)
@@ -565,10 +539,6 @@ def cmd_grep(args: argparse.Namespace) -> int:
     return 0
 
 
-# =============================================================================
-# CLI
-# =============================================================================
-
 
 def main() -> int:
     parser = argparse.ArgumentParser(
@@ -577,12 +547,10 @@ def main() -> int:
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    # inspect
     p_inspect = subparsers.add_parser("inspect", help="List cells and metadata")
     p_inspect.add_argument("notebook", help="Path to notebook")
     p_inspect.set_defaults(func=cmd_inspect)
 
-    # show
     p_show = subparsers.add_parser("show", help="Show cell contents")
     p_show.add_argument("notebook", help="Path to notebook")
     p_show.add_argument("-c", "--cells", help="Cell indices (e.g., 0,2-4,7)")
@@ -598,7 +566,6 @@ def main() -> int:
     p_show.add_argument("--save-images", metavar="DIR", help="Save images to directory")
     p_show.set_defaults(func=cmd_show)
 
-    # execute
     p_exec = subparsers.add_parser("execute", help="Execute notebook")
     p_exec.add_argument("notebook", help="Path to notebook")
     p_exec.add_argument("-c", "--cells", help="Cell indices to execute")
@@ -624,7 +591,6 @@ def main() -> int:
     p_exec.add_argument("--save-images", metavar="DIR", help="Save images to directory")
     p_exec.set_defaults(func=cmd_execute)
 
-    # validate
     p_val = subparsers.add_parser("validate", help="Validate notebook")
     p_val.add_argument("notebook", help="Path to notebook")
     p_val.add_argument(
@@ -634,19 +600,16 @@ def main() -> int:
     )
     p_val.set_defaults(func=cmd_validate)
 
-    # convert
     p_conv = subparsers.add_parser("convert", help="Convert notebook")
     p_conv.add_argument("notebook", help="Path to notebook")
     p_conv.add_argument("--to", required=True, help="Output format (py, html, md, rst)")
     p_conv.add_argument("-o", "--output", help="Output file (default: stdout)")
     p_conv.set_defaults(func=cmd_convert)
 
-    # clear
     p_clear = subparsers.add_parser("clear", help="Clear outputs")
     p_clear.add_argument("notebook", help="Path to notebook")
     p_clear.set_defaults(func=cmd_clear)
 
-    # grep
     p_grep = subparsers.add_parser("grep", help="Search cells for pattern")
     p_grep.add_argument("pattern", help="Regex pattern to search for")
     p_grep.add_argument("notebook", help="Path to notebook")
