@@ -448,3 +448,39 @@ test("installs a CDN release archive from version and checksum documents and smo
   expect(readlinkSync(path.join(home, "install/_versions/current"))).toBe("0.0.17-gabc")
   expect(existsSync(path.join(home, "install/_versions/0.0.17-gabc/run"))).toBe(true)
 })
+
+test("installs a ZIP release archive on POSIX hosts", async () => {
+  const home = mkdtempSync(path.join(tmpdir(), "static-release-"))
+  roots.push(home)
+  // A ZIP holding one executable file, `tool`, that contains "#!/bin/sh\n".
+  const archive = new Uint8Array(
+    Buffer.from(
+      "UEsDBBQAAAAAAAAAIVAdnfsECgAAAAoAAAAEAAAAdG9vbCMhL2Jpbi9zaApQSwECFAMUAAAAAAAAACFQHZ37BAoAAAAKAAAABAAAAAAAAAAAAAAA7YEAAAAAdG9vbFBLBQYAAAAAAQABADIAAAAsAAAAAAA=",
+      "base64",
+    ),
+  )
+  const release: StaticRelease = {
+    source: {
+      _tag: "Cdn",
+      versionUrl: "https://cdn.test/version.txt",
+      assetUrl: "https://cdn.test/{version}/{target}.zip",
+      checksumUrl: "https://cdn.test/{version}/{target}.sha256",
+    },
+    installSegments: ["install"],
+    executableSegments: ["tool"],
+    tarRoot: null,
+    targets: { "linux-x64": "tool" },
+    manSegments: null,
+    manDestSegments: null,
+  }
+  const { layer } = sourceLayer(home, {
+    "https://cdn.test/version.txt": "1.0.0\n",
+    "https://cdn.test/1.0.0/tool.sha256": `${digest(archive)}\n`,
+    "https://cdn.test/1.0.0/tool.zip": archive,
+  })
+  const installed = await Effect.runPromise(
+    prepareStaticRelease(release, home, 10_000).pipe(Effect.provide(layer)),
+  )
+  expect(installed).toBe(path.join(home, "install/_versions/1.0.0/tool"))
+  expect(readFileSync(installed, "utf8")).toBe("#!/bin/sh\n")
+})

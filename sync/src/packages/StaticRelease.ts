@@ -191,35 +191,23 @@ const publish = Effect.fn("StaticRelease.publish")(function* (
   yield* publishMan(release, home, version)
 })
 
-// Windows ships bsdtar, which reads ZIP archives and rejects traversal by default.
+// Windows ships bsdtar, which reads ZIP archives. Elsewhere `tar` may be GNU tar, which does not, so use
+// `unzip`. Both reject traversal by default.
 const extractZip = Effect.fn("StaticRelease.extractZip")(function* (
   archive: Uint8Array,
   stage: string,
   timeoutMs: number,
 ) {
   const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const proc = yield* Proc
   const file = yield* fs.makeTempFileScoped({ suffix: ".zip" })
   yield* fs.writeFile(file, archive)
-  const result = yield* proc.run(["tar.exe", "-xf", file, "-C", stage], { timeoutMs })
+  const command =
+    path.sep === "\\" ? ["tar.exe", "-xf", file, "-C", stage] : ["unzip", "-q", file, "-d", stage]
+  const result = yield* proc.run(command, { timeoutMs })
   if (!processSucceeded(result)) {
-    return yield* failure(`archive extraction failed: ${result.stderr || "tar.exe failed"}`)
-  }
-})
-
-const extractTool = Effect.fn("StaticRelease.extractTool")(function* (
-  archive: Uint8Array,
-  stage: string,
-  suffix: string,
-  timeoutMs: number,
-) {
-  const fs = yield* FileSystem.FileSystem
-  const proc = yield* Proc
-  const file = yield* fs.makeTempFileScoped({ suffix })
-  yield* fs.writeFile(file, archive)
-  const result = yield* proc.run(["tar", "-xf", file, "-C", stage], { timeoutMs })
-  if (!processSucceeded(result)) {
-    return yield* failure(`archive extraction failed: ${result.stderr || "tar failed"}`)
+    return yield* failure(`archive extraction failed: ${result.stderr || `${command[0]} failed`}`)
   }
 })
 
@@ -274,10 +262,8 @@ const unpack = Effect.fn("StaticRelease.unpack")(function* (
     yield* fs.makeDirectory(path.dirname(executable), { recursive: true })
     yield* fs.writeFile(executable, asset.bytes, { mode: 0o755 })
     yield* fs.chmod(executable, 0o755)
-  } else if (path.sep === "\\") {
+  } else if (path.sep === "\\" || format === "zip") {
     yield* extractZip(asset.bytes, stage, timeoutMs)
-  } else if (format === "zip") {
-    yield* extractTool(asset.bytes, stage, ".zip", timeoutMs)
   } else {
     yield* extract(asset.bytes, stage).pipe(
       Effect.timeoutOrElse({
