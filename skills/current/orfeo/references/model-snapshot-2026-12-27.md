@@ -2,6 +2,16 @@
 
 Evidence behind `models.toml`. `MAINTENANCE.md` has the procedure that replaces it.
 
+## Contents
+
+- [Method](#method)
+- [Single models, hidden songs](#single-models-hidden-songs)
+- [Blends, hidden songs](#blends-hidden-songs)
+- [Vocals](#vocals)
+- [Layers](#layers)
+- [Overlap](#overlap)
+- [Inference speed](#inference-speed)
+
 ## Method
 
 - 16 songs of the MUSDB18-HQ test set, one 20 second clip each at the loudest vocals. Eight songs were used to choose, and eight stayed hidden until the end.
