@@ -185,7 +185,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     _ = parser.add_argument("mix", type=Path)
     _ = parser.add_argument("out", type=Path)
-    _ = parser.add_argument("--model", action="append", required=True)
+    _ = parser.add_argument("--model", nargs="+", required=True)
     _ = parser.add_argument("--model-dir", type=Path, required=True)
     _ = parser.add_argument("--layers", action="store_true")
     args = parser.parse_args(namespace=Arguments())

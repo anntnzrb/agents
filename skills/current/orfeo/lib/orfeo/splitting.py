@@ -134,13 +134,9 @@ def run_separator(
 ) -> dict[str, Path]:
     """Run the models in their own environment and return the stem files."""
     script = SKILL_DIR / "scripts" / "separate.py"
-    models = [
-        part
-        for model in recipe.models
-        for part in ("--model", f"{model.name}={model.sha256}")
-    ]
+    models = [f"{model.name}={model.sha256}" for model in recipe.models]
     command = ["uv", "run", "--script", str(script), str(mix), str(folder)]
-    command += ["--model-dir", str(model_dir()), *models]
+    command += ["--model-dir", str(model_dir()), "--model", *models]
     if recipe.layers:
         command.append("--layers")
     progress.update("preparing the separator", 0)

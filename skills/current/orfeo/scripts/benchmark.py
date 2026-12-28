@@ -148,9 +148,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     _ = parser.add_argument("folder", type=Path, help="Folder for clips and results")
     _ = parser.add_argument("--model-dir", type=Path, required=True)
-    _ = parser.add_argument(
-        "--candidate", action="append", default=[], metavar="NAME=SHA256"
-    )
+    _ = parser.add_argument("--candidate", nargs="+", metavar="NAME=SHA256")
     args = parser.parse_args(namespace=Arguments())
     args.folder.mkdir(parents=True, exist_ok=True)
     args.model_dir.mkdir(parents=True, exist_ok=True)
