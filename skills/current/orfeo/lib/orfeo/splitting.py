@@ -141,7 +141,12 @@ def run_separator(
         command.append("--layers")
     progress.update("preparing the separator", 0)
     try:
-        process = subprocess.Popen(command, stdout=subprocess.PIPE, encoding="utf-8")
+        process = subprocess.Popen(
+            command,
+            stdout=subprocess.PIPE,
+            encoding="utf-8",
+            env={**os.environ, "PYTHONWARNINGS": "ignore"},
+        )
     except FileNotFoundError as err:
         raise MissingToolError("uv is not on PATH") from err
     with process:
