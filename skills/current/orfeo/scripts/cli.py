@@ -2,7 +2,7 @@
 # requires-python = ">=3.14"
 # dependencies = ["librosa>=1.0.1", "mutagen>=1.48", "numpy>=2.5", "soundfile>=0.14"]
 # ///
-"""Split, trim, analyze, and sort music and video files."""
+"""Split, mix, trim, analyze, and sort music and video files."""
 
 import argparse
 import io
@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from lib.orfeo.analysis import analyze
 from lib.orfeo.errors import OrfeoError, UsageError
+from lib.orfeo.mixing import Change, mix, parse_gain
 from lib.orfeo.naming import parse_time
 from lib.orfeo.progress import Progress, active_runs
 from lib.orfeo.sorting import sort_song
@@ -39,6 +40,10 @@ class Arguments(argparse.Namespace):
     end: str | None = None
     copy: bool = False
     dry_run: bool = False
+    folder: Path = Path()
+    without: tuple[str, ...] = ()
+    only: tuple[str, ...] = ()
+    gain: tuple[str, ...] = ()
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -54,6 +59,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="best (default), fast, or layers; see models.toml",
     )
     _ = item.add_argument("--out", type=Path, help="Folder; default: beside the source")
+
+    item = commands.add_parser("mix", help="Combine layers into a new version")
+    _ = item.add_argument("folder", type=Path, help="Folder that split wrote")
+    _ = item.add_argument("--without", nargs="+", default=(), metavar="LAYER")
+    _ = item.add_argument("--only", nargs="+", default=(), metavar="LAYER")
+    _ = item.add_argument(
+        "--gain",
+        nargs="+",
+        default=(),
+        metavar="LAYER=DB",
+        help="Louder or quieter, such as vocals=-6",
+    )
+    _ = item.add_argument("--start", help="Change only from here; default: 0")
+    _ = item.add_argument("--end", help="Change only up to here; default: the end")
+    _ = item.add_argument("--out", type=Path, help="Folder; default: above the layers")
 
     _ = commands.add_parser("status", help="Print the progress of running splits")
 
@@ -94,6 +114,15 @@ def run(args: Arguments, scratch: Path) -> None:
                 written = split(args.file, scratch, recipe, progress, out=args.out)
             for path in written:
                 print(path)
+        case "mix":
+            change = Change(
+                without=tuple(name.lower() for name in args.without),
+                only=tuple(name.lower() for name in args.only),
+                gains=tuple(parse_gain(item) for item in args.gain),
+                start=start,
+                end=end,
+            )
+            print(mix(args.folder, scratch, change, out=args.out))
         case "status":
             print(json.dumps(active_runs(), ensure_ascii=False, indent=2))
         case "trim":

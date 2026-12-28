@@ -8,7 +8,7 @@ metadata:
 
 # Orfeo
 
-Process local music and video files: `sort`, `split`, `trim`, `analyze`. To download from YouTube, use the `youtube` skill first.
+Process local music and video files: `sort`, `split`, `mix`, `trim`, `analyze`. To download from YouTube, use the `youtube` skill first.
 
 ## Public entrypoint
 
@@ -25,6 +25,8 @@ sort "02 - Artist - Song.flac"
 sort *.flac --dry-run
 split song.flac
 split video.mp4 --recipe fast
+split song.flac --recipe layers
+mix "Artist - Song/Layers" --without drums
 trim clip.mp4 --start 1:05 --end 1:32.5
 analyze song.flac
 status
@@ -61,6 +63,22 @@ When the user hands over new songs, or asks to process one from a downloads fold
 4. A growing `updated_s_ago` means that a chunk is slow or the process died. Check that the `pid` is alive before you call the job stuck.
 
 When it ends, stdout lists the written files, one per line. Link them for the user. The recipes were chosen by measurement on other songs, so do not claim that a result is free of vocal traces unless you checked it.
+
+## Mix
+
+`mix <layers folder>` builds a new version from existing layers in seconds, without running a model. If the song has no layers yet, run `split --recipe layers` first.
+
+```text
+mix Layers --without drums
+mix Layers --only bass other
+mix Layers --gain vocals=-6 drums=3
+mix Layers --without drums --start 0:40 --end 1:10
+```
+
+- Layer names are `vocals`, `drums`, `bass`, `guitar`, `piano`, and `other`. An error lists the ones that exist.
+- With `--start` or `--end`, the change applies only inside that range. The rest of the song keeps every layer.
+- The result is an M4A file beside the `Layers` folder. Always mix from the layers, not from an earlier M4A file.
+- Keep the `Layers` folder unless the user asks to delete it.
 
 ## Trim
 

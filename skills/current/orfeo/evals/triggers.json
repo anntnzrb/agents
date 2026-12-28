@@ -2,6 +2,7 @@
   { "query": "Make me an instrumental of ~/Downloads/song.flac", "expect": "orfeo" },
   { "query": "Quítale la voz a esta canción: ./tema.mp3", "expect": "orfeo" },
   { "query": "Split this track into drums, bass, vocals and the rest.", "expect": "orfeo" },
+  { "query": "Give me this song without the drums: ./song.flac", "expect": "orfeo" },
   { "query": "Cut ./concert.mp4 from 1:05 to 1:32.", "expect": "orfeo" },
   { "query": "What BPM and key is ./beat.wav?", "expect": "orfeo" },
   { "query": "Clean up the names of the new songs in my downloads folder.", "expect": "orfeo" },

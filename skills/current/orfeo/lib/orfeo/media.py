@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, cast
 
 from mutagen.flac import FLAC
+from mutagen.mp4 import MP4
 
 from .errors import MissingToolError, OrfeoError, UsageError
 
@@ -41,6 +42,18 @@ class FlacFile(Protocol):
 
     def add_picture(self, picture: Picture) -> None:
         """Embed one picture."""
+        ...
+
+    def save(self) -> None:
+        """Write the changes to disk."""
+        ...
+
+
+class Mp4File(Protocol):
+    """The part of mutagen's untyped MP4 class that Orfeo uses."""
+
+    def __setitem__(self, key: str, value: list[int]) -> None:
+        """Set one atom."""
         ...
 
     def save(self) -> None:
@@ -203,6 +216,13 @@ def write_tags(path: Path, source: Tags, changes: dict[str, str]) -> None:
     for picture in source.pictures:
         flac.add_picture(picture)
     flac.save()
+
+
+def write_advisory(path: Path, value: int) -> None:
+    """Set the explicit-content mark of an M4A, which ffmpeg does not write."""
+    file = cast("Mp4File", cast("object", MP4(str(path))))
+    file["rtng"] = [value]
+    file.save()
 
 
 def publish(source: Path, target: Path) -> Path:
