@@ -12,7 +12,7 @@ providers:
     modelOverrides:
       gpt-6.3-astra:
         reasoning: true
-        contextWindow: 320000 # 85% trigger = 272K, the Codex default window for Astra
+        contextWindow: 320000
         compat:
           supportsReasoningEffort: true
         thinking:
@@ -21,7 +21,7 @@ providers:
         input: [text, image]
       gpt-6.2-sol:
         reasoning: true
-        contextWindow: 588236 # 85% trigger = 500K
+        contextWindow: 588236
         compat:
           supportsReasoningEffort: true
         thinking:
@@ -34,7 +34,7 @@ providers:
           - image
       gpt-6.1-terra:
         reasoning: true
-        contextWindow: 588236 # 85% trigger = 500K
+        contextWindow: 588236
         compat:
           supportsReasoningEffort: true
         thinking:
@@ -45,12 +45,12 @@ providers:
           - text
           - image
       gpt-6-luna:
-        contextWindow: 588236 # 85% trigger = 500K
+        contextWindow: 588236
         compat:
           supportsReasoningEffort: true
       gpt-6.1-sol:
         reasoning: true
-        contextWindow: 588236 # 85% trigger = 500K; Codex subscription usage has no long-context surcharge (API pricing is separate)
+        contextWindow: 588236
         compat:
           supportsReasoningEffort: true
         thinking:
@@ -91,7 +91,6 @@ providers:
           output: 20
           cacheRead: 0.2
           cacheWrite: 5
-        # Director always thinks at medium: auto thinking and ultrathink resolve to it; ultrathink keeps its notice.
         thinking:
           mode: effort
           efforts:
@@ -108,7 +107,7 @@ providers:
             - high
       command-code/deepseek/deepseek-v4.1-flash:
         reasoning: true
-        contextWindow: 1000000 # 1M * 85% = 850K trigger, server-advertised 1M window / 384K max output
+        contextWindow: 1000000
         thinking:
           mode: effort
           efforts:
@@ -120,7 +119,7 @@ providers:
           - text
           - image
       opencode-go/muse-spark-1.3-contributor:
-        contextWindow: 600000 # 600K * 85% = 510K trigger, preserving Muse 1.3's 98.5% MRCR recall zone
+        contextWindow: 600000
         thinking:
           mode: effort
           efforts:
@@ -150,9 +149,8 @@ providers:
           cacheWrite: 0
       devin/swe-2-1:
         reasoning: true
-        # Cognition publishes no native context spec; their own harness runs SWE-2.1 at
-        # 250k tokens per context with up to 3 compactions, so trigger compaction at the same budget.
-        contextWindow: 294118 # 85% trigger = 250K, Cognition harness context budget
+        # Match the SWE harness compaction budget of 250K tokens.
+        contextWindow: 294118
         thinking:
           mode: effort
           efforts:
@@ -174,7 +172,7 @@ providers:
   opencode-go:
     modelOverrides:
       glm-5.3-flash:
-        contextWindow: 450000 # 450K * 85% = 382.5K trigger, staying before latent-attention multi-hop degradation
+        contextWindow: 450000
         thinking:
           mode: effort
           efforts:
@@ -182,7 +180,7 @@ providers:
             - max
           defaultLevel: low
       muse-spark-1.3-contributor:
-        contextWindow: 600000 # 600K * 85% = 510K trigger, preserving Muse 1.3's 98.5% MRCR recall zone
+        contextWindow: 600000
         thinking:
           mode: effort
           efforts:
@@ -190,7 +188,7 @@ providers:
             - max
           defaultLevel: low
       deepseek-v4.1-flash:
-        contextWindow: 1000000 # 1M * 85% = 850K trigger, server-advertised 1M window / 384K max output
+        contextWindow: 1000000
         thinking:
           mode: effort
           efforts:
@@ -204,7 +202,7 @@ providers:
   devin:
     modelOverrides:
       glm-5-3-flash-1m:
-        contextWindow: 450000 # 450K * 85% = 382.5K trigger, staying before latent-attention multi-hop degradation
+        contextWindow: 450000
         thinking:
           mode: effort
           efforts:
@@ -212,7 +210,7 @@ providers:
             - max
           defaultLevel: low
       swe-2:
-        contextWindow: 262000 # 262K * 85% = 222.7K trigger, server-advertised window
+        contextWindow: 262000
         thinking:
           mode: effort
           efforts:
@@ -228,7 +226,7 @@ providers:
       type: openai-models-list
     modelOverrides:
       meta/muse-spark-1.3-contributor:
-        contextWindow: 600000 # 600K * 85% = 510K trigger, preserving Muse 1.3's 98.5% MRCR recall zone
+        contextWindow: 600000
         thinking:
           mode: effort
           efforts:
@@ -236,7 +234,7 @@ providers:
             - max
           defaultLevel: low
       deepseek/deepseek-v4.1-flash:
-        contextWindow: 1000000 # 1M * 85% = 850K trigger, server-advertised 1M window; catalog max-out 66K
+        contextWindow: 1000000
         thinking:
           mode: effort
           efforts:
@@ -254,7 +252,7 @@ providers:
     models:
       - id: z-ai/glm-5.3-flash
         name: GLM 5.3 Flash
-        contextWindow: 450000 # 450K * 85% = 382.5K trigger, staying before latent-attention multi-hop degradation
+        contextWindow: 450000
         reasoning: true
         thinking:
           mode: effort
@@ -270,7 +268,7 @@ providers:
           supportsDeveloperRole: false
     modelOverrides:
       glm-5.3-flash:
-        contextWindow: 450000 # 450K * 85% = 382.5K trigger, staying before latent-attention multi-hop degradation
+        contextWindow: 450000
         thinking:
           mode: effort
           efforts:
@@ -294,25 +292,3 @@ providers:
           output: 0
           cacheRead: 0
           cacheWrite: 0
-
-# -----------------------------------------------------------------------------
-# References & Citations
-# -----------------------------------------------------------------------------
-# - Gemini (3.7 / 3.8 Flash):
-#   - Google DeepMind Gemini Model Card (https://deepmind.google/models/model-cards/gemini-3-7-flash/)
-#   - RULER benchmark (https://arxiv.org/abs/2404.06654)
-# - GLM-5.3-Flash:
-#   - Z.ai GLM-5.3-Flash Technical Report (https://z.ai/blog/glm-5.3-flash)
-# - Meta Muse Spark 1.3:
-#   - Meta Muse Spark 1.3 Release & MRCR Evals (https://flowtivity.ai/blog/meta-muse-spark-1-3-benchmarks-ai-agents/)
-#   - BABILong benchmark (https://arxiv.org/abs/2406.10149)
-# - GPT-6.1 Sol:
-#   - Codex / Work 500K default: https://x.com/thsottiaux/status/2109430343346581527
-#   - Subscription long-context fee waiver: https://x.com/thsottiaux/status/2109430894604026039
-# - GPT-6.3 Astra: Codex default window (https://learn.chatgpt.com/docs/models)
-# - GPT-6 Astra:
-#   - OpenAI Responses API & Compaction Architecture (https://developers.openai.com/api/docs/guides/compaction)
-#   - RULER COLM 2024 (https://arxiv.org/abs/2404.06654)
-# - DeepSeek V4.1 Flash:
-#   - DeepSeek V4.1-Flash announcement, `deepseek-flash` model ID (https://api-docs.deepseek.com/news/news260910/)
-#   - 1M context / 384K max output; low/high/max thinking (https://api-docs.deepseek.com/guides/thinking_mode)

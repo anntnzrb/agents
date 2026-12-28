@@ -1,10 +1,6 @@
 # Only non-default values belong here; a key restating its default pins it against upstream changes.
 # Exception: defaults deliberately pinned with a comment explaining why.
 
-# ─────────────────────────────────────────────────────────────────────────────
-# 1. MODEL & REASONING (Tab: model)
-# ─────────────────────────────────────────────────────────────────────────────
-
 modelRoles:
   default: "@opus"
   slow: "@astra"
@@ -41,20 +37,12 @@ retry:
       - web/brave
       - web/ollama
 
-# ─────────────────────────────────────────────────────────────────────────────
-# 2. PROVIDERS & SERVICES (Tab: providers)
-# ─────────────────────────────────────────────────────────────────────────────
-
 providers:
   webSearchTimeoutSeconds: 120
   tinyModelDevice: mlx
 
 exa:
   enabled: false
-
-# ─────────────────────────────────────────────────────────────────────────────
-# 3. INTERACTION & SESSION BEHAVIOR (Tab: interaction)
-# ─────────────────────────────────────────────────────────────────────────────
 
 startup:
   quiet: true
@@ -84,19 +72,15 @@ secrets:
   enabled: on
 
 features:
-  # Pinned at its default: smart misreads "say X and I'll do Y" handoffs as stalls (Jev 1.13: 0.53-0.78 >= 0.5 threshold) and injects retry nudges
+  # Smart mode can mistake a request for approval for a stall and inject a retry.
   unexpectedStopDetection: mechanical
-
-# ─────────────────────────────────────────────────────────────────────────────
-# 4. CONTEXT, COMPACTION & RULES (Tab: context)
-# ─────────────────────────────────────────────────────────────────────────────
 
 compaction:
   idleEnabled: true
   idleTimeoutSeconds: 60
   thresholdPercent: 85
   modelThresholds:
-    "cliproxy/claude-*": 470588 # 85% trigger = 400K, Claude Code's default auto-compact window for 1M models; smaller windows keep their own 85%
+    "cliproxy/claude-*": 470588 # Compact near 400K tokens at the configured threshold.
   methodOrder:
     - shake
     - snapcompact
@@ -112,20 +96,12 @@ ttsr:
   repeatMode: after-gap
   repeatGap: 40
 
-# ─────────────────────────────────────────────────────────────────────────────
-# 5. FILES & EDITING ENGINE (Tab: files)
-# ─────────────────────────────────────────────────────────────────────────────
-
 edit:
   autoRepair:
     enabled: true
 
 lsp:
   enabled: false
-
-# ─────────────────────────────────────────────────────────────────────────────
-# 6. SHELL & COMMAND INTERCEPTION (Tab: shell)
-# ─────────────────────────────────────────────────────────────────────────────
 
 bash:
   gitGuard: false
@@ -135,10 +111,6 @@ shellMinimizer:
 
 eval:
   js: false
-
-# ─────────────────────────────────────────────────────────────────────────────
-# 7. TOOLS & CAPABILITIES (Tab: tools)
-# ─────────────────────────────────────────────────────────────────────────────
 
 tools:
   intentTracing: false
@@ -177,18 +149,14 @@ github:
 security:
   enabled: true
 
-# ─────────────────────────────────────────────────────────────────────────────
-# 8. TASKS & SUBAGENTS (Tab: tasks)
-# ─────────────────────────────────────────────────────────────────────────────
-
 task:
   showResolvedModelBadge: true
   agentModelOverrides:
-    sonic: "@smol"              # Vibe 'fast' tier worker
-    scout: "@smol"              # Fast read-only codebase explorer
-    task: "@task"               # Vibe 'good' tier worker
+    sonic: "@smol"
+    scout: "@smol"
+    task: "@task"
     reviewer: "@task"           # Code review on the worker model; the director judges findings
-    security-reviewer: "@task"  # Security review on the worker model
+    security-reviewer: "@task"
   isolation:
     enabled: true
     merge: branch
@@ -197,18 +165,10 @@ task:
 plan:
   enabled: false
 
-# ─────────────────────────────────────────────────────────────────────────────
-# 9. MEMORY & AUTO-LEARN (Tab: memory)
-# ─────────────────────────────────────────────────────────────────────────────
-
 autolearn:
   enabled: true
   # Pinned at its default: an automatic capture turn would run on main agent after every task
   autoContinue: false
-
-# ─────────────────────────────────────────────────────────────────────────────
-# 10. APPEARANCE, DISPLAY & THEME (Tab: appearance)
-# ─────────────────────────────────────────────────────────────────────────────
 
 theme:
   light: ef-elea-light
@@ -238,10 +198,6 @@ display:
 tui:
   renderMermaid: false
 
-# ─────────────────────────────────────────────────────────────────────────────
-# 11. EXTENSIBILITY & SYSTEM
-# ─────────────────────────────────────────────────────────────────────────────
-
 mcp:
   enableProjectConfig: false
   renderMarkdownResults: false
@@ -252,9 +208,5 @@ commands:
 
 dev:
   autoqa: false
-
-# ─────────────────────────────────────────────────────────────────────────────
-# 12. COLLABORATION & REMOTE ACCESS
-# ─────────────────────────────────────────────────────────────────────────────
 
 setupVersion: 2
