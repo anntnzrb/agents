@@ -20,6 +20,7 @@ from lib.orfeo.naming import parse_time
 from lib.orfeo.progress import Progress, active_runs
 from lib.orfeo.sorting import sort_song
 from lib.orfeo.splitting import load_recipes, split
+from lib.orfeo.trimming import trim
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -65,6 +66,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Never re-encode; a video then starts at the previous keyframe",
     )
     _ = item.add_argument("--out", type=Path, help="Output file")
+
+    item = commands.add_parser("sort", help="Move songs to Artist - Title folders")
+    _ = item.add_argument("files", type=Path, nargs="+")
+    _ = item.add_argument("--dry-run", action="store_true", help="Only print paths")
     return parser
 
 
@@ -98,6 +103,11 @@ def run(args: Arguments, scratch: Path) -> None:
             )
         case "analyze":
             result = analyze(args.file, scratch, start=start, end=end)
+                folder = scratch / str(index)
+                folder.mkdir()
+                print(sort_song(path, folder, dry_run=args.dry_run))
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Parse arguments, run the command, and return its exit code."""
     for stream in (sys.stdout, sys.stderr):

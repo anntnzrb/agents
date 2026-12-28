@@ -21,12 +21,20 @@ Requires `ffmpeg`, `ffprobe`, and `uv` on `PATH`. `split` runs on an NVIDIA GPU 
 ## Common calls
 
 ```text
+sort "02 - Artist - Song.flac"
+sort *.flac --dry-run
 split song.flac
 split video.mp4 --recipe fast
 trim clip.mp4 --start 1:05 --end 1:32.5
 status
 ```
 
+## New songs
+
+When the user hands over new songs, or asks to process one from a downloads folder, run `sort` on it first and use the path it prints. `sort` moves each song to `Artist - Title/Artist - Title.ext` beside it, without the track number. It never replaces a file.
+
+- Sort only the songs that the request covers. Use `--dry-run` first when the tags look wrong or there are many files.
+- Without a title tag, the name comes from the file name. Fix wrong tags before sorting.
 
 ## Split
 
