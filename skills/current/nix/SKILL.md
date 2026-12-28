@@ -13,13 +13,10 @@ Nix APIs change every six months, and remembered details are often stale. Take e
 
 Clan inventory, services, vars, and deployment belong to the matching `nix-clan-*` skill.
 
-## Version baseline
+## Versions
 
-These facts were checked on 2026-12-22. Recheck them in `references/sources.md` when the date matters.
-
-- NixOS and Nixpkgs 26.11 is the stable release, supported until 2027-06-30. Release 26.05 reaches end of life on 2026-12-31. Unstable is 27.05pre.
-- Nixpkgs 26.11 ships Nix 2.35 by default. Nix 2.36 is the latest release.
-- The project's lock file and `nix --version` override this baseline.
+- The project's lock file and `nix --version` decide which release applies.
+- When the project pins nothing, or the answer depends on the current stable release or its support dates, look them up with "Check release status" in `references/sources.md`. Do not answer from memory.
 
 ## Workflow
 

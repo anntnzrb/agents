@@ -31,10 +31,10 @@ Get the source path of the nixpkgs input that the current flake locks:
 nix eval --raw --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.outPath'
 ```
 
-Use a release branch when no project pin exists:
+Use a release branch when no project pin exists. [Check release status](#check-release-status) shows the stable one:
 
 ```sh
-nix eval --raw 'github:NixOS/nixpkgs/nixos-26.11#path'
+nix eval --raw 'github:NixOS/nixpkgs/nixos-<release>#path'
 ```
 
 Then search that directory with `rg`:
@@ -79,7 +79,7 @@ Query a release without a project:
 ```sh
 nix eval --json --impure --expr '
   let
-    nixpkgs = builtins.getFlake "github:NixOS/nixpkgs/nixos-26.11";
+    nixpkgs = builtins.getFlake "github:NixOS/nixpkgs/nixos-<release>";
     system = nixpkgs.lib.nixosSystem {
       modules = [ { nixpkgs.hostPlatform = "x86_64-linux"; } ];
     };
@@ -89,13 +89,20 @@ nix eval --json --impure --expr '
 
 ## Check release status
 
-Release dates and defaults change after this skill is written. Check them when they affect an answer:
+Release dates and defaults change after this skill is written. Check them when they affect an answer. This query prints each channel with its status, such as `stable`, `deprecated`, or `rolling`:
+
+```sh
+curl -fsS 'https://prometheus.nixos.org/api/v1/query?query=channel_revision' |
+  jq -r '.data.result[].metric | "\(.channel) \(.status)"' | sort
+```
+
+A `deprecated` channel is close to its end of life, and an `unmaintained` channel no longer gets updates. Use the stable release in place of `<release>` in these commands:
 
 | Question | Source |
 | --- | --- |
-| Current stable release and support dates | [NixOS announcements](https://nixos.org/blog/announcements/) |
+| Release and end-of-life dates | [NixOS announcements](https://nixos.org/blog/announcements/) |
 | Channel freshness | [NixOS status](https://status.nixos.org/) |
-| Default Nix version in a release | `nix eval --raw 'github:NixOS/nixpkgs/nixos-26.11#nix.version'` |
+| Default Nix version in a release | `nix eval --raw 'github:NixOS/nixpkgs/nixos-<release>#nix.version'` |
 | Existing release branches of a project | `git ls-remote --heads https://github.com/<owner>/<repo>` |
 | Changes in Nix | [Nix release notes](https://nix.dev/manual/nix/latest/release-notes/) |
 

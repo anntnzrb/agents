@@ -1,6 +1,6 @@
 # NixOS System Configuration and Operation
 
-Read when writing or changing a NixOS system configuration, running `nixos-rebuild`, upgrading releases, or configuring users, networking, bootloaders, services, or containers. NixOS 26.11 is current stable (released 2026-12-03); 26.05 is end of life 2026-12-31.
+Read when writing or changing a NixOS system configuration, running `nixos-rebuild`, upgrading releases, or configuring users, networking, bootloaders, services, or containers.
 
 ## Contents
 

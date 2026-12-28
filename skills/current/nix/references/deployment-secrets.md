@@ -1,6 +1,6 @@
 # Remote Deployment, Disk Layouts, and Secrets Management
 
-Read when deploying NixOS to remote machines, installing bare-metal servers with nixos-anywhere/disko, or wiring secrets with sops-nix or agenix. Assumes flakes. NixOS 26.11 is current stable.
+Read when deploying NixOS to remote machines, installing bare-metal servers with nixos-anywhere/disko, or wiring secrets with sops-nix or agenix. Assumes flakes.
 
 ## Contents
 

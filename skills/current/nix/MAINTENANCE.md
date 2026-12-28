@@ -12,8 +12,9 @@ The facts were observed on 2026-12-22 with nixpkgs `199870cd20d6` (27.05pre), th
 
 | Fact | Used in | Verify with |
 | --- | --- | --- |
-| Stable release, end-of-life dates | `SKILL.md` version baseline | The NixOS announcement of the release |
-| Default Nix version | `SKILL.md`, `references/cli-store.md` | `nix eval --raw 'github:NixOS/nixpkgs/nixos-<release>#nix.version'` |
+| Channel status query | `references/sources.md` | Run it. It must list one `stable` NixOS release |
+| Paths in the map of live rules | `references/nixpkgs-contributing.md` | Open each path on nixpkgs `master`. Never copy a rule from those files into the skill |
+| Default Nix version | `references/cli-store.md` | `nix eval --raw 'github:NixOS/nixpkgs/nixos-<release>#nix.version'` |
 | Builder defaults for `__structuredAttrs` and `strictDeps` | `references/packaging.md`, `references/language-builders.md` | Builder source under `pkgs/` and the Nixpkgs release notes |
 | `x86_64-darwin` support | `references/flakes.md`, `references/cross-images.md`, `references/home-manager-darwin.md` | Nixpkgs release notes |
 | `lib.getExe` requires `meta.mainProgram` from 27.05 | `SKILL.md`, `references/packaging.md`, `references/language.md` | `lib/meta.nix` |
