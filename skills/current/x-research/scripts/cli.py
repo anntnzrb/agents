@@ -13,7 +13,6 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import NoReturn, TextIO, TypedDict, TypeIs, override
 
-# Add lib directory to sys.path for internal imports
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 
 from commands import run_command
