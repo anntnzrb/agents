@@ -143,6 +143,11 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
+      - name: Install ffmpeg for the orfeo tests
+        if: contains(matrix.shard.skills, 'orfeo')
+        run: >-
+          ${{ runner.os == 'macOS' && 'brew install ffmpeg'
+          || 'sudo apt-get update && sudo apt-get install --yes ffmpeg' }}
       - name: Run owning skill gates and tests for this shard
         env:
           SKILLS: ${{ toJSON(matrix.shard.skills) }}
