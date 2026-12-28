@@ -23,7 +23,7 @@ from .media import (
     require_file,
 )
 from .mixing import SONG_PEAK
-from .naming import safe_name, song_name, song_title, version_title
+from .naming import slug, song_name, song_title, version_title
 from .notes import LAYERS_DIR, VERSIONS_DIR
 from .progress import Progress, cache_dir
 
@@ -225,7 +225,7 @@ def split(  # noqa: PLR0913 - one linear pipeline
 ) -> list[Path]:
     """Write one tagged file per stem, plus an instrumental copy of a video.
 
-    Songs become M4A files in `Versions`. Layers become FLAC files in `Layers`,
+    Songs become M4A files in `versions`. Layers become FLAC files in `layers`,
     and empty ones are left out. All stems share one gain, so their sum is a scaled
     copy of the source.
     """
@@ -239,8 +239,9 @@ def split(  # noqa: PLR0913 - one linear pipeline
     extension = ".flac" if recipe.layers else ".m4a"
 
     def target(version: str, suffix: str) -> Path:
-        name = song_name(tags, source, version_title(title, version))
-        return folder / f"{name}{suffix}"
+        # A layer stays in its folder, so it needs no song name.
+        prefix = "" if recipe.layers else f"{song_name(tags, source)}-"
+        return folder / f"{prefix}{slug(version)}{suffix}"
 
     planned = [] if recipe.layers else ["Instrumental", "A Cappella"]
     outputs = [target(version, extension) for version in planned]
@@ -273,7 +274,7 @@ def split(  # noqa: PLR0913 - one linear pipeline
     comment = f"Unofficial AI separation{f' of ISRC {origin}' if origin else ''}"
     written: list[Path] = []
     for stem in stems:
-        work = scratch / f"{safe_name(stem.version)}{extension}"
+        work = scratch / f"{slug(stem.version)}{extension}"
         changes = {
             "TITLE": version_title(title, stem.version),
             "VERSION": stem.version,
@@ -289,7 +290,7 @@ def split(  # noqa: PLR0913 - one linear pipeline
         work = scratch / f"video{suffix}"
         ffmpeg(
             # The lossless master, so that the soundtrack is encoded only once.
-            *("-i", str(source), "-i", str(scratch / "Instrumental.flac")),
+            *("-i", str(source), "-i", str(scratch / "instrumental.flac")),
             *("-map", "0:V:0", "-map", "1:a:0", "-map_metadata", "0"),
             *("-c:v", "copy", *_video_audio_codec(suffix), str(work)),
         )

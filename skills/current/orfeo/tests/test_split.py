@@ -77,8 +77,8 @@ def test_songs_are_m4a_with_the_metadata(tmp_path: Path, scratch: Path) -> None:
     outputs = run(song, scratch)
 
     assert [path.name for path in outputs] == [
-        "Artist - Song (Instrumental).m4a",
-        "Artist - Song (A Cappella).m4a",
+        "artist-song-instrumental.m4a",
+        "artist-song-a-cappella.m4a",
     ]
     peaks: list[float] = []
     for output in outputs:
@@ -103,11 +103,11 @@ def test_layers_add_up_and_skip_empty_ones(tmp_path: Path, scratch: Path) -> Non
     """Layers are 16-bit files that sum to a scaled copy of the source."""
     song = make_song(tmp_path / "song.flac")
     outputs = run(song, scratch, WITH_EMPTY)
-    folder = tmp_path / "Artist - Song" / "Layers"
+    folder = tmp_path / "artist-song" / "layers"
     assert sorted(outputs) == [
-        folder / "Artist - Song (Bass).flac",
-        folder / "Artist - Song (Drums).flac",
-        folder / "Artist - Song (Vocals).flac",
+        folder / "bass.flac",
+        folder / "drums.flac",
+        folder / "vocals.flac",
     ]
     assert all(sf.info(path).subtype == "PCM_16" for path in outputs)
     total = np.sum([read(path) for path in outputs], axis=0)
@@ -123,7 +123,7 @@ def test_video_also_gets_an_instrumental_copy(tmp_path: Path, scratch: Path) -> 
     """The picture is copied and the soundtrack replaced."""
     video = make_video(tmp_path / "clip.mp4")
     outputs = run(video, scratch)
-    assert outputs[-1].name == "Artist - Clip (Instrumental).mp4"
+    assert outputs[-1].name == "artist-clip-instrumental.mp4"
     assert codecs(outputs[-1]) == ["h264", "aac"]
     assert seconds(outputs[-1]) == pytest.approx(seconds(video), abs=0.1)
 
@@ -131,7 +131,7 @@ def test_video_also_gets_an_instrumental_copy(tmp_path: Path, scratch: Path) -> 
 def test_existing_output_stops_the_run_first(tmp_path: Path, scratch: Path) -> None:
     """Nothing is separated or replaced when an output exists."""
     song = make_song(tmp_path / "song.flac")
-    taken = tmp_path / "Artist - Song" / "Versions" / "Artist - Song (Instrumental).m4a"
+    taken = tmp_path / "artist-song" / "versions" / "artist-song-instrumental.m4a"
     taken.parent.mkdir(parents=True)
     _ = taken.write_bytes(b"mine")
     with pytest.raises(UsageError, match="already exists"):

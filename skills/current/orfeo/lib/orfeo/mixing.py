@@ -9,7 +9,7 @@ import numpy as np
 from .audio import peak, read_audio, write_song
 from .errors import UsageError
 from .media import SAMPLE_RATE, publish, read_tags
-from .naming import song_name, time_label, version_title
+from .naming import slug, song_name, time_label, version_title
 from .notes import LAYERS_DIR, VERSIONS_DIR
 
 if TYPE_CHECKING:
@@ -127,8 +127,8 @@ def mix(folder: Path, scratch: Path, change: Change, *, out: Path | None) -> Pat
     version = _label(change, stop)
     layer = tags.first("version")
     title = tags.first("title").removesuffix(f" ({layer})").removesuffix(f" [{layer}]")
+    name = f"{song_name(tags, first, title)}-{slug(version)}"
     title = version_title(title, version)
-    name = song_name(tags, first, title)
     target = (out or root) / VERSIONS_DIR / f"{name}.m4a"
     if target.exists():
         raise UsageError(f"already exists: {target}")

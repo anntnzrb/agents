@@ -1,6 +1,7 @@
 """File names, version titles, and time labels."""
 
 import re
+import unicodedata
 from typing import TYPE_CHECKING
 
 from .errors import UsageError
@@ -10,17 +11,32 @@ if TYPE_CHECKING:
 
     from .media import Tags
 
-_FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
-_RESERVED = re.compile(r"(?i)^(con|prn|aux|nul|com\d|lpt\d)(\.|$)")
+_SEPARATORS = re.compile(r"[\W_]+")
+_APOSTROPHES = re.compile(r"['\u2019]")
+# A volume change keeps its direction in a file name.
+_SIGN = re.compile(r"(?<=\s)[-+](?=\d)")
+_SIGN_WORDS = {"-": "minus ", "+": "plus "}
+_RESERVED = re.compile(r"(?i)^(con|prn|aux|nul|com\d|lpt\d)$")
 _TRACK_NUMBER = re.compile(r"^\d{1,3}\s*[-.]\s+")
 _TIME = re.compile(r"^(?:(?:(\d+):)?([0-5]?\d):)?(\d+(?:\.\d+)?)$")
 _MINUTE = 60
 
 
-def safe_name(text: str) -> str:
-    """Make text a valid file name on Windows, macOS, and Linux."""
-    name = _FORBIDDEN.sub("_", text).strip().rstrip(". ")
-    return f"_{name}" if _RESERVED.match(name) or not name else name
+def slug(text: str) -> str:
+    """Return a portable file name part, such as `dont-stop` for `Don't Stop!`.
+
+    Accents on Latin letters are dropped. Other alphabets keep their letters.
+    """
+    signed = _SIGN.sub(lambda match: _SIGN_WORDS[match[0]], text)
+    letters: list[str] = []
+    for letter in unicodedata.normalize("NFC", signed):
+        plain = unicodedata.normalize("NFKD", letter)
+        letters.append(plain[0] if plain[0].isascii() else letter)
+    words = _APOSTROPHES.sub("", "".join(letters)).casefold()
+    name = _SEPARATORS.sub("-", words).strip("-")
+    if not name:
+        return "untitled"
+    return f"file-{name}" if _RESERVED.match(name) else name
 
 
 def song_title(tags: Tags, source: Path) -> str:
@@ -29,11 +45,11 @@ def song_title(tags: Tags, source: Path) -> str:
 
 
 def song_name(tags: Tags, source: Path, title: str | None = None) -> str:
-    """Return `Artist - Title` as a safe file name."""
+    """Return the file name of a song, such as `artist-title`."""
     title = title or song_title(tags, source)
     artist = tags.first("albumartist", "album_artist", "artist")
     has_title = bool(tags.first("title"))
-    return safe_name(f"{artist} - {title}" if artist and has_title else title)
+    return slug(f"{artist} {title}" if artist and has_title else title)
 
 
 def version_title(title: str, version: str) -> str:

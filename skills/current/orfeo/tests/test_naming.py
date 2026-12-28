@@ -2,7 +2,7 @@
 
 import pytest
 
-from lib.orfeo.naming import parse_time, safe_name, time_label, version_title
+from lib.orfeo.naming import parse_time, slug, time_label, version_title
 
 
 @pytest.mark.parametrize(
@@ -19,11 +19,19 @@ def test_version_title(title: str, expected: str) -> None:
 
 @pytest.mark.parametrize(
     ("text", "expected"),
-    [("AC/DC: Live?", "AC_DC_ Live_"), ("CON", "_CON"), ("Wait...", "Wait")],
+    [
+        ("AC/DC: Don't Stop!", "ac-dc-dont-stop"),
+        ("Canción Ñandú", "cancion-nandu"),
+        ("がんばれ Привет", "がんばれ-привет"),
+        ("Drums -6 dB", "drums-minus-6-db"),
+        ("Drums +3 dB", "drums-plus-3-db"),
+        ("CON", "file-con"),
+        ("???", "untitled"),
+    ],
 )
-def test_safe_name(text: str, expected: str) -> None:
-    """Names are valid on Windows too."""
-    assert safe_name(text) == expected
+def test_slug(text: str, expected: str) -> None:
+    """Names are lowercase and valid on every system."""
+    assert slug(text) == expected
 
 
 @pytest.mark.parametrize(

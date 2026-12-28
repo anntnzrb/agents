@@ -20,12 +20,12 @@ FULL = "sine=frequency=440:duration=20"
 @pytest.fixture(name="song")
 def _song(tmp_path: Path) -> Path:
     """Create a song folder with an original, a drum layer, and a faint guitar."""
-    folder = tmp_path / "Artist - Song"
-    (folder / "Layers").mkdir(parents=True)
-    _ = make_song(folder / "Artist - Song.flac", source=FULL)
+    folder = tmp_path / "artist-song"
+    (folder / "layers").mkdir(parents=True)
+    _ = make_song(folder / "artist-song.flac", source=FULL)
     for name, source in {"Drums": FULL, "Guitar": FAINT}.items():
         tags = {"title": f"Song ({name})", "artist": "Artist", "version": name}
-        path = folder / "Layers" / f"Artist - Song ({name}).flac"
+        path = folder / "layers" / f"{name.lower()}.flac"
         _ = make_song(path, source=source, tags=tags)
     return folder
 
@@ -51,7 +51,7 @@ def test_notes_say_where_a_faint_layer_plays(song: Path) -> None:
     assert entries["Drums"]["sound_s"] == [[0.0, 20.0]]
 
     rows = (song / "README.md").read_text(encoding="utf-8").splitlines()
-    guitar = "[Guitar](<Layers/Artist - Song (Guitar).flac>)"
+    guitar = "[Guitar](<layers/guitar.flac>)"
     row = next(line for line in rows if guitar in line)
     assert "| Faint | 0:08-0:11 |" in row
     assert any("| Clear | The whole song |" in line for line in rows)
@@ -62,7 +62,7 @@ def test_notes_follow_the_folder(song: Path) -> None:
     """A mix adds its entry, and a deleted file loses its own."""
     assert orfeo("mix", str(song), "--without", "guitar").returncode == 0
     assert list(files(song)) == ["Original", "No Guitar", "Drums", "Guitar"]
-    (song / "Layers" / "Artist - Song (Guitar).flac").unlink()
+    (song / "layers" / "guitar.flac").unlink()
     assert orfeo("notes", str(song)).returncode == 0
     assert list(files(song)) == ["Original", "No Guitar", "Drums"]
 

@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 
 
 def sorted_path(source: Path, scratch: Path) -> Path:
-    """Return the path a song gets: `Artist - Title/Artist - Title.ext`."""
+    """Return the path a song gets: `artist-title/artist-title.ext`."""
     _ = probe(source)
     name = song_name(read_tags(source, scratch), source)
     folder = source.parent if source.parent.name == name else source.parent / name

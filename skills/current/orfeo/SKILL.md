@@ -26,8 +26,8 @@ sort *.flac --dry-run
 split song.flac
 split video.mp4 --recipe fast
 split song.flac --recipe layers
-mix "Artist - Song" --without drums
-notes "Artist - Song"
+mix artist-song --without drums
+notes artist-song
 trim clip.mp4 --start 1:05 --end 1:32.5
 analyze song.flac
 status
@@ -35,7 +35,7 @@ status
 
 ## New songs
 
-When the user hands over new songs, or asks to process one from a downloads folder, run `sort` on it first and use the path it prints. `sort` moves each song to `Artist - Title/Artist - Title.ext` beside it, without the track number. It never replaces a file.
+When the user hands over new songs, or asks to process one from a downloads folder, run `sort` on it first and use the path it prints. `sort` moves each song to `artist-title/artist-title.ext` beside it, without the track number. It never replaces a file.
 
 - Sort only the songs that the request covers. Use `--dry-run` first when the tags look wrong or there are many files.
 - Without a title tag, the name comes from the file name. Fix wrong tags before sorting.
@@ -45,14 +45,15 @@ When the user hands over new songs, or asks to process one from a downloads fold
 Everything about one song stays in its own folder. Run only what the user asked for; each command adds its files and rewrites the notes.
 
 ```text
-Artist - Title/
-  README.md            for the user: what to play and where the sound is
-  metadata.json        for you: levels, sound ranges, and models of every file
-  Artist - Title.flac  the original
-  Versions/            instrumental, a cappella, and mixes
-  Layers/              one file per layer
+artist-title/
+  README.md          for the user: what to play and where the sound is
+  metadata.json      for you: levels, sound ranges, and models of every file
+  artist-title.flac  the original
+  versions/          artist-title-instrumental.m4a, a cappella, and mixes
+  layers/            drums.flac and one file for every other layer
 ```
 
+- Names are lowercase with hyphens, so that they work on every system. Keep that style in files that you add. The tags hold the real title and artist.
 - Read `metadata.json` before you answer questions about a file or choose layers. `sound_s` lists the ranges with sound, and `loudest_s` is the best place to start listening.
 - A layer that is silent for minutes can still hold a short part. Never call it empty or delete it without checking `sound_s`.
 - After you move, rename, or delete a file there, run `notes <song folder>`.
@@ -65,9 +66,9 @@ Artist - Title/
 | `fast` | The same outputs from one model, when the user wants speed over quality |
 | `layers` | Separate vocals, drums, bass, guitar, piano, and other |
 
-- `best` and `fast` write 256 kbit/s M4A files to `Versions`, for listening. `layers` writes 16-bit FLAC files to `Layers`, for `mix`. `--out <folder>` sets another song folder.
+- `best` and `fast` write 256 kbit/s M4A files to `versions`, for listening. `layers` writes 16-bit FLAC files to `layers`, for `mix`. `--out <folder>` sets another song folder.
 - Outputs carry the source tags and cover. A video also gets a copy with the instrumental as its soundtrack.
-- `layers` leaves out empty layers. A missing `Guitar` file means that the model found no guitar. Synthesizers and effects usually land in `Other`.
+- `layers` leaves out empty layers. A missing `guitar.flac` means that the model found no guitar. Synthesizers and effects usually land in `Other`.
 - `split` stops before the work starts when an output exists. Ask before deleting an earlier result.
 - Start from the best source available. A lossy file limits every stem.
 - Without a supported GPU, `best` takes roughly 12 times the length of the song and `fast` 4 times. Tell the user before you start, and offer `fast`.
@@ -89,16 +90,16 @@ When it ends, stdout lists the written files, one per line. Link them for the us
 `mix <song folder>` builds a new version from existing layers in seconds, without running a model. If the song has no layers yet, run `split --recipe layers` first.
 
 ```text
-mix "Artist - Song" --without drums
-mix "Artist - Song" --only bass other
-mix "Artist - Song" --gain vocals=-6 drums=3
-mix "Artist - Song" --without drums --start 0:40 --end 1:10
+mix artist-song --without drums
+mix artist-song --only bass other
+mix artist-song --gain vocals=-6 drums=3
+mix artist-song --without drums --start 0:40 --end 1:10
 ```
 
 - Layer names are `vocals`, `drums`, `bass`, `guitar`, `piano`, and `other`. An error lists the ones that exist.
 - With `--start` or `--end`, the change applies only inside that range. The rest of the song keeps every layer.
-- The result is an M4A file in `Versions`. Always mix from the layers, not from an earlier M4A file.
-- Keep the `Layers` folder unless the user asks to delete it.
+- The result is an M4A file in `versions`. Always mix from the layers, not from an earlier M4A file.
+- Keep the `layers` folder unless the user asks to delete it.
 
 ## Trim
 

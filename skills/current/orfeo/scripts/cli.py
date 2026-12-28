@@ -59,12 +59,10 @@ def build_parser() -> argparse.ArgumentParser:
         default="best",
         help="best (default), fast, or layers; see models.toml",
     )
-    _ = item.add_argument(
-        "--out", type=Path, help="Song folder; default: Artist - Title"
-    )
+    _ = item.add_argument("--out", type=Path, help="Song folder; default: artist-title")
 
     item = commands.add_parser("mix", help="Combine layers into a new version")
-    _ = item.add_argument("folder", type=Path, help="Song folder with Layers in it")
+    _ = item.add_argument("folder", type=Path, help="Song folder with layers in it")
     _ = item.add_argument("--without", nargs="+", default=(), metavar="LAYER")
     _ = item.add_argument("--only", nargs="+", default=(), metavar="LAYER")
     _ = item.add_argument(
@@ -99,7 +97,7 @@ def build_parser() -> argparse.ArgumentParser:
     _ = item.add_argument("--start", help="Same formats as trim")
     _ = item.add_argument("--end", help="Same formats as trim")
 
-    item = commands.add_parser("sort", help="Move songs to Artist - Title folders")
+    item = commands.add_parser("sort", help="Move songs to artist-title folders")
     _ = item.add_argument("files", type=Path, nargs="+")
     _ = item.add_argument("--dry-run", action="store_true", help="Only print paths")
     return parser

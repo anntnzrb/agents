@@ -17,7 +17,7 @@ TONES = {"Drums": 440, "Bass": 880, "Other": 1760}
 @pytest.fixture(name="layers")
 def _layers(tmp_path: Path) -> Path:
     """Create three layers, each a different tone."""
-    folder = tmp_path / "Layers"
+    folder = tmp_path / "layers"
     folder.mkdir()
     for name, tone in TONES.items():
         tags = {"title": f"Song ({name})", "artist": "Artist", "version": name}
@@ -39,9 +39,9 @@ def level(path: Path, tone: int, start: float, end: float) -> float:
 @pytest.mark.parametrize(
     ("args", "name", "expected"),
     [
-        (["--without", "drums"], "No Drums", (0, 1, 1)),
-        (["--only", "Bass", "other"], "Only Bass + Other", (0, 1, 1)),
-        (["--gain", "drums=-6"], "Drums -6 dB", (0.501, 1, 1)),
+        (["--without", "drums"], "no-drums", (0, 1, 1)),
+        (["--only", "Bass", "other"], "only-bass-other", (0, 1, 1)),
+        (["--gain", "drums=-6"], "drums-minus-6-db", (0.501, 1, 1)),
     ],
 )
 def test_mix_changes_only_the_named_layers(
@@ -50,7 +50,7 @@ def test_mix_changes_only_the_named_layers(
     """Every other layer keeps its volume."""
     result = orfeo("mix", str(layers), *args)
     assert result.returncode == 0, result.stderr
-    output = layers.parent / "Versions" / f"Artist - Song ({name}).m4a"
+    output = layers.parent / "versions" / f"artist-song-{name}.m4a"
     assert result.stdout.splitlines()[0] == str(output)
     assert codecs(output) == ["aac"]
     changes = [
@@ -66,7 +66,7 @@ def test_mix_can_change_a_time_range(layers: Path) -> None:
         "mix", str(layers), "--without", "drums", "--start", "1", "--end", "3"
     )
     assert result.returncode == 0, result.stderr
-    output = layers.parent / "Versions" / "Artist - Song (No Drums, 0m01s-0m03s).m4a"
+    output = layers.parent / "versions" / "artist-song-no-drums-0m01s-0m03s.m4a"
     spans = [(0.2, 0.8), (1.2, 2.8), (3.2, 3.8)]
     drums = layers / "Drums.flac"
     changes = [level(output, 440, *span) / level(drums, 440, *span) for span in spans]

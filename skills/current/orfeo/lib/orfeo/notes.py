@@ -19,8 +19,8 @@ if TYPE_CHECKING:
 
     from .audio import Audio
 
-LAYERS_DIR = "Layers"
-VERSIONS_DIR = "Versions"
+LAYERS_DIR = "layers"
+VERSIONS_DIR = "versions"
 METADATA_FILE = "metadata.json"
 _README = "README.md"
 # Each mark shows that a file came from here and may be replaced.

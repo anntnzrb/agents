@@ -29,7 +29,7 @@ def measure(path: Path, *args: str) -> dict[str, Json]:
 def test_sort_moves_a_song_into_its_own_folder(tmp_path: Path) -> None:
     """The tags name the folder and the file, without the track number."""
     song = make_song(tmp_path / "02 - whatever.flac")
-    expected = tmp_path / "Artist - Song" / "Artist - Song.flac"
+    expected = tmp_path / "artist-song" / "artist-song.flac"
 
     preview = orfeo("sort", str(song), "--dry-run")
     assert preview.stdout.strip() == str(expected)
@@ -48,7 +48,7 @@ def test_sort_without_tags_uses_the_file_name(tmp_path: Path) -> None:
     """Only a leading track number is removed."""
     song = make_song(tmp_path / "02 - Some Artist - A Song.flac", tags={})
     result = orfeo("sort", str(song), "--dry-run")
-    name = "Some Artist - A Song"
+    name = "some-artist-a-song"
     assert result.stdout.strip() == str(tmp_path / name / f"{name}.flac")
 
 
