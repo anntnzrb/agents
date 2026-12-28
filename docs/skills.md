@@ -1,88 +1,36 @@
 # Manage shared skills
 
-Use `skills/current/` for skills that sync publishes to enabled harnesses. Use `skills/legacy/` for archived skills. This page is the skill gate. It owns the workflow and authoring policy for shared skills.
+[Galeno](../skills/current/galeno/SKILL.md) owns authoring, evaluation, and packaging. This gate covers repository requirements.
 
 ## Change a skill
 
-1. Read the policy sections below.
-2. Edit `skills/current/<name>/`.
-3. For a skill with code, run its gates and tests as described in [Validate Python skills](#validate-python-skills-standard) or [Validate Bun skills](#validate-bun-skills).
-4. Run the checks that match the changed files: [Validate an executable skill](#validate-an-executable-skill) and [Validate skill metadata](#validate-skill-metadata).
-5. Complete the [Final authoring review](#final-authoring-review).
-6. Commit with the `autommit` skill; the subject starts with `skills(<name>):`. Follow the [repository integration policy](ci.md#integrate-and-publish-a-change) to integrate and publish the checked change. Use a pull request when requested or required.
-7. Run `bun run --cwd sync sync` from `~/src/agents` and inspect the generated skill in one harness home. Sync publishes only the checkout at `~/src/agents`; a change made in another checkout or a worktree reaches harness homes after it merges. See [Run sync from source](sync/development.md#run-sync-from-source).
+1. Edit `skills/current/<name>/`. Keep development credentials in the ignored root `.env`.
+2. For code changes, run the [Python](#validate-python-skills-standard) or [Bun](#validate-bun-skills) gates with tests. Check [changed commands](#validate-an-executable-skill) and [metadata](#validate-skill-metadata).
+3. Complete the [final authoring review](#final-authoring-review).
+4. Commit with `autommit` using `skills(<name>):`. Follow [integration and publication](ci.md#integrate-and-publish-a-change).
+5. After integration, [run sync from the source checkout](sync/development.md#run-sync-from-source) and inspect the published skill in one harness home.
 
 ## Create a skill
 
-Sync publishes every skill to every enabled harness, so each new skill spends discovery context everywhere.
-
-1. Read the `name` and `description` of the existing skills near the new capability in `skills/current/*/SKILL.md`. If an existing skill fits, extend it instead. Follow the [Metadata budget](#metadata-budget).
-2. For a port, check the upstream license under [Licensing](#licensing) before copying anything. Add `NOTICE.md` with the upstream notices. If the upstream keeps evolving, add `UPSTREAM.json` as described in [Track upstream ports](#track-upstream-ports).
-3. Load the `galeno` skill for drafting, evaluation, and trigger review. No scaffold command exists; start from a similar skill's layout.
-4. Create `skills/current/<name>/SKILL.md`. The directory name and the frontmatter `name` match and use lowercase letters, digits, and single hyphens. Replace every placeholder; `quick-validate` rejects angle brackets in `description`:
-
-   ```yaml
-   ---
-   name: <name>
-   description: "Use when <user situation with distinctive capability nouns>."
-   license: AGPL-3.0-or-later
-   ---
-   ```
-
-   Write `description` as a trigger under the [Metadata budget](#metadata-budget). Structure the body by [Documentation structure](#documentation-structure) and [Model-facing text](#model-facing-text).
-5. For an executable skill, add `scripts/cli.py` with PEP 723 metadata, the `pyproject.toml` from [Validate Python skills](#validate-python-skills-standard), and tests under `tests/`. Tests drive `scripts/cli.py` as a subprocess with real files in a temporary directory; replace only external services, with a loopback fixture. Unit-test pure logic. Follow the [Skill package policy](#skill-package-policy) and [Portability constraints](#portability-constraints).
-6. Run the checks in steps 3 to 5 of [Change a skill](#change-a-skill), then validate every active skill:
-
-   ```bash
-   uv run --script .github/scripts/ci.py metadata
-   ```
-
-7. Commit, integrate, and publish as in [Change a skill](#change-a-skill). Check which CI jobs the branch gets with `uv run --script .github/scripts/ci.py plan --base origin/main`; [Verify a change in CI](ci.md#maintain-merge-protection) explains the selection.
-
-Keep development credentials in the root ignored `.env` file (`.env.example` at the repository root lists the shared template variables).
+1. Compare nearby triggers in `skills/current/*/SKILL.md`. Extend a matching skill. Every new description consumes discovery context in every harness.
+2. Before copying a port, check [licensing](#licensing). [Track evolving upstreams](#track-upstream-ports).
+3. Use Galeno to draft `skills/current/<name>/SKILL.md`. Match the directory and frontmatter name using lowercase letters, digits, and single hyphens. Apply the [metadata budget](#metadata-budget), [package policy](#skill-package-policy), and [model-facing rules](#model-facing-text).
+4. For executable skills, follow the [portability constraints](#portability-constraints). Test the public command as a subprocess with temporary files. Replace external services with loopback fixtures and unit-test pure logic.
+5. Follow [Change a skill](#change-a-skill). Before committing, validate the entire inventory with `uv run --script .github/scripts/ci.py metadata`.
 
 ## Validate Python skills (standard)
 
-All new skills and changed Python skills use the central code-gate runner in `galeno`. Its implementation pins the gate toolchain for local runs and CI. Pytest rejects external sockets and permits loopback fixtures and Unix sockets. The runner executes Ruff format-check, Ruff strict linting, Basedpyright in `all` type-checking mode, and optionally pytest. Basedpyright and pytest run on the interpreter allowed by `requires-python` in the `scripts/cli.py` PEP 723 block, with dependency environments derived from the same block. Python skill code follows the `python` skill (`skills/current/python/SKILL.md` and `cookbook/modern.md`) and targets Python 3.14.
+Use the Python skill and target Python 3.14 by default. Galeno pins the tools and derives the interpreter and dependencies from the PEP 723 block in `scripts/cli.py`. Tests can use loopback and Unix sockets only.
 
 Raise a skill to Python 3.15 only when it uses a 3.15 feature with a measured benefit, such as `lazy import` removing a slow import from every run. Change `requires-python` in `scripts/cli.py`, Ruff `target-version = "py315"`, and Basedpyright `pythonVersion = "3.15"` together, run `uv lock` if the skill has a `uv.lock`, then run the gates.
 
-Run static checks (Ruff format-check, Ruff lint, Basedpyright):
-
-```bash
-uv run --script skills/current/galeno/scripts/cli.py gates skills/current/<name>
-```
-
-Run static checks and the skill's test suite:
+Keep tool configuration in the skill's `pyproject.toml` and runtime dependencies in the script. Use a maintained skill such as [Galeno](../skills/current/galeno/pyproject.toml) as a configuration example.
 
 ```bash
 uv run --script skills/current/galeno/scripts/cli.py gates skills/current/<name> --tests
 ```
 
-Each Python skill provides a `pyproject.toml` containing tool configuration only (no runtime dependencies):
-
-```toml
-[tool.ruff]
-target-version = "py314"
-line-length = 88
-
-[tool.ruff.lint]
-select = ["ALL"]
-ignore = ["A002", "COM812", "D203", "D213", "EM101", "EM102", "ERA001", "PERF401", "PLR0911", "PLR0912", "S101", "S603", "S607", "SLF001", "TRY003", "TRY301"]
-
-[tool.ruff.lint.per-file-ignores]
-"scripts/**/*.py" = ["T201"]
-"tests/**/*.py" = ["S101"]
-
-[tool.ruff.format]
-quote-style = "double"
-
-[tool.basedpyright]
-typeCheckingMode = "all"
-include = ["scripts", "lib", "tests"]
-pythonVersion = "3.14"
-pythonPlatform = "All"
-```
+Omit `--tests` for Ruff formatting, lint, and Basedpyright checks alone.
 
 ## Validate Bun skills
 
@@ -93,20 +41,11 @@ Python is the default for new executable skills. A skill with a root `package.js
 - The public entrypoint is `bun run <skill-dir>/src/main.ts`; cite that exact form in `SKILL.md`.
 - A skill that also contains Python files runs the Python gates too.
 
-CI selects a changed skill for the gate job when it has a root `package.json` or Python files.
-
 ## Validate an executable skill
 
-Executable skills use `scripts/cli.py` as their public entrypoint. Check the command after changing executable behavior:
+After changing command behavior, check the public entrypoint with `--help` and exercise the changed behavior. For Python, run `uv run --script skills/current/<name>/scripts/cli.py --help`. For Bun, use the entrypoint above.
 
-```bash
-uv run --script skills/current/<name>/scripts/cli.py --help
-uv run --script skills/current/galeno/scripts/cli.py lint skills/current/<name>
-```
-
-Do not add a shell wrapper. Put runtime dependencies in the PyPA inline script metadata (PEP 723) inside `scripts/cli.py`.
-
-A read-only live data adapter, named `<source>-live`, follows the [live adapter contract](../skills/current/galeno/references/live-adapters.md): an offline `schema`, exit codes `0`, `1`, and `2`, results only on stdout, and a top-level `ok` on every machine-mode success and failure. Add `--snapshot`, `--cache-dir`, or `--allow-stale` only when the adapter has that behavior.
+Read-only `<source>-live` adapters follow Galeno's [live adapter contract](../skills/current/galeno/references/live-adapters.md).
 
 ## Validate skill metadata
 
@@ -117,29 +56,7 @@ uv run --script skills/current/galeno/scripts/cli.py quick-validate skills/curre
 uv run --script skills/current/galeno/scripts/cli.py lint skills/current/<name>
 ```
 
-`lint` checks the mechanical rules on this page in every given skill:
-
-- No U+2013 or U+2014 in Markdown prose; fenced blocks and inline code are skipped.
-- No trailing whitespace, no space before a tab in an indent, and exactly one newline at the end of each text file, as `git diff --check` reports them.
-- `license: AGPL-3.0-or-later` in the `SKILL.md` frontmatter.
-- When bundled docs exist: a follow-up reads table with `Need`, `Read`, and `When` columns under `## Required follow-up reads`, and at most 250 `SKILL.md` lines. `NOTICE.md` at any depth and root `MAINTENANCE.md` are not bundled docs.
-- Every literal backticked path in that table's `Read` column exists. A path contains `/` or has a file extension; globs, `<placeholders>`, directories ending in `/`, absolute paths, and URIs are skipped.
-- Every relative Markdown link resolves from its containing file.
-- Reference files over 100 lines open with a `## Contents`, `## Table of contents`, or `## Section index` heading within their first 50 lines.
-- No checkout-relative `skills/current/<name>/scripts/cli.py` invocation outside maintenance or validation documentation.
-- No path in a skill's Markdown to its own directory under `skills/current/` or `skills/legacy/`, maintenance files included, and no sentence that states the skill's own lifecycle state.
-- No symlinks in the skill; copy the file instead.
-- No `.sh`, `.bash`, or `.ps1` files; see [Portability constraints](#portability-constraints).
-- A `NOTICE.md` at the skill root when the root holds `UPSTREAM.json`.
-- Frontmatter `metadata` holds only `author`; a `NOTICE.md` at the skill root or in `references/` when `author` is not `anntnzrb`.
-- No `Maintenance` heading in `SKILL.md`, and no root `README.md`, `.python-version`, or `.gitignore`. See [Maintainer documentation](#maintainer-documentation).
-- Every `ruff==<version>` pin in skill files equals the gate pin in `skills/current/galeno/scripts/gates.py`.
-
-Without arguments, `lint` checks every skill under `skills/current/` that differs from `origin/main`, including untracked files. It exits `0` when clean and `1` with `path:line: message` findings. Fix findings in prose and metadata. For verbatim fixtures, data, code, or upstream bytes, add a `-whitespace` entry to the root `.gitattributes` instead of editing them; `lint` and `git diff --check` both honor it. CI runs `quick-validate` and `lint` over every current skill through `.github/scripts/ci.py metadata`.
-
-See [Metadata budget](#metadata-budget) for the `description` constraint.
-
-Use the `galeno` skill for skill creation, audits, packaging, or trigger/structure work.
+[Galeno's linter](../skills/current/galeno/scripts/lint_skills.py) checks package structure, links, pins, and prose. Without paths it selects changed current skills against `origin/main`, including untracked files. For verbatim content that requires unusual whitespace, mark the path `-whitespace` in the root `.gitattributes`.
 
 ## Track upstream ports
 
@@ -162,23 +79,11 @@ A skill ported from a repository that keeps evolving records its source in `skil
 - `bump` is optional. The only supported value is `"auto"`, and only on a release pin. Set it on a skill that wraps a pinned CLI and defers to that CLI's live help, so an unreviewed release leaves the skill usable. New upstream features and advice then reach `SKILL.md` only when someone ports them. Do not set it when the skill ports upstream text or data, or states safety rules or behavior that an upstream release can change. The skill's `scripts/cli.py --version` must print the package version.
 - `consumers` is optional. It lists repo-relative files outside `UPSTREAM.json` that embed the release version. The version string is `release` with one leading lowercase `v` removed. Declare every copy inside the skill directory. Metadata validation rejects missing or stale consumers and undeclared copies.
 
-The daily `upstream` workflow (`.github/workflows/upstream.yml`) compares each pin with the newest upstream target that is at least 14 days old. A branch target is the branch head as of that cutoff. A release target is the latest stable release published by then. The cooldown lets fast-moving upstreams settle before a port. A branch target counts as newer only when it contains the pin. A pin at, ahead of, or diverged from that target is current.
+The [upstream workflow](../.github/workflows/upstream.yml) checks stable releases and branch history after a cooldown. New watch entries and branch updates require review. Release updates can proceed automatically with `bump: "auto"` or when only version strings change and files and modes stay the same.
 
-New unreviewed `watch` entries always need review. Branch pins never bump mechanically. A release pin without new entries is mechanical in either of these cases:
+A mechanical update must pass consumer checks and the skill's gates and tests. Automatic CLI bumps also verify `--version`. The workflow pushes passing bumps to `main` and dispatches CI. It opens or updates a drift issue for each skill requiring intervention.
 
-- `bump` is `"auto"`.
-- Every changed pinned tree keeps the same file set and modes, and each changed blob becomes byte-identical after replacing the old version string with the new one.
-
-For a mechanical bump, the workflow:
-
-1. Updates `release`, `commit`, every tree hash, and every declared consumer.
-2. Validates consumer consistency.
-3. Runs the affected skill's gates and tests. For `"bump": "auto"`, it also starts the new package through `scripts/cli.py --version` and requires the new version in the output.
-4. Pushes one commit per passing skill to `main`.
-
-The commit body closes that skill's open drift issue when one exists. After publishing at least one bump, the workflow dispatches `ci.yml` on `main`. If validation fails, it pushes nothing for that skill and creates or refreshes its drift issue with the failure output. Every other drift keeps one open issue per skill and refreshes its body while the pin stays behind.
-
-Review non-mechanical drift against upstream itself, not against the local port. Local adaptations (renamed tools, removed vendor-specific steps, merged skills) always differ from upstream, so a local comparison is noise. The issue gives the upstream-only command:
+Review changes between the two upstream revisions so local adaptations stay out of the diff.
 
 ```bash
 git diff <pinned commit> <target> -- <changed directories>
@@ -250,35 +155,21 @@ The next sync removes the managed copy from harness homes. Sync does not publish
 
 ## Skill package policy
 
-- Public entrypoint: `scripts/cli.py`, invoked as `uv run --script <skill-dir>/scripts/cli.py ...`.
-- Standalone `pyproject.toml` per Python skill with tool configuration only; `galeno` pins the gate tools. See [Validate Python skills](#validate-python-skills-standard).
-- Put reusable code in `lib/<module>/`; make `scripts/cli.py` add `lib/` to `sys.path`.
-- Declare inline dependencies in `scripts/cli.py` using PyPA inline script metadata (PEP 723 `# /// script` block).
-- Skills this gate uses (`galeno`, `technical-writing`, `pstack-principles`, `unslop`) MUST stay model-invocable; do not set `disable-model-invocation: true` on them, because harnesses that honor it hide the skill from the agent.
+- Python is the default. Put reusable modules in `lib/<module>/` and add `lib/` to `sys.path` from `scripts/cli.py`.
+- Keep `galeno`, `technical-writing`, `pstack-principles`, and `unslop` model-invocable. Some harnesses hide skills with `disable-model-invocation: true`.
+- Keep files self-contained. Avoid symlinks, root `.python-version` and `.gitignore`, and checkout paths in public instructions.
 
 ### Documentation structure
-- Keep `SKILL.md` focused on when/how to use the skill; move bulk docs to `references/`.
-- Progressive disclosure standard:
-  - `SKILL.md` is the entrypoint/router only: triggers, activation criteria, minimal workflow, tool/script routing, and follow-up reads.
-  - Target `SKILL.md` at ≤150 lines; hard cap 250 lines unless the skill has no bundled references.
-  - Move stable explanation/API notes to `references/`; move worked examples to `cookbook/`; move deterministic fetching/parsing/scoring/generation into `scripts/`.
-  - When bundled docs exist, `SKILL.md` MUST include a follow-up reads table under the heading `## Required follow-up reads`, with columns: `Need`, `Read`, `When`. `NOTICE.md` and `MAINTENANCE.md` need no row.
-  - Paths in `SKILL.md` are skill-root-relative. Relative Markdown links inside bundled references resolve from the containing file unless explicitly marked otherwise; every such link MUST resolve to an existing target.
-  - Route every bundled doc a task needs from that table. A reference MAY link to another as optional reading, but MUST NOT make reading it a requirement. Models often only preview files reached through another reference.
-  - Reference files over 100 lines MUST start with a table of contents or equivalent section index, so a partial read still shows the file's scope. Verbatim upstream bytes are exempt.
-  - Do not place large always-loaded docs in skill-package `AGENTS.md`; use `references/` and route to them from `SKILL.md`.
-- In `SKILL.md`, define the exact runnable entrypoint under `## Public entrypoint`. Worked examples in `## Common calls` and CLI `--help` text SHOULD use clean shorthand (e.g. `<command> <args>`) to minimize noise.
-- Public invocation examples MUST NOT use checkout-relative paths such as `skills/current/<name>/scripts/cli.py`; use `<skill-dir>/scripts/cli.py` or an explicitly defined installed-path variable. Maintenance documentation follows [Maintainer documentation](#maintainer-documentation).
+
+Follow [Galeno's skill layout](../skills/current/galeno/SKILL.md#skills). When bundling docs, add a `## Required follow-up reads` table with `Need`, `Read`, and `When` columns. Route required reads directly from that table with skill-relative paths. Notices and maintainer procedures need no row. Verbatim upstream files are exempt from the section index requirement.
+
+Give the full installed command under `## Public entrypoint` using `<skill-dir>`. Keep worked examples short. See [Maintainer documentation](#maintainer-documentation) for repository-only procedures.
 
 ## Metadata budget
 
-- `name` and `description` frontmatter load during skill discovery; treat them as scarce shared context across harnesses.
-- Treat `description` as the contract for when an agent loads the skill, not a synopsis of what the skill contains. State a concrete user situation with distinctive capability nouns. Start with `Use when`, `Use for`, or `Use before`.
-- Keep each `description` to one trigger-focused sentence of at most 160 characters. Preserve the capability and concrete trigger nouns; move workflow detail into `SKILL.md` or references. Front-load the distinctive trigger nouns early in the sentence: harnesses under metadata pressure truncate every description to a uniform, budget-dependent length, so only the head is guaranteed to reach the model.
-- Validate every changed skill with `quick-validate`; it rejects empty descriptions, missing trigger openers, excess length, and angle brackets. This structural gate does not judge semantic quality.
-- Harness YAML parsers disagree on edge cases, so `quick-validate` also rejects frontmatter they would read differently. It rejects delimiters other than a bare `---` line, duplicate or non-string keys, anchors, aliases, explicit tags, and `<<` merge keys. It reads booleans as YAML 1.2 does, so `disable-model-invocation` takes only unquoted `true` or `false`. `license` and `compatibility` must be strings, and `metadata` must map keys to strings.
-- Review every changed description for a concrete user situation, scope consistent with the body, and boundaries from neighboring capabilities where needed. Compare a positive request and a plausible near-miss. Follow [description optimization](../skills/current/galeno/references/description-optimization.md) for review and the optional, manual `cli.py trigger-eval` command. It costs inference; CI MUST NOT run it. Keep model routing scores separate from structural validation; ordinary metadata checks require no network or model judge.
-- Before adding a skill, prune or consolidate overlapping skills if the inventory would exceed this budget. Do not trade context capacity for keyword soup.
+Start the description with `Use when`, `Use for`, or `Use before`. Use one sentence of at most 160 characters. Put distinctive terms first because harnesses may truncate the tail. Use plain YAML without aliases, duplicate keys, tags, or merge keys.
+
+Compare a positive request with a near-miss using [Galeno's description review](../skills/current/galeno/references/description-optimization.md). Structural validation cannot measure routing. Model-based trigger evaluations cost inference and must stay out of CI.
 
 ## Licensing
 
@@ -290,42 +181,23 @@ The next sync removes the managed copy from harness homes. Sync does not publish
 
 ## Model-facing text
 
-Skill bodies, loaded references, agent definitions, and tool descriptions are model-facing prompts. The `galeno` skill owns the portable writing rules in [`rules.md`](../skills/current/galeno/references/rules.md) and the sources behind them. Apply those rules, then the house rules below. New lab guidance changes a rule only after a comparison run and the owner's approval.
+Apply [Galeno's writing rules](../skills/current/galeno/references/rules.md) to skill bodies, references, agent definitions, and tool descriptions. Changes based on new lab guidance require a comparison run and owner approval.
 
-- One text serves every model and harness. NEVER add per-model or per-harness prompt variants.
-- In Markdown and other prose files, NEVER use U+2013 (en dash) or U+2014 (em dash) in prose, examples, or tool descriptions. Use a period, comma, colon, or semicolon instead. Do not alter code, regexes, sentinel values, or fixtures to enforce this.
-- Keep one decision per bullet. Do not enforce a word-count target.
-- Uppercase keywords follow RFC 2119. Do not convert factual descriptions, schemas, code, or examples to them.
-- Examples use exact runnable syntax or clearly marked placeholders.
+- Keep one decision per bullet. Use RFC 2119 keywords only for requirements. Use exact runnable examples or marked placeholders.
+- Avoid U+2013 and U+2014 in prose, examples, and tool descriptions. Preserve code, regular expressions, sentinels, and fixtures.
 
 ## Tool and MCP prompt authoring
 
-- Tool prompts teach when and why to use a tool, non-obvious input grammar, cross-tool routing, output caveats, and failures the agent can correct.
-- Let the machine-readable schema own field names, types, requiredness, enums, and ranges. Repeat schema mechanics only when the schema is unavailable or history proves the reminder prevents failures.
-- Focused skills own stable tool discovery: inline a compact inventory and exact common call shapes, then call known recipes directly.
-- Large stable surfaces use an inline routing index plus targeted reference sections; dynamic or unknown surfaces use a brief live inventory, then only the selected tool's schema.
-- Use dated full-schema snapshots only for broad selection or discovery failure; NEVER load a snapshot before an available targeted schema.
-- Input schemas do not imply output schemas. Only a published output schema is contractual; observed responses are samples.
-- Keep implementation internals, recovery machinery, caching, telemetry, and performance details out unless they change the agent's decision.
-- Worked examples MUST match the real call grammar. Anti-patterns MUST come from observed failures, not speculation.
-- Every documented flag, command, input, output key, exit mode, and side effect MUST trace end-to-end to executable behavior. An accepted input MUST reach an outbound request, a local predicate, an output field, or an explicit unsupported error; never drop it silently.
-- Scope prerequisites and contracts to the command or mode that owns them. Do not state a global credential, offline, JSON-output, freshness, read/write, or safety guarantee when only some commands satisfy it.
-- Credential and target resolution MUST have one exact precedence contract. Secret-bearing values MUST NOT be required in argv when instructions forbid exposure.
-- External-write target resolution MUST fail closed when an ID, exact title, prefix, or fuzzy selector is ambiguous.
-- Before deleting apparently redundant prompt text, inspect `git blame` and the relevant commit or issue. Failure-prevention scar tissue stays unless evidence supersedes it.
-- Schema inferability makes text a prune candidate, never an automatic deletion.
-- Automated overlap probes are OPTIONAL. They MUST use the actual wire schema and rendered prompt; provider-specific probes are not repository-wide requirements.
+- Explain tool selection, surprising inputs, output caveats, and recoverable failures. Repeat schema mechanics only when the schema is unavailable or observed failures justify a reminder.
+- For stable tools, show common calls. For large or changing inventories, route to the selected schema before loading any full snapshot. Use dated snapshots only for broad selection or failed discovery.
+- Distinguish observed responses from published output contracts. Trace inputs, credentials, targets, and side effects with [Galeno's operational review](../skills/current/galeno/references/authoring.md#review-operational-consistency). Reject ambiguous write targets and keep secrets out of arguments when exposure is forbidden.
+- Optional overlap probes must compare the wire schema with the rendered prompt.
 
 ## Portability constraints
 
-- Bundled skill entrypoints use `scripts/cli.py` (Python) or, for a [Bun skill](#validate-bun-skills), `src/main.ts`; never Bash/sh/PowerShell wrappers.
-- Skills do not include `*.sh` files.
-- Public docs avoid `source`, `./script`, shebang, or executable-bit assumptions.
-- Public run paths use `uv run --script` or, for a Bun skill, `bun run`; do not invoke raw `python`, `python3`, `pip`, `node`, or `npm`.
-- Docs use `<temp-dir>` and code uses `tempfile` or platform temp directories; avoid POSIX-only paths like `/tmp`.
-- Skill scripts, default headers (e.g. `User-Agent`), and prompt templates MUST NOT contain personal usernames, machine hostnames, or private URLs.
-- Docs, examples, and code defaults MUST NOT hardcode values tied to one environment, deployment, or instance (names, paths, identifiers). Use clearly marked placeholders in examples and make runtime defaults overridable via configuration or environment variables. Exempt: files whose purpose is per-instance configuration, and fixtures that need concrete values by design.
-- Platform-specific operational steps MUST either provide portable variants or stop with an explicit unsupported-platform handoff. Do not present `pbcopy`, `pbpaste`, `nohup`, `/dev/null`, `$!`, or similar forms as universal workflow steps.
+- Invoke Python through `uv run --script` and Bun through `bun run`. Do not ship shell wrappers or rely on executable bits.
+- Use `<temp-dir>` in examples. Give portable alternatives for platform-specific steps or state where to stop.
+- Keep usernames, hostnames, private URLs, and deployment-specific defaults out of shared files. Use placeholders and configurable defaults. Only instance configuration and fixtures that require concrete values are exempt.
 
 ## Cross-platform code rules
 
@@ -349,7 +221,7 @@ Match the review to the change. A typo, link, or version fix needs only steps 5 
 1. For changed instructions, apply the `galeno` rules in [Model-facing text](#model-facing-text).
 2. For new or rewritten prose, load `technical-writing` and the prose mode of `unslop`.
 3. For a change to code or skill structure, load `pstack-principles` and read the principles that match. Cleanup is never permission to change feature behavior or widen scope.
-4. For new skills and changes that affect what an agent does, run the [operational consistency review](../skills/current/galeno/references/authoring.md#review-operational-consistency). Check the instructions an agent receives at the decision point, including unchanged instructions that govern the same action. Include executable grammar, hidden required inputs, mode-specific flags, cache/freshness boundaries, external-write targets, process/filesystem side effects, eval expectations, and neighboring-skill ownership.
+4. For new skills or behavior changes, run [Galeno's operational consistency review](../skills/current/galeno/references/authoring.md#review-operational-consistency).
 5. Fix every applicable finding. Resolve any unverified claim that affects permission, target, or side effects before publishing.
 6. Rerun `quick-validate` and executable checks as required above.
 7. Run `uv run --script skills/current/galeno/scripts/cli.py lint` with no arguments. It must report no findings.

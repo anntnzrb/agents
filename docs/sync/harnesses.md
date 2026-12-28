@@ -2,29 +2,9 @@
 
 `HARNESS_ADAPTERS` in `sync/src/domain/HarnessAdapters.ts` defines the adapters that sync understands. A matching directory under `harnesses/` enables an adapter when the current platform appears in its `platforms` field.
 
-Harness-specific values, such as package names, default launch arguments, environment variables, manager setting keys, install paths, and preserved JSON paths, live in the adapter definitions and in `harnesses/<id>/`. This page describes mechanisms only; read the harness source for the values it owns.
-
-Sync supports macOS, Linux, and Windows. Windows static releases use `.exe` binaries and extract archives with the system `tar.exe`. Only Unix installs man page links.
-
 ## Adapter fields
 
-| Field | Meaning |
-| --- | --- |
-| `id` | Adapter ID, source directory name, package-cache name, and launch argument |
-| `homeSegments` | Path components from the user home to the generated harness home |
-| `platforms` | Host platforms on which sync enables the adapter |
-| `launcher` | npm or static release launcher specification |
-| `launcher.defaultArgs` | Arguments passed before caller arguments |
-| `launcher.env` | Environment overrides applied to every launch, taking precedence over the parent environment and `.env` |
-| `instructionFile` | Harness instruction filename when it differs from `AGENTS.md` |
-| `runtimeSubdir` | Subdirectory appended to the source and generated roots |
-| `preserveJsonKeys` | Source JSON files sync copies over the generated file, re-injecting only the listed dot-paths from the previous file |
-| `cliproxyTemplates` | Source-relative paths whose endpoint placeholders sync replaces |
-| `cliproxyPreserveTopLevels` | Per-template TOML table names re-injected from the previous generated file during endpoint publication |
-| `pythonEnvSegments` | Home-relative segments of a Python environment bootstrapped before reconciliation |
-| `hooks` | Extension-dependency jobs |
-
-Without `runtimeSubdir`, the source root is `harnesses/<id>/` and the generated root comes from `homeSegments`. With `runtimeSubdir`, sync appends that value to both roots.
+[HarnessAdapters.ts](../../sync/src/domain/HarnessAdapters.ts) defines the fields. `homeSegments` starts at the user home. Sync appends `runtimeSubdir` to both the harness source and destination when present. Launcher defaults precede caller arguments.
 
 ## Published configuration
 
@@ -45,7 +25,7 @@ Release sources:
 
 `GitHub` and `Cdn` assets ending in `.zip`, `.tar.gz`, or `.tgz` are extracted; any other asset is the executable itself. Windows extracts archives with the system `System32\tar.exe`, regardless of `PATH`; elsewhere, ZIP extraction requires `unzip` on `PATH`. Sync verifies the asset SHA-256, installs it into `<install root>/_versions/<version>/`, checks the executable with `--version`, and rotates the `current` and `previous` symlinks. An already installed version is reused without re-downloading, and a failed lookup, installation, or smoke check falls back to the current cached install.
 
-When `manSegments` and `manDestSegments` are set, sync also publishes versioned man page symlinks into the destination directory and removes owned stale links whose target points into the install root. It never removes unrelated entries in the shared man directory.
+On Unix, when `manSegments` and `manDestSegments` are set, sync also publishes versioned man page symlinks into the destination directory and removes owned stale links whose target points into the install root. It never removes unrelated entries in the shared man directory.
 
 Adapters can declare these hooks:
 
@@ -53,11 +33,8 @@ Adapters can declare these hooks:
 
 ## Gateway integration
 
-A harness uses the model gateway when its committed source defines a `cliproxy` provider or points its API base URL at an endpoint placeholder. Sync does not inject a provider or manage client credentials, and it probes the gateway without authorization.
+List source-relative templates in `cliproxyTemplates`. Use the [gateway placeholders](sync.md#shared-settings-and-gateway-endpoints) in the committed provider settings. Sync supplies neither a provider nor client credentials. Use `cliproxyPreserveTopLevels` to retain harness-owned TOML tables across publication.
 
-Sync replaces `${CLIPROXY_CLIENT_BASE_URL}` with `gateway.base_url` from `agents.toml`, and `${CLIPROXY_CLIENT_ORIGIN}` with the same URL without its `/v1` path. A provider that requires a non-empty client key uses a static placeholder, which the gateway ignores. The replacement targets are the adapter's `cliproxyTemplates`; a declaration without a placeholder is inert. During publication, `cliproxyPreserveTopLevels` re-injects named TOML tables from the previous generated file. This is distinct from `preserveJsonKeys`, which preserves JSON dot-paths.
-
-Harnesses use their native model discovery or configured model definitions against the gateway endpoint.
 ## Launch wrappers
 
 Sync writes wrappers under `~/.local/bin/` and expects that directory on `PATH`.
@@ -76,11 +53,7 @@ Wrapper state lives at `~/.local/share/agents/sync-managed/wrappers.json`. Sync 
 
 ## Package cache
 
-Each npm launcher has a versioned cache under `<cache-home>/npm-tools/`. `<cache-home>` is `XDG_CACHE_HOME` or `~/.cache`.
-
-The cache keeps the current and previous known-good package versions, and any older version a running process still executes (see [Launch behavior](sync.md#launch-behavior)). Newly installed packages pass the `--version` smoke check before promotion. Cached packages are checked for package identity and an executable before promotion. Changing an adapter's npm package selects a separate package-key cache; it does not reuse the previous package's `current` install. The wrapper name and generated home can remain unchanged during that migration.
-
-Static release harnesses install one directory per resolved manifest version under the adapter's `installSegments` root instead of the npm cache. Those installs also keep the current and previous versions.
+Changing an adapter's npm package selects a separate cache even if the wrapper name and generated home stay the same. See [launch behavior](sync.md#launch-behavior) for cache retention.
 
 ## Shared harness environment
 

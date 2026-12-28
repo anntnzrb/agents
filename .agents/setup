@@ -1,19 +1,13 @@
 #!/usr/bin/env bash
-# Amp orb setup (Debian 12). The orb image already ships git, curl, jq,
-# python3, uv, bun, node and npm, so this only prepares the repository.
-# Idempotent. Editing it does not invalidate an orb snapshot; afterwards run
-# `amp projects snapshots delete anntnzrb/annt-agents`.
+# Editing this script does not invalidate existing Amp orb snapshots.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-# sync's dependencies; hooks and CI run its gates with Bun
 bun install --cwd sync --frozen-lockfile
 
-# the sync quality gates on commit and push (.githooks/README)
 git config --local core.hooksPath .githooks
 
-# the shared env template; an existing .env is kept
 if [ ! -f .env ]; then
   install -m 600 .env.example .env
 fi

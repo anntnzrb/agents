@@ -1,33 +1,16 @@
 # Set up agent configuration
 
-Follow this tutorial to configure and synchronize agent environments, launch wrappers, and harness configuration files.
+
 
 Sync supports macOS, Linux, and native Windows. On Windows, use the PowerShell 7 steps below instead of the Bash examples.
 
 ## Install the required commands
 
-Sync requires Bun. Managed packages and extensions additionally use Node.js and npm; skills and harness Python environments use `uv`.
-
-Install `bun`, `node`, `npm`, `uv`, `git`, `tar`, `curl`, and `jq`.
-
-Confirm that each command is available:
-
-```bash
-bun --version
-node --version
-npm --version
-uv --version
-git --version
-tar --version
-curl --version
-jq --version
-```
-
-Each command prints its version.
+On macOS or Linux, install Bun, Node.js with npm, uv, Git, tar, unzip, curl, and jq. Continue with [Clone the repository](#clone-the-repository).
 
 ## Set up on Windows
 
-Use PowerShell 7 (`pwsh`), not WSL. `powershell.exe` is Windows PowerShell 5.1, which Microsoft has [deprecated](https://support.microsoft.com/en-us/servicing/os/windows/docs/2026/11/kb5137172-windows-powershell-5-1-deprecation); the steps also run there, but new shells should be `pwsh`. Windows supplies `tar.exe` for ZIP releases.
+Use PowerShell 7 (`pwsh`) for native Windows. WSL uses the Linux setup.
 
 Install native Windows builds of PowerShell 7, Git, Bun, Node.js LTS with npm, and `uv`, then open a new `pwsh` window so the updated `Path` applies:
 
@@ -39,7 +22,7 @@ winget install -e --id OpenJS.NodeJS.LTS
 winget install -e --id astral-sh.uv
 ```
 
-Update them later with `winget upgrade --all`.
+
 
 Enable Git long paths before cloning. Managed npm packages nest deeply under `%USERPROFILE%\.cache`, and Windows rejects paths longer than 260 characters unless long paths are enabled:
 
@@ -79,7 +62,7 @@ git clone https://github.com/anntnzrb/agents.git ~/src/agents
 cd ~/src/agents
 ```
 
-The shell is now in `~/src/agents`.
+
 
 Enable the repository's [Git hooks](../.githooks/README.md), which run the sync quality gates and selected repository checks:
 
@@ -104,6 +87,7 @@ The repository root `.env` provides default environment variables that `sync` fo
 Run sync from the repository root:
 
 ```bash
+bun install --cwd sync --frozen-lockfile
 bun run --cwd sync sync
 ```
 
@@ -123,5 +107,3 @@ curl -fsS "$base_url/models" | jq -e '.data | type == "array" and length > 0'
 ## Start a harness
 
 Choose an adapter whose source directory exists under `harnesses/` and whose `platforms` field includes your host. Read its launcher in `sync/src/domain/HarnessAdapters.ts`, then run that wrapper command (for example `codex`, `pi`, or `omp`).
-
-The wrapper hands the command to the installed sync runtime, which launches the cached harness package with your arguments; it syncs and installs the requested package only if the cache is missing or invalid. The wrapper exits with the harness exit status.

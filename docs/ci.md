@@ -51,32 +51,13 @@ Check CI orchestration behavior with its adjacent tests:
 uvx --python 3.14 pytest==9.1.1 .github/tests -q
 ```
 
-## Diagnose a failed check
-
-1. Open the failing job in GitHub's **Actions** tab or the PR's **Checks** tab.
-2. Read the first failing command and its output.
-3. Reproduce it locally with the owning suite's command.
-4. Fix the cause and rerun that suite before pushing.
-
-The final `CI required` check succeeds only when every selected suite succeeds. A skipped matrix is acceptable only when the plan selected no owners for that matrix. Failures, cancellations, missing results, and unexpected skips block this check.
+The final `CI required` check accepts a skipped matrix only when the plan selected no owners. A failed, cancelled, or missing result blocks it.
 
 ## Keep CI deterministic
 
 CI uses recorded fixtures and local test servers without provider credentials. Live tests are disabled. Python skill gates reject sockets outside loopback; Unix sockets remain available for local process coordination. Extension tests preload an HTTP guard, so calls using the default fetch transport fail instead of contacting a provider.
 
-Run or inspect the workflow from GitHub's **Actions** tab. CI runs on pull requests, pushes to `main`, manual dispatch, and a weekly schedule. Selection uses the PR base commit or the push's before commit, so a multi-commit push covers the complete range. Missing, zero, unavailable, or unrelated baselines select all active code suites and check whitespace against the full tree. Manual dispatch and scheduled CI also run all suites. A PR merge can trigger another run on `main`. The workflow does not invoke harness CLIs, inference providers, automatic agent reviews, or model evaluations.
-
-Live smoke tests, native harness integration tests, and model-based skill evaluations remain explicit manual operations owned by their source. They do not run in CI. Structural skill validation does not establish instruction quality or activation accuracy.
-
-## Compare performance without skipping validation
-
-The planner assigns the longest suites first to the shard with the least estimated work. Use the elapsed times in macOS job logs to refresh the estimates in [`ci.py`](../.github/scripts/ci.py). Estimates affect scheduling only.
-
-Skill shards share uv's dependency and tool environments within a runner. Cache keys separate shard membership and platforms, and include inline dependency declarations as well as tool configuration. This prevents one parallel job's incomplete cache from becoming every job's immutable cache hit. Managed Python installations are cached too.
-
-Caches store dependencies and interpreters, never successful check results. Every selected owner runs its gates on both supported platforms. Keep the platform matrix and shard count in the workflow and planner, respectively; do not tune them by omitting owners or weakening the required check.
-
-For a local comparison, use fresh `UV_CACHE_DIR`, `UV_PYTHON_INSTALL_DIR`, and `UV_TOOL_DIR` directories for each group. Run the same owners with the same concurrency, first with empty caches and then again with those caches retained. Compare total elapsed time and the sum of group durations separately. Keep source, interpreter requirements, and gate commands unchanged. Local timings exclude GitHub runner provisioning, checkout, and cache transfer; Darwin measurements require a Darwin runner.
+Missing or unrelated baselines select all suites and check whitespace across the tree. Manual and scheduled runs also select all suites. Live smoke tests, native harness integrations, and model evaluations remain manual.
 
 ## Integrate and publish a change
 
@@ -88,7 +69,7 @@ Use local integration into `main` and normal direct pushes by default. Use short
 4. Verify the combined diff against `origin/main` and rerun checks affected by integration. Run `git diff --check origin/main HEAD` and `uv run --script .github/scripts/ci.py local --base origin/main`. When the combined diff changes `sync/`, run the sync gates and tests linked above; the pre-push hook also runs them.
 5. Publish with `git push origin main`. Inspect the resulting CI run before reporting publication as checked.
 
-In T3, a read-only scout child can verify the push's expected CI checks and wake the parent on completion. Do not create a placeholder PR for a watcher or poll from the parent.
+
 
 If `origin/main` has advanced beyond the local history, stop the fast-forward step and reconcile the histories in the owner's isolated checkout. Review conflicts and repeat the relevant checks before pushing. Do not force-push, reset, discard unfamiliar changes, or switch a shared checkout's branch or worktree state.
 
@@ -102,13 +83,13 @@ Follow the [ship skill's PR route](../skills/current/ship/SKILL.md). In T3, use 
 
 ## Update dependencies
 
-Dependabot ([`.github/dependabot.yml`](../.github/dependabot.yml)) opens grouped weekly PRs for GitHub Actions, uv lock files under `skills/current/*/`, and Bun packages under `sync/`, the harnesses, and `skills/current/sysdiag/`. The `auto-merge` workflow waits for a successful `ci` workflow run. It merges only an associated open, non-draft Dependabot PR whose current head matches that run's head SHA. This gate does not rely on a required-status rule. Workflows reference actions by version tag, not commit SHA, so these PRs stay readable; tool versions that are pinned in commands, such as the `uvx` gate tools and the galeno gate pins, are updated by hand.
+[Dependabot](../.github/dependabot.yml) owns package and action updates. Update tool versions pinned inside commands manually.
 
-After a successful bot merge, the workflow explicitly dispatches `ci.yml` on `main` to check the integrated tree. Merges made with `GITHUB_TOKEN` suppress push-triggered workflows, but GitHub permits explicit `workflow_dispatch` events from that token. A rejected merge does not dispatch CI.
+The auto-merge workflow requires a successful CI run on the current head of an open, non-draft Dependabot PR. After merging, it dispatches CI explicitly because pushes made with `GITHUB_TOKEN` do not trigger push workflows.
 
 ## Repository settings
 
-The Settings app (https://github.com/apps/settings) syncs [`.github/settings.yml`](../.github/settings.yml) to GitHub whenever it changes on `main`. The file extends the shared baseline in the `anntnzrb/.github` repository; override a value here for this repository only. A baseline change does not trigger a sync: this repository picks it up the next time its own `.github/settings.yml` changes on `main`, so apply it now with `gh api -X PATCH repos/anntnzrb/agents` when it cannot wait. The app does not manage rulesets, so merge protection below stays a separate setting.
+The [Settings app](https://github.com/apps/settings) applies [repository overrides](../.github/settings.yml) when that file changes on `main`. Changes to the shared baseline alone do not trigger a refresh. Rulesets are managed separately.
 
 ## Maintain merge protection
 

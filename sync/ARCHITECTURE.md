@@ -31,17 +31,6 @@ Internal cross-directory imports use the `#*` aliases declared in `package.json`
 - Resources use `Effect.acquireRelease` and `Scope`; cleanup behavior is covered by the owning tests.
 - Effectful operations use configured timeouts and named `Effect.fn` wrappers.
 
-## Platform services (`src/platform/`)
-
-| Service              | Capability                                                                                                                               |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `Lock`               | scoped, non-blocking exclusive lock with a PID record. Uses `flock` on Unix and a kernel handle on Windows                               |
-| `Links`              | publish and read links. Windows uses directory junctions for runtime and package pointers                                                |
-| `Exec`               | restore signal dispositions and replace the Unix process, or wait for an attached Windows child and return its status                    |
-| `Proc`               | resolve commands on PATH, capture output with a timeout and a combined 10 MiB cap, or share the terminal with an attached child          |
-| `RunningExecutables` | real paths of executables the current user runs: `/proc/*/exe` on Linux, `lsof` on macOS, `None` when unknown; callers scan once per run |
-| `Host`               | platform (`darwin`, `linux`, `win32`), arch, pid, uid, home, environment snapshot, clock, process liveness                               |
-
 ## Persisted formats
 
 Formats under `~/.local/share/agents/` and `~/.cache/npm-tools/` are part of sync's contract with

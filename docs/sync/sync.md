@@ -59,9 +59,9 @@ Cold-launch sync treats reconciliation failures as warnings and continues to pac
 
 `agents.toml` holds settings that several harnesses and tools read. Sync validates it before reconciliation and copies it to `~/.local/share/agents/agents.toml` for tools, such as the `autommit` skill, that run outside a sync launch. Unknown keys fail validation.
 
-The readiness job checks `gateway.base_url` + `/models` without authentication. The response must contain a non-empty `data` array. When the endpoint is unavailable, sync preserves the existing harness endpoint files.
+Set `gateway.base_url` to the gateway's `/v1` endpoint. Sync replaces `${CLIPROXY_CLIENT_BASE_URL}` with that URL and `${CLIPROXY_CLIENT_ORIGIN}` with its origin for clients that append the version path.
 
-Endpoint publication replaces the `${CLIPROXY_CLIENT_BASE_URL}` and `${CLIPROXY_CLIENT_ORIGIN}` placeholders in every configured harness target as one transaction. Each adapter's `cliproxyPreserveTopLevels` names the TOML tables publication keeps from the existing target, such as tables the harness itself owns. A write failure restores every target's previous content and mode.
+Before publishing harness templates, sync requests `<gateway.base_url>/models` without credentials. A non-2xx response or missing or empty `data` array leaves existing templates in place. A write failure restores the previous content and mode of every target. See [gateway integration](harnesses.md#gateway-integration) for adapter settings.
 
 ## Installed runtime
 
@@ -69,13 +69,7 @@ Sync stages `sync/src/`, `sync/package.json`, and `sync/bun.lock` under `~/.loca
 
 On Unix, sync atomically replaces the `~/.local/share/agents/sync-current` symlink. Windows uses directory junctions for `sync-current` and package cache links. Windows wrappers launch `sync-current\sync.exe` and return the child process's exit status.
 
-The `<releaseId>` is a SHA-256 digest computed over the runtime sources:
-
-- Traverses `sync/src/` recursively, ordering directory entries in deterministic Unicode code-point order.
-- Uses forward slashes (`/`) for all relative paths.
-- Subdirectories are hashed as `dir:<relativePath>\n` before recursive descent.
-- Regular files and symlinks pointing to regular files are hashed as `file:<relativePath>\n` followed by the file content bytes and a trailing `\n`. Directory symlinks are rejected.
-- Appends the file contents of `sync/package.json` and `sync/bun.lock` in sequence. The tree traversal skips names listed in `sync/src/domain/EntryNames.ts`.
+The release ID covers the source tree, package manifest, and lockfile. [RuntimeRelease.ts](../../sync/src/jobs/RuntimeRelease.ts) defines the exact fingerprint.
 
 Releases are staged in `~/.local/share/agents/sync-releases/.stage-<pid>-<nonce>` before publication. Scoped cleanup removes a failed or interrupted stage, leaving active releases intact. Pruning removes unreferenced releases and stale recognized stages without deleting unrecognized user directories or the active release.
 
@@ -91,19 +85,9 @@ If the rerun dies from a signal, its status is `128` plus the signal number. Whe
 
 The rerun logs `sync runtime changed; reconciling again with the new runtime` and sets `AGENTS_SYNC_HANDOFF` to identify the caller. A process started with that variable never hands off again, so one change costs at most one extra reconcile. When `sync update` itself runs as a handoff and the runtime changes again, it logs `update: sync runtime changed; reconciling again on the next run` and leaves the commit unrecorded for the next round.
 
-The release fingerprint skips the names listed in `sync/src/domain/EntryNames.ts`; see `sync/src/jobs/RuntimeRelease.ts` for the exact traversal.
-
 ## Extension hook state
 
-Extension dependency hooks fingerprint their source tree to skip redundant installation when inputs have not changed. `sync/src/services/HookState.ts` walks the tree and `sync/src/domain/Fingerprint.ts` hashes it. This fingerprint is separate from the runtime release id:
-
-- Produces a SHA-256 digest over the directory tree. A missing root hashes the UTF-8 bytes of `missing`.
-- Traverses directory entries in deterministic Unicode code-point order.
-- Uses forward slashes (`/`) for all relative paths.
-- Subdirectories are hashed as `dir:<relativePath>\n` before recursive descent.
-- Regular files and symlinks to regular files are hashed as `file:<relativePath>\n` followed by file content bytes and a trailing `\n`.
-- Broken symlinks are hashed as `broken:<relativePath>\n`. Symlinks pointing to directories are rejected with a diagnostic error.
-- Skips hidden entries and names ignored by `isIgnoredSyncEntry`, including `node_modules` and bytecode files. Unreadable files have a distinct `file:<relativePath>\nbroken:<relativePath>\n` encoding.
+Dependency hooks skip installation while their source fingerprint matches. [HookState.ts](../../sync/src/services/HookState.ts) selects the inputs. [Fingerprint.ts](../../sync/src/domain/Fingerprint.ts) defines the encoding, including missing and broken entries.
 
 ## Launch behavior
 
@@ -117,9 +101,7 @@ On Windows, sync starts the harness as a child with inherited terminal streams. 
 
 On Unix, the harness replaces the wrapper process (`execve`). It keeps the wrapper's PID, session, process group, and controlling terminal. Sync restores default `SIGPIPE` and `SIGXFSZ` handling and blocking stdio before launch. Captured subprocesses run in their own session so timeouts can kill the whole process group.
 
-Cold launches and package refreshes resolve npm's `latest` tag and install the resolved version into a versioned cache. The cache keeps the current and previous known-good versions, plus any older version whose executable a running process still uses: a long-lived process such as the Amp runner keeps running the version it started from until it restarts, so an update never deletes it underneath that process. Running executables come from `/proc` on Linux and `lsof` on macOS; when they cannot be determined, pruning is skipped for that preparation. Each install stages into `versions/.stage-<pid>-<token>` and removes it on exit; a stage survives only when its installer was killed, and the next prune removes it once that PID is no longer alive. Failed resolution, installation, or smoke checks leave the current known-good cache available.
-
-Cold launches and package refreshes for static releases resolve the adapter's release source, verify the asset SHA-256, smoke-check the executable with `--version`, and install the version under the adapter's home-relative install root. The cache keeps the current and previous versions, plus any older version a running process still executes, under the same running-executable rule as npm packages. An installed version is reused without re-downloading. Failed preparation leaves the current cached install available.
+Package preparation keeps the current and previous versions plus older executables still in use. If sync cannot identify running executables, it skips pruning. Failed downloads or smoke checks leave the current version available. See [launcher sources](harnesses.md#launchers) for archive and checksum requirements.
 
 ## Maintenance jobs
 
@@ -132,21 +114,9 @@ The machine configuration schedules jobs and owns every long-running service, in
 
 ## Background updates
 
-Every machine converges on `origin/main`: commit and push from any machine, and the others pick the change up on their own. Pushing stays manual; pulling and reconciling are automatic. The git hooks stay pure quality gates, so only commits that passed the `pre-push` tests reach `origin/main`.
+The machine scheduler runs `sync update`. A busy sync lock skips the round. The updater only fast-forwards a clean `main` checkout from `origin/main`. Check the scheduler log for tracked edits, local commits, a different branch, or a failed fetch. Resolve the reported blocker without discarding local work.
 
-The machine configuration schedules `sync update` on each host; this repository installs no updater of its own and assumes nothing about the interval. Each run:
-
-1. Skips the round if another sync holds the process lock; it never waits.
-2. Fast-forwards only a clean checkout on `main`. Uncommitted tracked changes, another branch, or local commits missing from `origin/main` mean someone is working there: the checkout is left as is and nothing is merged, stashed, or reset. A failed fetch (offline) keeps the local checkout. Each of these cases logs a `sync: warning: update: …` line naming the blocker (the changed files, the branch, or the local and upstream commit counts), so a host that stops converging shows why in its updater log; an up-to-date run logs nothing. An up-to-date checkout costs one fetch and one `rev-parse`; merge checks run only when `origin/main` moved.
-3. Resolves the checked-out commit and compares it with the last successfully reconciled commit (`sync-managed/update.json`). For a new commit, sync discovers harnesses and reads configuration from the checkout after the fast-forward. A revision lookup or reconciliation failure exits nonzero and leaves the previous record intact for retry.
-
-The updater runs from the installed runtime, so a pulled change to sync's own code is reconciled first by the previous runtime, which cannot know about anything the new code adds or removes, such as a new harness adapter. When that reconcile installs a new runtime, the updater does not record the commit and reruns `update` with the new runtime in the same round; see [Runtime handoff](#runtime-handoff).
-
-The schedule needs no credentials because `origin` is public over HTTPS.
-
-Inspect or trigger it through the machine configuration's scheduler; see its source-checkout documentation for unit names and logs.
-
-A host stuck behind `origin/main` repeats the same warning on every run. Commit and push the local work, or discard it, and the next run fast-forwards.
+The updater compares HEAD with the last successful commit in `sync-managed/update.json`. Failed reconciliation leaves that record intact for retry. A [runtime handoff](#runtime-handoff) must complete before the new commit is recorded.
 
 ## Tool launchers
 
