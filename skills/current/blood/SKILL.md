@@ -23,12 +23,12 @@ uv run --script <skill-dir>/scripts/cli.py <command> [args]
 ## Workflow
 
 1. Run `doctor` in the project directory. If Blood or Clang is missing, report it. Do not install a toolchain unless the user asked for one.
-2. Read `SKILL.md` in the docs directory that `doctor` prints. It has the syntax table and everyday `std` signatures for that exact version. Its version wins over this skill.
-3. Pick the shape. Paths that start with `cookbook/` or `references/` are in `<skill-dir>`, not in the docs directory:
+2. Read upstream's `SKILL.md` in the docs directory that `doctor` prints. Follow its version of the language. For idioms, open `examples/idioms.blood` there. For a diagnostic, check its `references/errors.md` and `references/traps.md`. If the docs are missing, use `blood guide list` to find the matching topic.
+3. Pick a recipe from this skill's `cookbook/`. If `doctor` reports a version mismatch, run `verify` before copying a recipe.
    - A task that needs only `std` is a single-file script. Start from `cookbook/scripts/`.
    - A task that needs a Blood package such as `toml` or `yaml`, several files, or property tests is a package. Start from `cookbook/<recipe>/`.
-4. Look up each `std` or package function before calling it: search `std.sig` or `pkg.sig` in the docs directory, for example with `rg '^fn std\.sys\.Fs\.' <docs-dir>/std.sig`. These files are large, so search them instead of reading them. In a project, `blood show --docs NAME` explains one definition.
-5. Write the code with the rules in `references/patterns.md`.
+4. Before implementing a helper, check `blood guide packages` and the compiler's `references/packages.md` if present. Look up signatures in the docs directory's `std.sig` or `pkg.sig` with a targeted search such as `rg '^fn std\.sys\.Fs\.' <docs-dir>/std.sig`. In a project, use `blood map --sig 'std.sys.Fs.*'` or `blood show --docs NAME`.
+5. Write the code with the rules in this skill's `references/patterns.md`.
 6. Run the finish gate, then run the program once with real input:
    - Script: `check-script FILE`.
    - Package: `blood check`, `blood lint`, `blood test`, and `blood build <entry> -o <temp-dir>/<name>` for each program. Blood refuses some programs only when it builds them, so the first three can pass on code that cannot run.

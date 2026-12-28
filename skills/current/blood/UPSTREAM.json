@@ -1,9 +1,9 @@
 {
   "repo": "anomalyco/blood",
-  "release": "v0.0.23",
-  "commit": "f3fc22cb0beab5bef698feaf274a7d472deb61af",
+  "release": "v0.0.25",
+  "commit": "427981f4d5a53da52eaa1f70b75170bd23c2de46",
   "trees": {
-    "docs/guide": "1a51c12d469ffbb4717ebe73710ec7525653b87f",
-    "skills/blood": "a4af4db34070d124a2b80a49ec3b1d4c121bb893"
+    "docs/guide": "ee1ec08c58730af42f8c223a35a4d71f2d05c6f4",
+    "skills/blood": "1556375833a8fdba93dfa93814fae9fbe2172518"
   }
 }
