@@ -357,10 +357,6 @@ def test_execute_single_search_spawn_failure(tmp_path):
     assert result["error"]["code"] == "omp_search_failed"
 
 
-# ---------------------------------------------------------------------------
-# Added coverage: config discovery, executor branches, cli main, e2e
-# ---------------------------------------------------------------------------
-
 
 class TestConfigDiscovery:
     """discover_active_omp_providers candidate-order and parsing coverage."""
