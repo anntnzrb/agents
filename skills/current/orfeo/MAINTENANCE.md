@@ -23,7 +23,7 @@ Keep the set small: one default recipe, one fast recipe, and one for layers. A n
 
 ## Upgrade the separator
 
-`scripts/separate.py` and `scripts/benchmark.py` pin the same packages. Change both, then run `uv lock --script` on each.
+`scripts/separate.py` and `scripts/benchmark.py` pin the same packages. Change both, then run `uv lock --script` on each. Run `uv run --script scripts/benchmark.py --help` afterwards: both scripts use Python 3.12, but the tests run on a newer version and miss its import errors.
 
 Recheck these facts of `audio-separator` 0.49.2. Orfeo depends on them, and nothing in its public API promises them:
 

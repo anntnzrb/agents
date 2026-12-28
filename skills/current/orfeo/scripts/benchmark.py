@@ -25,6 +25,8 @@ instrumental of every model and blend by its signal-to-distortion ratio (SDR).
 Choose on the 8 tuning songs and decide on the 8 hidden ones.
 """
 
+from __future__ import annotations
+
 import argparse
 import hashlib
 import importlib

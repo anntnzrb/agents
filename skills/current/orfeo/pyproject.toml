@@ -1,7 +1,7 @@
 [tool.ruff]
 target-version = "py314"
 line-length = 88
-per-file-target-version = { "scripts/separate.py" = "py312" }
+per-file-target-version = { "scripts/separate.py" = "py312", "scripts/benchmark.py" = "py312" }
 
 [tool.ruff.lint]
 select = ["ALL"]
