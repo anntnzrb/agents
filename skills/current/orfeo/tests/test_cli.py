@@ -13,6 +13,19 @@ if TYPE_CHECKING:
 
     from lib.orfeo.media import Json
 
+CHORD = (
+    "aevalsrc=exprs='0.2*(sin(2*PI*220*t)+sin(2*PI*277.18*t)+sin(2*PI*329.63*t))"
+    "*exp(-6*mod(t,0.5))':duration=20"
+)
+
+
+def measure(path: Path, *args: str) -> dict[str, Json]:
+    """Return the JSON that `analyze` prints."""
+    result = orfeo("analyze", str(path), *args)
+    assert result.returncode == 0, result.stderr
+    return cast("dict[str, Json]", json.loads(result.stdout))
+
+
 def test_sort_moves_a_song_into_its_own_folder(tmp_path: Path) -> None:
     """The tags name the folder and the file, without the track number."""
     song = make_song(tmp_path / "02 - whatever.flac")
@@ -89,6 +102,21 @@ def test_trim_rejects_a_bad_range(tmp_path: Path, span: tuple[str, str]) -> None
 
 def test_analyze_finds_tempo_and_key(tmp_path: Path) -> None:
     """An A major chord pulsing twice per second has a known answer."""
+    result = measure(make_song(tmp_path / "chord.flac", source=CHORD))
+    tempo = cast("float", result["tempo_bpm"])
+    assert min(abs(tempo - bpm) for bpm in (60, 120, 240)) < 4
+    key = cast("dict[str, Json]", result["key"])
+    assert key["name"] == "A major"
+
+
+def test_analyze_reports_no_key_for_silence(tmp_path: Path) -> None:
+    """Silence has no tempo and no key."""
+    song = make_song(tmp_path / "silence.flac", source="anullsrc=duration=5")
+    result = measure(song)
+    assert result["tempo_bpm"] is None
+    assert result["key"] is None
+
+
 def test_split_rejects_an_unknown_recipe(tmp_path: Path) -> None:
     """The error names the recipes that exist."""
     song = make_song(tmp_path / "song.flac")

@@ -26,6 +26,7 @@ sort *.flac --dry-run
 split song.flac
 split video.mp4 --recipe fast
 trim clip.mp4 --start 1:05 --end 1:32.5
+analyze song.flac
 status
 ```
 
@@ -65,6 +66,15 @@ When it ends, stdout lists the written files, one per line. Link them for the us
 - Times are `90`, `1:30`, or `1:02:03.5`. The output name contains the range unless `--out` sets it.
 - FLAC and WAV cuts are exact and lossless. MP3, M4A, and Opus are cut at the nearest audio frame without encoding again.
 - Video is encoded again so that the cut is exact. `--copy` avoids that, but the video then starts at the previous keyframe.
+
+## Analyze
+
+`analyze` prints JSON. Answer from its numbers, and name the uncertain ones:
+
+- `tempo_bpm` can be half or double the tempo that a listener counts.
+- `key` is reliable when `margin` is well above zero. When it is near zero, give `runner_up` too. The two are often relative keys.
+- `sections_s` lists where the music changes. It does not say which part is a verse or a chorus.
+- `encoding` describes the steepest drop above 14 kHz. A drop of tens of decibels near 16 to 20 kHz in a FLAC file suggests a lossy origin. It is not proof.
 
 ## Exit codes
 

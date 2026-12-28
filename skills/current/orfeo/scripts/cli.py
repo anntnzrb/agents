@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from lib.orfeo.analysis import analyze
+from lib.orfeo.errors import OrfeoError, UsageError
 from lib.orfeo.naming import parse_time
 from lib.orfeo.progress import Progress, active_runs
 from lib.orfeo.sorting import sort_song
@@ -67,6 +68,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _ = item.add_argument("--out", type=Path, help="Output file")
 
+    item = commands.add_parser("analyze", help="Print measurements as JSON")
+    _ = item.add_argument("file", type=Path)
+    _ = item.add_argument("--start", help="Same formats as trim")
+    _ = item.add_argument("--end", help="Same formats as trim")
+
     item = commands.add_parser("sort", help="Move songs to Artist - Title folders")
     _ = item.add_argument("files", type=Path, nargs="+")
     _ = item.add_argument("--dry-run", action="store_true", help="Only print paths")
@@ -103,6 +109,9 @@ def run(args: Arguments, scratch: Path) -> None:
             )
         case "analyze":
             result = analyze(args.file, scratch, start=start, end=end)
+            print(json.dumps(asdict(result), ensure_ascii=False, indent=2))
+        case _:
+            for index, path in enumerate(args.files):
                 folder = scratch / str(index)
                 folder.mkdir()
                 print(sort_song(path, folder, dry_run=args.dry_run))
