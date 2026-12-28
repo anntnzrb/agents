@@ -11,7 +11,6 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TypeIs
 
-# Add lib directory to sys.path for internal imports
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 
 from boundary_detector import detect_changelog_boundaries, find_nearest_changelog
