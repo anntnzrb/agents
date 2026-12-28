@@ -53,7 +53,7 @@ Contracts and refined types are checked while the program runs. They stop bad da
 ## Files and processes
 
 - Replace a file with `std.sys.Fs.write_atomic` or `std.sys.Fs.write`. Both rename a finished copy into place, so a reader never sees half of it.
-- `write` also survives a power loss, but it is slower and creates new files that only the owner can read. `write_atomic` creates normal, readable files. Pick by which of those the task needs.
+- Use `write` for power-loss durability. On POSIX it preserves an existing regular file's permission bits and creates new files with mode `0600`. `write_atomic` skips `fsync` and replaces even a private file with mode `0644`. The process umask restricts both creation modes.
 - Lock shared state with `std.sys.Fs.lock_path_within`, then `defer std.sys.Fs.Lock.release(move held)` on the next line. The kernel frees the lock if the process dies.
 - Never build a lock from "create a file, and delete it when it looks old". Two processes can both delete it and both enter. `cookbook/state/main_tests.blood` demonstrates this failure.
 - `lock_path_within` locks a hidden file beside the path, such as `.counter.json.lock`, so replacing the data file does not drop the lock. The lock file stays on disk. Never delete it.
