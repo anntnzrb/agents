@@ -92,7 +92,6 @@ export function correlateWindows(
     );
   }
 
-  // --- commit charge ---------------------------------------------------------
   if (
     memory?.committedBytes !== undefined &&
     memory.commitLimitBytes !== undefined &&
@@ -127,7 +126,6 @@ export function correlateWindows(
     }
   }
 
-  // --- vmmem virtual-machine memory ---------------------------------------------
   // Inside WSL the host process probe is windows-host.processes; natively it is
   // just processes. vmmem/vmmemWSL are VM worker processes, so their memory is
   // owned by the virtual machine rather than by an app the user can quit.
@@ -170,7 +168,6 @@ export function correlateWindows(
     });
   }
 
-  // --- pagefile ----------------------------------------------------------------
   const pagefile = data<PagefileInfo>(probes, "windows.pagefile");
   if (pagefile !== undefined) {
     const obs = emit.add(
@@ -226,7 +223,6 @@ export function correlateWindows(
     }
   }
 
-  // --- uptime and Fast Startup -------------------------------------------------
   if (
     win?.fastStartup === true &&
     system !== undefined &&
@@ -256,7 +252,6 @@ export function correlateWindows(
     });
   }
 
-  // --- processor queue -----------------------------------------------------------
   if (cpu?.processorQueueLength !== undefined && cpu.logicalCpus > 0) {
     emit.add(
       `${ids.cpu}.processorQueue`,
@@ -277,7 +272,6 @@ export function correlateWindows(
     }
   }
 
-  // --- updates and pending reboot ---------------------------------------------
   const updates = data<WindowsUpdatesInfo>(probes, "windows.updates");
   if (updates !== undefined) {
     const obs = emit.add(
@@ -329,7 +323,6 @@ export function correlateWindows(
     }
   }
 
-  // --- security posture --------------------------------------------------------
   const security = data<WindowsSecurityInfo>(probes, "windows.security");
   if (security !== undefined) {
     const obs = emit.add(
@@ -407,7 +400,6 @@ export function correlateWindows(
     }
   }
 
-  // --- reliability (crashes, hardware errors) ------------------------------------
   const reliability = data<WindowsReliabilityInfo>(probes, "windows.reliability");
   if (reliability !== undefined) {
     const obs = emit.add(
@@ -494,7 +486,6 @@ export function correlateWindows(
     }
   }
 
-  // --- devices -------------------------------------------------------------------
   const devices = data<{ problemDevices: ProblemDevice[] }>(probes, "windows.devices");
   if (devices !== undefined) {
     const faults = devices.problemDevices.filter(
@@ -524,7 +515,6 @@ export function correlateWindows(
     }
   }
 
-  // --- storage extras ----------------------------------------------------------------
   const storage = data<WindowsStorageInfo>(probes, "windows.storage");
   if (storage !== undefined) {
     const obs = emit.add(
@@ -579,7 +569,6 @@ export function correlateWindows(
     }
   }
 
-  // --- power and thermal ----------------------------------------------------------------
   const power = data<WindowsPowerInfo>(probes, "windows.power");
   if (power !== undefined) {
     if (power.activePlan !== undefined) emit.summaryFacts.push(`power plan: ${power.activePlan}`);
@@ -638,7 +627,6 @@ export function correlateWindows(
     }
   }
 
-  // --- startup load ----------------------------------------------------------------------
   const startup = data<WindowsStartupInfo>(probes, "windows.startup");
   if (startup !== undefined) {
     emit.summaryFacts.push(`${startup.enabledCount} enabled startup entries`);
@@ -673,7 +661,6 @@ export function correlateWindows(
     }
   }
 
-  // --- services ---------------------------------------------------------------------------
   const services = data<WindowsServicesInfo>(probes, "windows.services");
   if (services !== undefined) {
     const failed = services.automaticNotRunning.filter(
@@ -701,7 +688,6 @@ export function correlateWindows(
     }
   }
 
-  // --- registry health signals -------------------------------------------------------------
   const registry = data<WindowsRegistryInfo>(probes, "windows.registry");
   if (registry !== undefined) {
     const obs = emit.add(
@@ -749,7 +735,6 @@ export function correlateWindows(
     }
   }
 
-  // --- WSL virtual disks --------------------------------------------------------------------
   const wsl = data<WindowsWslInfo>(probes, "windows.wsl");
   if (wsl !== undefined && wsl.distributions.length > 0) {
     const obs = emit.add("windows.wsl", "windows.wsl", wsl, null, "high", "windows.wsl");

@@ -85,7 +85,6 @@ export function psArgs(): readonly string[] {
   return ["-NoProfile", "-NonInteractive", "-EncodedCommand", encodedBootstrap()];
 }
 
-// --- the PowerShell script ---------------------------------------------------
 // Rules for editing: PS 5.1 syntax only (no ??, no ternary, no -AsArray); never
 // write `${` or a backtick (this is a JS template literal); every section returns
 // one [ordered] hashtable; arrays live inside hashtable values; dates leave as
@@ -439,8 +438,6 @@ foreach ($name in @(${list})) {
 `;
 }
 
-// --- host resolution ---------------------------------------------------------
-
 export interface WindowsHostInfo {
   readonly via: WindowsVia;
   readonly shell: string;
@@ -515,8 +512,6 @@ export async function resolveWindowsHost(
   }
   return { unavailable: `Windows host data is not reachable from ${platform}` };
 }
-
-// --- batching ----------------------------------------------------------------
 
 export class WindowsUnavailable extends Error {}
 
@@ -636,8 +631,6 @@ export function requestWindowsSections(
   for (const section of sections) pending.sections.add(section);
   return pending.deferred.promise;
 }
-
-// --- pure helpers --------------------------------------------------------------
 
 /** Executable basename from a Windows command line: quoted path, else the text
  * through the first `.exe`, else the first token. Arguments are dropped because

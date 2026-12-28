@@ -503,8 +503,6 @@ function exists(ctx: ResolvedProbeContext, path: string): Promise<boolean> {
   return (ctx.pathExists ?? defaultPathExists)(path);
 }
 
-// --- Windows dispatch ----------------------------------------------------------
-
 type ProbeBody<T> = { status: ProbeStatus; data?: T; reason?: string; source?: string };
 
 /** Run Windows sections through the shared batch. The first section is the
@@ -1554,7 +1552,6 @@ export async function collectPowerAssertions(
   });
 }
 
-// --- Windows-only probes ---------------------------------------------------------
 // They run natively on Windows and, from inside WSL, against the Windows host
 // through interop; elsewhere the shared batch reports them as skipped.
 

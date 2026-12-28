@@ -338,8 +338,6 @@ export function normalizeWindowsBattery(raw: unknown): BatteryInfo[] {
   });
 }
 
-// --- Windows-only probe data ---------------------------------------------------
-
 export interface PagefileInfo {
   automaticManaged?: boolean;
   files: {

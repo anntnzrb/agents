@@ -201,7 +201,6 @@ function correlateGeneric(
   const cpu = probeData<CpuLoadInfo>(probes, "cpu.load");
   const system = probeData<SystemInfo>(probes, "system");
 
-  // --- platform identity ---------------------------------------------------
   // Distribution, init system, and Nix management decide which inspection
   // paths are even valid (journalctl vs /var/log, FHS vs /nix/store), so the
   // identity is evidence, not decoration.
@@ -223,7 +222,6 @@ function correlateGeneric(
     }
   }
 
-  // --- memory pressure ---------------------------------------------------
   const pressureObs: string[] = [];
   if (memory?.pressureFreePercent !== undefined) {
     pressureObs.push(
@@ -320,7 +318,6 @@ function correlateGeneric(
     }
   }
 
-  // --- sustained CPU consumers -------------------------------------------
   const sustained = (processes?.topByCpu ?? []).filter(
     (row) =>
       (row.cpuPercent ?? 0) >= SUSTAINED_CPU_MIN_PERCENT &&
@@ -367,7 +364,6 @@ function correlateGeneric(
     }
   }
 
-  // --- idle memory cruft ---------------------------------------------------
   // Ownership beats path heuristics: system services run as root on both
   // platforms, while user apps can live anywhere (including /nix/store).
   const cruft = (processes?.topByMemory ?? []).filter(
@@ -416,7 +412,6 @@ function correlateGeneric(
     });
   }
 
-  // --- application memory groups -------------------------------------------
   const topGroups = (processes?.groups ?? []).slice(0, 3);
   for (const group of topGroups) {
     add(
@@ -439,7 +434,6 @@ function correlateGeneric(
     );
   }
 
-  // --- uptime vs memory pressure -------------------------------------------
   if (
     system !== undefined &&
     system.uptimeSeconds >= LONG_UPTIME_SECONDS &&
@@ -464,7 +458,6 @@ function correlateGeneric(
     });
   }
 
-  // --- load -----------------------------------------------------------------
   if (cpu !== undefined && cpu.loadAverage.length >= 1 && cpu.logicalCpus > 0) {
     const ratio = (cpu.loadAverage[0] ?? 0) / cpu.logicalCpus;
     if (ratio > LOAD_PER_CORE_WARN) {
@@ -486,7 +479,6 @@ function correlateGeneric(
     }
   }
 
-  // --- storage ---------------------------------------------------------------
   const rows = storage ?? [];
   const root = rows.find((row) => row.mount === "/" || row.system === true);
   if (
@@ -570,7 +562,6 @@ function correlateGeneric(
     }
   }
 
-  // --- power assertions (sleep prevention) -----------------------------------
   const power = probeData<PowerAssertionsInfo>(probes, "power.assertions");
   if (power !== undefined) {
     const blocking = power.assertions.filter(
