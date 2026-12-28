@@ -43,10 +43,22 @@ Both use other implementations of the same models, so compare their output with 
 - [turbo-roformer](https://github.com/LoggeL/turbo-roformer/blob/main/docs/benchmarks.md) for computers without a GPU. Its author reports 3:05 instead of 20:32 for a 4:12 song on a processor with bf16 instructions.
 - [pymss](https://github.com/pymss-project/pymss/blob/main/docs/accelerators.md) for Apple Silicon, through MLX.
 
+## Models to add
+
+Both ran on the GTX 1080 through `audio-separator` 0.49.2, and their checkpoints load as plain weights. Neither has a quality score yet, so let the user hear a sample first.
+
+| Use | Checkpoint | SHA-256 |
+| --- | --- | --- |
+| Drums into kick, snare, toms, hi-hat, ride, and crash | `MDX23C-DrumSep-aufr33-jarredou.ckpt` | `d2a4aa53eb584d21eead358a4e66d1882ad182911be018f052b5da73be9096d0` |
+| Vocals into lead and backing; it names the backing stem `instrumental` | `bs_roformer_karaoke_anvuew.ckpt` | `206d04757cb5f75ca3b55f8a0a48f5c26aa2351d4ff3c7adbfc9affa30ea3ae4` |
+
+Run them on the `drums` and `vocals` layers, not on the full song.
+
 ## Settled decisions
 
 - `split` averages waveforms. Across 1,307 tested configurations, nothing beat a plain average.
 - `OVERLAP` in `scripts/separate.py` is 1.5 for every recipe. Higher values multiplied the run time for under 0.05 dB, and lower ones cost single songs up to 0.14 dB.
+- No echo removal on vocals. `dereverb-echo_mel_band_roformer_sdr_13.4843_v2.ckpt` treated a whole choir as echo and removed it.
 - One model runs at a time. A single model keeps the GPU at 100%, and a second one mostly adds memory use.
 - Processing stays in 32-bit float. Songs are written as AAC at 256 kbit/s because it plays on most devices. Layers are written as 16-bit FLAC because they are mixed again. For one 184 second song, nine 24-bit files took 167 MB and the same files in 16-bit took 79 MB.
 - Songs peak at 1 dB below full scale, because AAC can overshoot.

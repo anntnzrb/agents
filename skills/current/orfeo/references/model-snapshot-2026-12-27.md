@@ -7,7 +7,7 @@ Evidence behind `models.toml`. `MAINTENANCE.md` has the procedure that replaces 
 - 16 songs of the MUSDB18-HQ test set, one 20 second clip each at the loudest vocals. Eight songs were used to choose, and eight stayed hidden until the end.
 - Score: signal-to-distortion ratio (SDR) of the instrumental in dB, higher is better. Vocal leak: remaining vocal energy in dB, lower is better.
 - NVIDIA GTX 1080 with 8 GB, `audio-separator` 0.49.2, PyTorch 2.14.1 with CUDA 12.6.
-- Limits: some models may have been trained on MUSDB songs. Vocal quality, layer quality, and speed on Apple Silicon were not measured.
+- Limits: some models may have been trained on MUSDB songs. Speed on Apple Silicon was not measured.
 
 ## Single models, hidden songs
 
@@ -43,6 +43,34 @@ Vocals Resurrection recovered too little vocal energy on every clip. The cause i
 | `audio-separator` preset `instrumental_full` | 16.38 | -1.66 dB |
 
 The four-model blend gains 0.08 dB over the pair for about three times the run time.
+
+## Vocals
+
+Measured on 2026-12-28 with 45 second clips at overlap 1.5 in 16-bit. The score is the SDR of the vocals. In the quiet test, the vocals were 12 dB lower. The download server failed for six hidden songs, so this covers the eight tuning songs and only two hidden ones. None was chosen for having a choir.
+
+| Model or blend | Tuning | Hidden | Quiet, tuning | Quiet, hidden |
+| --- | --- | --- | --- | --- |
+| Revive V2 + SW, the `best` recipe | 13.15 | 16.32 | 6.41 | 9.92 |
+| `best` + Big Beta 6x (unwa) | 13.25 | 16.44 | 6.38 | 9.93 |
+| BS-Roformer SW | 12.73 | 15.80 | 5.62 | 9.20 |
+| BS-Roformer Vocals Revive V2 (unwa) | 12.49 | 16.11 | 6.14 | 9.77 |
+| Mel-Band Roformer Big Beta 6x (unwa) | 12.47 | 15.89 | 5.51 | 9.03 |
+| Mel-Band Roformer Vocal Fullness (aname) | 12.37 | 15.56 | 5.07 | 8.68 |
+| Mel-Band Roformer Vocals Fv4 (gabox) | 12.33 | 15.59 | 5.05 | 8.38 |
+| Mel-Band Roformer Vocals (becruily) | 12.27 | 15.56 | 4.97 | 8.19 |
+| Mel-Band Roformer Kim FT3 (unwa) | 12.17 | 15.79 | 5.43 | 8.93 |
+
+Vocal Fullness keeps more of the voice but lets more music through. On the tuning songs, its spectrum lacked 1.06 dB on average against 1.56 dB for `best`, and had 0.62 dB too much against 0.27 dB. SDR does not show which one sounds more natural.
+
+## Layers
+
+SDR of the SW layers on the same ten songs at normal vocal volume. Guitar, piano, and the rest count as one layer, because the reference has no separate stems for them.
+
+| Layer | Mean | Worst song |
+| --- | --- | --- |
+| Drums | 12.22 | 5.03 |
+| Bass | 9.73 | 0.34 |
+| Other, guitar, and piano | 5.61 | 0.41 |
 
 ## Overlap
 
