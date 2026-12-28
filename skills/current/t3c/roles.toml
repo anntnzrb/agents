@@ -3,7 +3,6 @@
 # use_for and not_for: when the orchestrator picks this role.
 # provider: T3 providerInstanceId from orchestrator_capabilities.
 # options: passed verbatim as delegate_task target.options.
-# retry_options: replaces options on the single escalation retry.
 # Tables are ordered by importance, most important first.
 
 [implementer]

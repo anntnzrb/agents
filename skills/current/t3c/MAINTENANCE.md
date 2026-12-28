@@ -39,6 +39,7 @@ The user settled these. A refresh MUST NOT silently reverse them. If evidence ar
 - The reviewer uses a different model family from the implementer.
 - No role uses `max` effort. SWE-2.1 at `low` is too weak for the scout.
 - Only the scout may run an Anthropic model. Luna, Sonnet, and Sol at low effort are excluded from every role.
+- A failed implementation never goes back to a delegate, because repeated attempts cost more than the orchestrator taking over.
 - The scout never edits. The orchestrator makes prose and mechanical edits itself.
 - Delegation uses T3 tools only.
 - The skill stays project-agnostic.
