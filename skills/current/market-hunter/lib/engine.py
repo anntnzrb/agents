@@ -165,7 +165,6 @@ def _scrape_target(
             if scraped:
                 return scraped
 
-        # Fallback to keyless Firecrawl CLI scraper
         return _scrape_with_cli(target["url"], timeout_seconds)
     except OSError, RuntimeError, ValueError:
         return None
@@ -204,7 +203,6 @@ def fetch_adapter_listings(
                 return []
         return []
 
-    # Web scraping via Firecrawl SDK with keyless fallback
     scraped_data = _scrape_target(target, firecrawl_api_key, timeout_seconds)
 
     if scraped_data:

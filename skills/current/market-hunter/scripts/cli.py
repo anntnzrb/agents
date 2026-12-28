@@ -13,7 +13,6 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-# Add lib directory to sys.path for internal imports
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 
 from adapters.common import is_object_list, is_str_dict

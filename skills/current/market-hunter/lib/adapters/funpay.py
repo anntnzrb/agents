@@ -55,7 +55,6 @@ class FunPayAdapter:
         if not raw:
             return []
 
-        # 1. If raw is HTML string from direct SSR fetch
         if isinstance(raw, str) and "funpay.com" in raw:
             items: list[RawScrapedItem] = []
 
@@ -104,7 +103,6 @@ class FunPayAdapter:
 
             return normalize_raw_items(items, self.id, 7)
 
-        # 2. If raw is JSON from Firecrawl schema
         if is_str_dict(raw):
             return normalize_raw_items(extract_raw_items(raw), self.id, 7)
 
