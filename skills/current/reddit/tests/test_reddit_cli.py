@@ -129,11 +129,6 @@ def _no_network_urlopen(monkeypatch: pytest.MonkeyPatch) -> CallRecorder:
     return recorder
 
 
-# ---------------------------------------------------------------------------
-# 1. explain " cake-day " normalizes to "cake day"
-# ---------------------------------------------------------------------------
-
-
 def test_explain_normalizes_whitespace_and_hyphens(
     reddit_cli: _RedditCli, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -153,11 +148,6 @@ def test_explain_normalizes_whitespace_and_hyphens(
     )
 
 
-# ---------------------------------------------------------------------------
-# 2. explain with empty term returns rc=2, no traceback
-# ---------------------------------------------------------------------------
-
-
 def test_explain_empty_term_returns_rc2(
     reddit_cli: _RedditCli,
     capsys: pytest.CaptureFixture[str],
@@ -173,11 +163,6 @@ def test_explain_empty_term_returns_rc2(
     )
     assert captured.err.strip(), "expected a concise stderr explanation"
     assert recorder.calls == [], "urlopen must not be called for empty term"
-
-
-# ---------------------------------------------------------------------------
-# 3. post-url not-a-url returns rc=2, no traceback, no network
-# ---------------------------------------------------------------------------
 
 
 def test_post_url_not_a_url_returns_rc2(
@@ -197,11 +182,6 @@ def test_post_url_not_a_url_returns_rc2(
     assert recorder.calls == [], "urlopen must not be called for non-URL input"
 
 
-# ---------------------------------------------------------------------------
-# 4. search subreddits=not-json returns rc=2 without network
-# ---------------------------------------------------------------------------
-
-
 def test_search_invalid_subreddits_returns_rc2(
     reddit_cli: _RedditCli,
     capsys: pytest.CaptureFixture[str],
@@ -219,11 +199,6 @@ def test_search_invalid_subreddits_returns_rc2(
     assert recorder.calls == [], "urlopen must not be called for malformed subreddits"
 
 
-# ---------------------------------------------------------------------------
-# 5. user-analysis time_range=invalid returns rc=2 without network
-# ---------------------------------------------------------------------------
-
-
 def test_user_analysis_invalid_time_range_returns_rc2(
     reddit_cli: _RedditCli,
     capsys: pytest.CaptureFixture[str],
@@ -239,11 +214,6 @@ def test_user_analysis_invalid_time_range_returns_rc2(
     )
     assert captured.err.strip(), "expected a concise stderr explanation"
     assert recorder.calls == [], "urlopen must not be called for invalid time_range"
-
-
-# ---------------------------------------------------------------------------
-# 6. HTTP 403 block page emits compact JSON, not raw HTML
-# ---------------------------------------------------------------------------
 
 
 def test_http_403_block_emits_compact_json(
@@ -290,11 +260,6 @@ def test_http_403_block_emits_compact_json(
     assert err.get("body_bytes") == len(html_body), f"bad body_bytes: {err}"
     assert isinstance(err.get("body_preview"), str), f"bad body_preview: {err}"
     assert isinstance(err.get("body_truncated"), bool), f"bad body_truncated: {err}"
-
-
-# ---------------------------------------------------------------------------
-# 7. compact listing projection keeps useful post fields
-# ---------------------------------------------------------------------------
 
 
 def test_compact_listing_keeps_useful_fields(
