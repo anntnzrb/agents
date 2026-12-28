@@ -21,30 +21,6 @@
           }
         ]
       }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "command": "[ \"$CODEX_INTERNAL_ORIGINATOR_OVERRIDE\" = \"T3 Code\" ] || exit 0; python3 -c 'import json, sys; data=json.load(sys.stdin); command=data.get(\"tool_input\", {}).get(\"command\", \"\"); raise SystemExit(0 if not command.lstrip().startswith(\"sleep\") else 1)' || printf '%s' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"A foreground Bash command that starts with sleep blocks the T3 session until the Bash timeout. Use a terminating monitor loop in the background instead.\"}}'",
-            "timeout": 10,
-            "type": "command"
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "command": "[ \"$CODEX_INTERNAL_ORIGINATOR_OVERRIDE\" = \"T3 Code\" ] || exit 0; python3 -c 'import json, sys; data=json.load(sys.stdin); raise SystemExit(0 if data.get(\"tool_input\", {}).get(\"run_in_background\") is True else 1)' || exit 0; printf '%s' '{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"T3 Code treats background Bash as a long-lived process. Leave servers and other long-lived processes there. If you are waiting for a result, use a terminating monitor loop or the T3 pull-request watcher instead of polling.\"}}'",
-            "timeout": 10,
-            "type": "command"
-          }
-        ]
-      }
     ]
   }
 }
