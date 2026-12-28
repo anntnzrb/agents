@@ -30,7 +30,7 @@ herdr integration status
 
 Review the generated script, registrations, and config diff together. Sync publishes the files; `status` checks the installed homes. On the next Codex startup, approve the new or changed hook in its native trust review. Do not bypass that review.
 
-The integration reports only inside a Herdr-managed pane. Nested child session IDs are ignored so they cannot replace the owning pane's conversation. Herdr uses the recorded ID for native resume; the installed v8 integration leaves lifecycle state to terminal detection.
+
 
 ## T3 Code hooks
 
@@ -64,13 +64,9 @@ The app and daemon use the default control socket under `~/.codex/app-server-con
 
 ## Updates
 
-Three lifecycles operate independently:
+Sync refreshes the CLI independently of the native app-server daemon. The daemon updater owns its own package under `~/.codex/packages/app-server-daemon/`.
 
-- Sync's background update publishes repository changes and regenerated configuration. It only pulls a clean checkout.
-- Manual sync and scheduled package refreshes install the official `codex-package` release archive. The `codex` wrapper launches the cached version immediately and installs the release only when no valid cache exists. Without the npm launcher's `CODEX_MANAGED_BY_*` variables, Codex offers no self-update action.
-- The native daemon updater downloads its own managed package under `~/.codex/packages/app-server-daemon/`, checks releases hourly by default, and replaces the running server when its release changes. It does not depend on relaunching the `codex` wrapper.
-
-Native updates enter a graceful drain and reject new turns during shutdown. The default grace is bounded, so a long turn is not guaranteed to finish before replacement. Do not treat this as Amp's idle-only update policy. Manual `codex app-server daemon update` and `restart` also affect active work.
+Updates reject new turns during shutdown and may interrupt long turns after the grace period. Manual daemon updates and restarts also affect active work.
 
 ## Verify the host
 
