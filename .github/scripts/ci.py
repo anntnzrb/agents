@@ -140,6 +140,13 @@ def plan(root: Path, base: str | None) -> dict[str, list[str]]:
     }
 
 
+def sync_selected(root: Path, base: str | None) -> bool:
+    """Select sync gates, which read only sync/, when it or the CI setup changes."""
+    return base is None or any(
+        path.parts[0] in {"sync", ".github"} for path in changed_paths(root, base)
+    )
+
+
 def metadata(root: Path) -> None:
     """Validate and lint every published skill with its owning validators."""
     skills = sorted(
@@ -306,8 +313,16 @@ def is_str_list(value: object) -> TypeIs[list[str]]:
     return is_object_list(value) and all(isinstance(name, str) for name in value)
 
 
+# The plan output and value that let each job be skipped.
+UNSELECTED = {
+    "skills": ("skills", "[]"),
+    "harnesses": ("harnesses", "[]"),
+    "sync-checks": ("sync", "false"),
+}
+
+
 def required(raw: str) -> None:
-    """Reject failures and skips unless the selected matrix was empty."""
+    """Reject failures and skips unless the plan left the job unselected."""
     needs: object = json.loads(raw)
     if not is_str_dict(needs):
         raise ValueError("CI_NEEDS must be an object")
@@ -324,8 +339,9 @@ def required(raw: str) -> None:
         result = job.get("result")
         if result == "success":
             continue
-        if name in {"skills", "harnesses"} and result == "skipped":
-            if outputs.get(name) == "[]":
+        if name in UNSELECTED and result == "skipped":
+            output, unselected = UNSELECTED[name]
+            if outputs.get(output) == unselected:
                 continue
         raise ValueError(f"{name} did not succeed: {result}")
     print("Every selected CI check succeeded", flush=True)
@@ -359,6 +375,8 @@ def main() -> int:
                 with Path(output).open("a", encoding="utf-8") as stream:
                     for key, names in selected.items():
                         stream.write(f"{key}={json.dumps(names)}\n")
+                    sync = sync_selected(root, args.base)
+                    stream.write(f"sync={json.dumps(sync)}\n")
                     shards: list[dict[str, object]] = []
                     for index, names in enumerate(skill_shards(selected["skills"])):
                         inputs = [

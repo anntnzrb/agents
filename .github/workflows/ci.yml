@@ -12,8 +12,9 @@ on:
 permissions:
   contents: read
 
+# Each push to main selects checks from its own diff, so a later push must not cancel it.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 # CI uses fixtures and local test servers. No live sources or inference credentials.
@@ -28,6 +29,7 @@ jobs:
       skills: ${{ steps.plan.outputs.skills }}
       skill-shards: ${{ steps.plan.outputs.skill-shards }}
       harnesses: ${{ steps.plan.outputs.harnesses }}
+      sync: ${{ steps.plan.outputs.sync }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -89,6 +91,8 @@ jobs:
         run: uv run --script .github/scripts/ci.py metadata
 
   sync-checks:
+    needs: plan
+    if: needs.plan.outputs.sync == 'true'
     strategy:
       fail-fast: false
       matrix:
