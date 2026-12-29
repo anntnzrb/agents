@@ -269,10 +269,10 @@ def test_dependency_merge_requires_current_open_bot_head(
     assert calls.read_text(encoding="utf-8").splitlines() == expected
 
 
-def workflow_plan_outputs(repo: Path) -> dict[str, str]:
+def workflow_plan_outputs(repo: Path, *args: str) -> dict[str, str]:
     output = repo / "outputs"
     subprocess.run(
-        [sys.executable, str(SCRIPT), "plan"],
+        [sys.executable, str(SCRIPT), "plan", *args],
         cwd=repo,
         env=os.environ | {"GITHUB_OUTPUT": str(output)},
         check=True,
@@ -441,16 +441,47 @@ def test_missing_base_fails_instead_of_silently_skipping(repo: Path) -> None:
     assert "missing-ref" in result.stderr
 
 
+@pytest.mark.parametrize(
+    ("path", "selected"),
+    [
+        ("sync/src/main.ts", "true"),
+        (".github/workflows/ci.yml", "true"),
+        ("skills/current/alpha/SKILL.md", "false"),
+        ("harnesses/pi/agent/extensions/find/index.ts", "false"),
+        ("docs/sync/development.md", "false"),
+    ],
+)
+def test_sync_gates_run_only_for_sync_or_ci_changes(
+    repo: Path, path: str, selected: str
+) -> None:
+    write(repo, path, "changed")
+    base = commit_change(repo)
+    assert workflow_plan_outputs(repo, "--base", base)["sync"] == selected
+
+
+def test_sync_gates_run_without_a_baseline(repo: Path) -> None:
+    assert workflow_plan_outputs(repo)["sync"] == "true"
+
+
 def required(
-    root: Path, *, skill_result: str, selected: list[str]
+    root: Path,
+    *,
+    skill_result: str,
+    selected: list[str],
+    sync_result: str = "success",
+    sync: str = "true",
 ) -> subprocess.CompletedProcess[str]:
     jobs = {
         "plan": {
             "result": "success",
-            "outputs": {"skills": json.dumps(selected), "harnesses": "[]"},
+            "outputs": {
+                "skills": json.dumps(selected),
+                "harnesses": "[]",
+                "sync": sync,
+            },
         },
         "repository-checks": {"result": "success"},
-        "sync-checks": {"result": "success"},
+        "sync-checks": {"result": sync_result},
         "skills": {"result": skill_result},
         "harnesses": {"result": "skipped"},
     }
@@ -475,6 +506,24 @@ def test_required_rejects_failed_cancelled_and_unexpectedly_skipped_checks(
     completed = required(repo, skill_result=result, selected=["alpha"])
     assert completed.returncode == 1
     assert "skills" in completed.stderr
+
+
+@pytest.mark.parametrize(
+    ("result", "sync", "accepted"),
+    [
+        ("skipped", "false", True),
+        ("skipped", "true", False),
+        ("failure", "false", False),
+        ("cancelled", "true", False),
+    ],
+)
+def test_required_accepts_skipped_sync_only_when_unselected(
+    repo: Path, result: str, sync: str, accepted: bool
+) -> None:
+    completed = required(
+        repo, skill_result="skipped", selected=[], sync_result=result, sync=sync
+    )
+    assert (completed.returncode == 0) is accepted, completed.stderr
 
 
 def metadata_checker(root: Path) -> None:

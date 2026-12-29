@@ -29,6 +29,7 @@ jobs:
       skills: ${{ steps.plan.outputs.skills }}
       skill-shards: ${{ steps.plan.outputs.skill-shards }}
       harnesses: ${{ steps.plan.outputs.harnesses }}
+      sync: ${{ steps.plan.outputs.sync }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -90,6 +91,8 @@ jobs:
         run: uv run --script .github/scripts/ci.py metadata
 
   sync-checks:
+    needs: plan
+    if: needs.plan.outputs.sync == 'true'
     strategy:
       fail-fast: false
       matrix:

@@ -51,7 +51,7 @@ Check CI orchestration behavior with its adjacent tests:
 uvx --python 3.14 pytest==9.1.1 .github/tests -q
 ```
 
-The final `CI required` check accepts a skipped matrix only when the plan selected no owners. A failed, cancelled, or missing result blocks it.
+The final `CI required` check accepts a skipped job only when the plan did not select it. A failed, cancelled, or missing result blocks it.
 
 ## Keep CI deterministic
 
@@ -97,4 +97,4 @@ Server-side rulesets belong to the repository owner. Keep rules compatible with 
 
 Before relaxing required checks, inspect and explicitly disable pre-existing PR auto-merge requests. Changing the workflow does not cancel those requests; removing required checks can make them merge immediately. Deploy the workflow's successful-CI merge gate before changing the rules.
 
-The `repository-checks` and `sync-checks` jobs run on every CI event. The plan selects a skill only when a changed path is under `skills/current/<name>/` and that directory contains Python files or a root `package.json`; other skills get metadata validation only. Changes under `.github/` select every skill and harness suite. Changes under `skills/current/galeno/`, `docs/skills.md`, or `HARNESS.md` select every skill with code. Deleted or archived skills no longer produce code jobs; metadata validation still covers every published skill.
+The `repository-checks` job runs on every CI event. The `sync-checks` job runs only when `sync/` or `.github/` changes, because the sync gates read nothing outside `sync/`. The plan selects a skill only when a changed path is under `skills/current/<name>/` and that directory contains Python files or a root `package.json`; other skills get metadata validation only. Changes under `.github/` select every skill and harness suite. Changes under `skills/current/galeno/`, `docs/skills.md`, or `HARNESS.md` select every skill with code. Deleted or archived skills no longer produce code jobs; metadata validation still covers every published skill.
