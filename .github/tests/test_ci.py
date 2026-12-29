@@ -463,6 +463,57 @@ def test_sync_gates_run_without_a_baseline(repo: Path) -> None:
     assert workflow_plan_outputs(repo)["sync"] == "true"
 
 
+@pytest.mark.parametrize(
+    ("path", "selected"),
+    [
+        (".github/scripts/ci.py", "true"),
+        ("skills/current/galeno/scripts/gates.py", "true"),
+        ("skills/current/galeno/SKILL.md", "false"),
+        ("skills/current/alpha/scripts/cli.py", "false"),
+        ("sync/src/main.ts", "false"),
+    ],
+)
+def test_macos_repository_checks_run_only_when_their_code_changes(
+    repo: Path, path: str, selected: str
+) -> None:
+    write(repo, path, "changed")
+    base = commit_change(repo)
+    outputs = workflow_plan_outputs(repo, "--base", base)
+    assert outputs["repository-macos"] == selected
+
+
+def test_macos_repository_checks_run_without_a_baseline(repo: Path) -> None:
+    assert workflow_plan_outputs(repo)["repository-macos"] == "true"
+
+
+@pytest.mark.parametrize(
+    ("result", "macos", "accepted"),
+    [
+        ("success", "true", True),
+        ("skipped", "false", True),
+        ("skipped", "true", False),
+        ("failure", "true", False),
+    ],
+)
+def test_required_accepts_skipped_macos_checks_only_when_unselected(
+    repo: Path, result: str, macos: str, accepted: bool
+) -> None:
+    success = {"result": "success"}
+    outputs = {"repository-macos": macos}
+    completed = run_required(
+        repo,
+        {
+            "plan": success | {"outputs": outputs},
+            "repository-checks": success,
+            "repository-checks-macos": {"result": result},
+            "sync-checks": success,
+            "skills": success,
+            "harnesses": success,
+        },
+    )
+    assert (completed.returncode == 0) is accepted, completed.stderr
+
+
 def required(
     root: Path,
     *,
@@ -481,6 +532,7 @@ def required(
             },
         },
         "repository-checks": {"result": "success"},
+        "repository-checks-macos": {"result": "success"},
         "sync-checks": {"result": sync_result},
         "skills": {"result": skill_result},
         "harnesses": {"result": "skipped"},
@@ -529,6 +581,7 @@ def test_required_never_accepts_skipped_repository_checks(repo: Path) -> None:
         {
             "plan": success | {"outputs": {"skills": "[]", "harnesses": "[]"}},
             "repository-checks": {"result": "skipped"},
+            "repository-checks-macos": success,
             "sync-checks": success,
             "skills": success,
             "harnesses": success,
