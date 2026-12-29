@@ -18,6 +18,8 @@ const catalogModel = (id: string, fields: Partial<Model.Info>): Model.Info => ({
   ...fields,
 });
 
+const noHooks = { hook: () => Effect.succeed({ dispose: Effect.void }) };
+
 const LIMITS_URL = "http://gateway/v1beta/models";
 const EFFORTS_URL = "http://gateway/v1/models?client_version=999.0.0";
 
@@ -63,7 +65,7 @@ test("discovery enriches gateway models from the models.dev provider records", a
     },
   };
   let reloads = 0;
-  const ctx = { options: { baseURL: "http://gateway/v1/" }, provider: {
+  const ctx = { options: { baseURL: "http://gateway/v1/" }, session: noHooks, provider: {
     transform: (callback: (editor: unknown) => void) => Effect.sync(() => {
       transforms.push(callback);
       callback(editor);
@@ -163,7 +165,7 @@ test("gateway limits and effort levels win over the catalog, and a partial listi
   let models: readonly Model.Info[] = [];
   const transforms: Array<(editor: unknown) => void> = [];
   const editor = { list: () => records, add: ({ models: value }: { models: readonly Model.Info[] }) => { models = value; } };
-  const ctx = { options: { baseURL: "http://gateway/v1" }, provider: {
+  const ctx = { options: { baseURL: "http://gateway/v1" }, session: noHooks, provider: {
     transform: (callback: (editor: unknown) => void) => Effect.sync(() => {
       transforms.push(callback);
       callback(editor);
@@ -212,7 +214,7 @@ test("discovery bounds a hung gateway at boot and aborts its request", async () 
     });
   })) as typeof fetch;
   let adds = 0;
-  const ctx = { options: { baseURL: "http://gateway/v1" }, provider: {
+  const ctx = { options: { baseURL: "http://gateway/v1" }, session: noHooks, provider: {
     transform: (callback: (editor: unknown) => void) => Effect.sync(() => {
       callback({ list: () => [], add: () => adds++ });
       return { dispose: Effect.void };
@@ -235,6 +237,42 @@ test("discovery bounds a hung gateway at boot and aborts its request", async () 
   }
 });
 
+test("a rate limit that resets in minutes stops retrying", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => Response.json({ data: [], models: [] })) as unknown as typeof fetch;
+  let retry: (event: unknown) => Effect.Effect<void> = () => Effect.die("retry hook not registered");
+  const ctx = { options: { baseURL: "http://gateway/v1" }, provider: {
+    transform: () => Effect.succeed({ dispose: Effect.void }),
+    reload: () => Effect.void,
+  }, session: { hook: (name: string, callback: typeof retry, options: unknown) => Effect.sync(() => {
+    expect(name).toBe("retry");
+    expect(options).toEqual({ providerID: "cliproxy" });
+    retry = callback;
+    return { dispose: Effect.void };
+  }) } };
+  const decide = (type: string, message: string) => Effect.gen(function* () {
+    const event = { error: { type, message }, decision: { retry: true, delay: 2000 } };
+    yield* retry(event);
+    return event.decision.retry;
+  });
+  const limit = (reset: string) =>
+    `All credentials for model devin/swe-2-1 are cooling down (last error: Reached free model rate limit. Your limit will reset in ${reset} (at 18:05 UTC).)`;
+  try {
+    await Effect.gen(function* () {
+      const scope = yield* Scope.make();
+      yield* discovery.effect(ctx as never).pipe(Scope.provide(scope));
+      expect(yield* decide("provider.rate-limit", limit("26 minutes"))).toBe(false);
+      expect(yield* decide("provider.rate-limit", limit("1 minute"))).toBe(false);
+      expect(yield* decide("provider.rate-limit", limit("55 seconds"))).toBe(true);
+      expect(yield* decide("provider.rate-limit", "Too many requests")).toBe(true);
+      expect(yield* decide("provider.transport", limit("26 minutes"))).toBe(true);
+      yield* Scope.close(scope, Exit.void);
+    }).pipe(Effect.provide(TestClock.layer()), Effect.runPromise);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("discovery keeps polling after a provider reload dies", async () => {
   let version = 0;
   const originalFetch = globalThis.fetch;
@@ -243,7 +281,7 @@ test("discovery keeps polling after a provider reload dies", async () => {
       ? Response.json({ data: [{ id: `model-${version++}` }] })
       : Response.json({ models: [] })) as typeof fetch;
   let reloads = 0;
-  const ctx = { options: { baseURL: "http://gateway/v1" }, provider: {
+  const ctx = { options: { baseURL: "http://gateway/v1" }, session: noHooks, provider: {
     transform: () => Effect.succeed({ dispose: Effect.void }),
     reload: () => Effect.sync(() => {
       if (++reloads === 1) throw new Error("reload exploded");

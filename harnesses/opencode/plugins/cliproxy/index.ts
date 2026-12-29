@@ -7,6 +7,9 @@ const PROVIDER_ID = Provider.ID.make("cliproxy");
 const GATEWAY_TIMEOUT = "10 seconds";
 const REFRESH_INTERVAL = "5 minutes";
 
+// A rate limit that announces its reset in minutes or more, such as "Your limit will reset in 26 minutes".
+const LONG_RESET_PATTERN = /\breset(?:s)? in \d+ (?:minute|hour|day)s?\b/i;
+
 const QUALIFIER_PATTERN = /-(minimal|low|medium|high|xhigh|max|thinking)$/i;
 
 // Matches upstream Variant.resolve for openaiResponses, the route of @opencode/ai/providers/openai.
@@ -264,6 +267,18 @@ export default Plugin.define({
 				models: inventory.map((model) => toModel(model, lookup(index, model.id))),
 			});
 		});
+
+		// OpenCode would keep retrying until the reset. Failing at once lets the caller switch models.
+		yield* ctx.session.hook(
+			"retry",
+			(event) =>
+				Effect.sync(() => {
+					if (event.error.type === "provider.rate-limit" && LONG_RESET_PATTERN.test(event.error.message)) {
+						event.decision = { retry: false };
+					}
+				}),
+			{ providerID: PROVIDER_ID },
+		);
 
 		// The plugin scope interrupts the poller on unload or reload. `reload` cannot fail, so only a
 		// defect reaches the catch; logging it keeps one bad reload from ending discovery for good.
