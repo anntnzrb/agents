@@ -1,15 +1,25 @@
 name: auto-merge
 
+# Settle every open Dependabot PR: merge it, retry its CI once, or say that it needs a fix.
+# The schedule is required: runs started with GITHUB_TOKEN, such as the retry below, do not
+# trigger workflow_run, and a merge can lose a race with another push to main.
 on:
   workflow_run:
     workflows: [ci]
     types: [completed]
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
 
 permissions: {}
 
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
-  merge:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.pull_requests[0] != null
+  dependabot:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -17,18 +27,40 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      # Read event and PR data only. Never check out or execute the triggering head.
-      - name: Merge checked Dependabot heads
+      # Read PR and run data only. Never check out or execute a PR head.
+      - name: Settle Dependabot PRs
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          jq -r '.workflow_run.pull_requests[].number' "$GITHUB_EVENT_PATH" | while read -r number; do
-            pr=$(gh pr view "$number" --json author,state,isDraft,headRefOid)
-            if jq -e --arg sha "$HEAD_SHA" '.author.is_bot == true and .author.login == "app/dependabot" and .state == "OPEN" and .isDraft == false and .headRefOid == $sha' <<< "$pr" >/dev/null; then
-              gh pr merge "$number" --merge --match-head-commit "$HEAD_SHA"
-              gh workflow run ci.yml --ref main
+          prs=$(gh pr list --app dependabot --state open --limit 100 --json number,author,isDraft,headRefOid |
+            jq -r '.[] | select(.author.is_bot and .author.login == "app/dependabot" and (.isDraft | not)) | "\(.number) \(.headRefOid)"')
+          merged=false
+          while read -r number sha; do
+            [ -n "$number" ] || continue
+            run=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?event=pull_request&head_sha=$sha&per_page=1" |
+              jq -r '.workflow_runs[0] // empty | "\(.id) \(.run_attempt) \(.status) \(.conclusion)"')
+            read -r id attempt status conclusion <<< "$run"
+            [ "$status" = completed ] || continue
+            if [ "$conclusion" = success ]; then
+              if gh pr merge "$number" --merge --match-head-commit "$sha"; then
+                merged=true
+              else
+                echo "::warning::#$number did not merge; the next sweep retries it"
+              fi
+              continue
             fi
-          done
+            if [ "$attempt" = 1 ] && gh run rerun "$id" --failed; then
+              continue
+            fi
+            marker="<!-- ci-blocked:$sha -->"
+            if ! gh pr view "$number" --json comments | jq -e --arg marker "$marker" 'any(.comments[]; .body | contains($marker))' >/dev/null; then
+              gh pr comment "$number" --body "CI still fails after a retry, so this update needs a code change: $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$id
+          Push the fix to this branch. The PR merges by itself once CI passes.
+          $marker"
+            fi
+          done <<< "$prs"
+          if [ "$merged" = true ]; then
+            gh workflow run ci.yml --ref main
+          fi

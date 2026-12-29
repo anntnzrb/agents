@@ -85,7 +85,13 @@ Follow the [ship skill's PR route](../skills/current/ship/SKILL.md). In T3, use 
 
 [Dependabot](../.github/dependabot.yml) owns package and action updates. Update tool versions pinned inside commands manually.
 
-The auto-merge workflow requires a successful CI run on the current head of an open, non-draft Dependabot PR. After merging, it dispatches CI explicitly because pushes made with `GITHUB_TOKEN` do not trigger push workflows.
+The [auto-merge workflow](../.github/workflows/auto-merge.yml) sweeps every open, non-draft Dependabot PR after each PR's CI run and on a schedule:
+
+- **CI passed on the current head:** it merges the PR, then dispatches CI on `main`, because pushes made with `GITHUB_TOKEN` do not trigger push workflows. A later sweep retries a merge that fails.
+- **CI failed once:** it reruns the failed jobs. A later sweep acts on the result.
+- **CI failed again:** it comments on the PR with the failing run. Push a fix to the PR branch; the PR merges once CI passes.
+
+The [upstream workflow](../.github/workflows/upstream.yml) covers skills ported from other repositories. It pushes mechanical version bumps to `main` and keeps one open issue per skill whose upstream changes need review.
 
 ## Repository settings
 
