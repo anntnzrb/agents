@@ -32,7 +32,7 @@
       "command": "bun",
       "args": [
         "x",
-        "supergateway@4.4.0",
+        "supergateway@4.5.0",
         "--streamableHttp",
         "${N8N_MCP_URL:-}",
         "--header",
