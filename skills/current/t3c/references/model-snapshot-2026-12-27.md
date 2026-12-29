@@ -1,6 +1,6 @@
 # Model selection snapshot
 
-Read this file when reconsidering a `roles.toml` target. All data was collected on 2026-12-27. Models and effort levels change often, so check the date before you rely on a number.
+Read this file when reconsidering a `roles.toml` target. Data was collected on 2026-12-27 unless a section gives another date. Models and effort levels change often, so check the date before you rely on a number.
 
 ## FrontierCode 2.0 by effort
 
@@ -29,6 +29,17 @@ The [FrontierCode leaderboard](https://cognition.com/frontiercode) measures whet
 - **Implementer:** `xhigh` is the highest effort the user permits. It scores 11.3 points above `medium`.
 - **Reviewer:** Astra scores 1.9 points above the implementer and comes from a different model family, which reduces shared blind spots.
 - **Scout:** `medium` scores 9.4 points above `low`. Recon and gate runs do not need the implementer's effort.
+
+## SWE-2.1 rate limits
+
+Collected on 2026-12-29. This is the evidence for the model's `limits` table in `roles.toml`.
+
+- Cognition publishes no limit for free models in the Devin CLI. The [Devin billing docs](https://docs.devin.ai/admin/billing/self-serve#free-mode) apply the two-session cap to cloud sessions and call it separate from free CLI models.
+- One Devin Pro user [measured](https://github.com/iloveswiming909/opengrandprix4/pull/151) caps of about 256M input tokens per rolling 3 hours and 1.29B per day.
+- Another user [reported](https://github.com/CognitionAI/devin-cli/issues/66) 44 limit errors in two days with at most two concurrent sessions on SWE-2. Two implementers therefore reduce limits but do not prevent them.
+- In one Devin Pro account's logs, 9 of 11 resets on 2026-12-28 were at most 5 minutes away. The other two were about 21 and 38 minutes away.
+- An `opencode` child retried for 10 minutes before T3 reported its rate limit, so the wait in `max_wait_minutes` comes on top of that. This was observed once.
+- The 5-minute launch gap is a starting guess, not a measured value.
 
 ## Route check
 

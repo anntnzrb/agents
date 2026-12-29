@@ -3,7 +3,9 @@
 # use_for and not_for: when the orchestrator picks this role.
 # provider: T3 providerInstanceId from orchestrator_capabilities.
 # options: passed verbatim as delegate_task target.options.
-# Tables are ordered by importance, most important first.
+# Role tables are ordered by importance, most important first.
+# limits."<model>": optional caps for one model, in effect only while a role uses that exact model.
+# To swap a model, change the role's provider, model, and options. Add a limits table only if the new model needs one.
 
 [implementer]
 role = "implementation"
@@ -28,3 +30,12 @@ not_for = "Edits, debugging, choosing which checks to run, and one quick targete
 provider = "opencode"
 model = "cliproxy/devin/swe-2-1"
 options = { variant = "medium" }
+
+# Free, but rate-limited by an undocumented rolling budget that every role on this model shares.
+# max_implementers: how many implementers run at once.
+# launch_gap_minutes: minimum time between two implementer launches.
+# max_wait_minutes: longest reset worth waiting for after a rate limit.
+[limits."cliproxy/devin/swe-2-1"]
+max_implementers = 2
+launch_gap_minutes = 5
+max_wait_minutes = 5
