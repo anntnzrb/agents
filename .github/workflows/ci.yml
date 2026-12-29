@@ -12,8 +12,9 @@ on:
 permissions:
   contents: read
 
+# Each push to main selects checks from its own diff, so a later push must not cancel it.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 # CI uses fixtures and local test servers. No live sources or inference credentials.
