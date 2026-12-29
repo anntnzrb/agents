@@ -1,0 +1,8 @@
+{
+  "repo": "cursor/plugins",
+  "branch": "main",
+  "commit": "fed69df5f88e94d4915417e88d6f7c37759625b6",
+  "trees": {
+    "pstack/skills/reframe": "69c91262372cacf9182c0434077c4b8c844a9ebf"
+  }
+}
