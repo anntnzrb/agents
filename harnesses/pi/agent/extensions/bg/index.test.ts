@@ -1,4 +1,4 @@
-import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import type { ExtensionAPI, ExtensionToolContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -17,7 +17,8 @@ async function until(ready: () => boolean, ms = 10000) {
   while (!ready() && Date.now() < deadline) await pause(20);
 }
 const cleanups: Array<() => Promise<void>> = [];
-afterEach(async () => { for (const cleanup of cleanups.splice(0)) await cleanup(); });
+// Runs once: a hook after each test would shut down concurrent tests that are still waiting.
+afterAll(async () => { for (const cleanup of cleanups.splice(0)) await cleanup(); });
 function load(settings: Record<string, unknown> | null = {}, mode = "rpc", hasUI = true) {
   const tools = new Map<string, ToolDefinition>();
   const messages: Array<{ content: string; options: unknown }> = [];
@@ -50,6 +51,70 @@ test("jobs exposes actions as a provider-compatible string enum", () => {
   });
 });
 
+// These tests spend their time in fixed pauses, so they wait together. Adjacent concurrent tests form one group.
+// Keep tests with tight time bounds or memory limits serial.
+test.concurrent("defaults to a 10 second threshold when settings omit bg", async () => {
+  const h = load(null);
+  const [fast, r] = await Promise.all([h.bash("sleep 4; sleep 3; printf fg"), h.bash("echo $$; exec tail -f /dev/null")]);
+  expect(h.text(fast)).toBe("fg");
+  expect(h.text(r)).toMatch(/Still running after 10s with \d+ bytes of output/);
+  await h.jobs("kill", h.id(r));
+}, 20000);
+test.concurrent("coalesces exits", async () => {
+  const h = load(); await h.bash("sleep 0.1; echo one", true); await h.bash("sleep 0.2; echo two", true);
+  await until(() => h.messages.length > 0); await pause(1200); expect(h.messages).toHaveLength(1);
+  expect(h.messages[0].content).toContain("one"); expect(h.messages[0].content).toContain("two");
+});
+test.concurrent("wait consumes without duplicate follow-up", async () => {
+  const h = load(); const id = h.id(await h.bash("sleep 0.1; echo consumed", true));
+  expect(h.text(await h.jobs("wait", id))).toContain("consumed"); await pause(1200); expect(h.messages).toHaveLength(0);
+});
+test.concurrent("aborted wait preserves undelivered result", async () => {
+  const h = load(); const id = h.id(await h.bash("echo retained", true)); await pause(100);
+  const abort = new AbortController(); abort.abort();
+  await expect(h.jobs("wait", id, {}, abort.signal)).rejects.toThrow();
+  await until(() => h.messages.length > 0); expect(h.messages).toHaveLength(1); expect(h.messages[0].content).toContain("retained");
+});
+test.concurrent("a completion during a run steers into it once, at the turn boundary", async () => {
+  const h = load(); await h.emit("agent_start");
+  await h.bash("echo live", true);
+  await pause(1500); expect(h.messages).toHaveLength(0);
+  await h.emit("turn_end", turnEnd());
+  expect(h.messages).toHaveLength(1); expect(h.messages[0].content).toContain("live");
+  expect(h.messages[0].options).toEqual({ deliverAs: "steer", triggerTurn: true });
+  await h.emit("turn_end", turnEnd("stop")); await h.emit("agent_settled"); await pause(1200);
+  expect(h.messages).toHaveLength(1);
+});
+test.concurrent("a wait called after the job finished mid-turn returns the report, and the turn end does not repeat it", async () => {
+  const h = load(); await h.emit("agent_start");
+  const id = h.id(await h.bash("echo raced", true));
+  await pause(1500);
+  expect(h.text(await h.jobs("wait", id))).toContain("raced");
+  await h.emit("turn_end", turnEnd()); await h.emit("agent_settled"); await pause(1200);
+  expect(h.messages).toHaveLength(0);
+});
+test.concurrent("a result held by an aborted turn is delivered once the run settles", async () => {
+  const h = load(); await h.emit("agent_start");
+  await h.bash("echo held", true); await pause(300);
+  await h.emit("turn_end", turnEnd("aborted")); expect(h.messages).toHaveLength(0);
+  await h.emit("agent_settled"); await until(() => h.messages.length > 0);
+  expect(h.messages).toHaveLength(1); expect(h.messages[0].content).toContain("held");
+});
+test.concurrent("a result read by wait is never delivered again, and a delivered result is not waited on", async () => {
+  const h = load();
+  const id = h.id(await h.bash("sleep 0.2; echo once", true));
+  expect(h.text(await h.jobs("wait", id))).toContain("once");
+  await pause(1500); expect(h.messages).toHaveLength(0);
+  const other = h.id(await h.bash("echo pushed", true));
+  await until(() => h.messages.length > 0);
+  expect(h.text(await h.jobs("wait", other))).toContain("already finished");
+});
+test.concurrent("a job stopped with jobs kill is not delivered", async () => {
+  const h = load(); const id = h.id(await h.bash("exec sleep 20", true));
+  await h.jobs("kill", id); await pause(1500);
+  expect(h.messages).toHaveLength(0);
+});
+
 test("threshold backgrounds, streams to disk, and delivers automatically", async () => {
   const h = load(); const start = Date.now();
   const r = await h.bash("printf start; sleep 0.2; printf end");
@@ -63,13 +128,6 @@ test("threshold backgrounds, streams to disk, and delivers automatically", async
   expect(h.messages[0].content).toContain("startend");
   expect(h.messages[0].options).toEqual({ deliverAs: "steer", triggerTurn: true });
 });
-test("defaults to a 10 second threshold when settings omit bg", async () => {
-  const h = load(null);
-  const [fast, r] = await Promise.all([h.bash("sleep 4; sleep 3; printf fg"), h.bash("echo $$; exec tail -f /dev/null")]);
-  expect(h.text(fast)).toBe("fg");
-  expect(h.text(r)).toMatch(/Still running after 10s with \d+ bytes of output/);
-  await h.jobs("kill", h.id(r));
-}, 20000);
 test("user threshold setting overrides the default", async () => {
   const h = load({ thresholdMs: 100 }); const start = Date.now();
   const r = await h.bash("sleep 1; printf late");
@@ -81,11 +139,6 @@ test("fast command preserves built-in shape and output", async () => {
   expect(h.text(r)).toBe("fast");
   expect(r.structuredContent).toMatchObject({ output: "fast", exit_code: 0, truncated: false });
   expect(r.details).toBeUndefined();
-});
-test("coalesces exits", async () => {
-  const h = load(); await h.bash("sleep 0.1; echo one", true); await h.bash("sleep 0.2; echo two", true);
-  await until(() => h.messages.length > 0); await pause(1200); expect(h.messages).toHaveLength(1);
-  expect(h.messages[0].content).toContain("one"); expect(h.messages[0].content).toContain("two");
 });
 test("SIGKILL is 137, not success", async () => {
   const h = load(); const r = await h.bash("sleep 0.1; kill -KILL $$", true);
@@ -110,16 +163,6 @@ async function gone(pids: number[]) { await until(() => pids.every(pid => !alive
 test("kill terminates child and grandchild process group", async () => {
   const h = load(); const id = h.id(await h.bash(tree, true)); const children = await pids(h, id);
   expect(children).toHaveLength(2); await h.jobs("kill", id); await gone(children);
-});
-test("wait consumes without duplicate follow-up", async () => {
-  const h = load(); const id = h.id(await h.bash("sleep 0.1; echo consumed", true));
-  expect(h.text(await h.jobs("wait", id))).toContain("consumed"); await pause(1200); expect(h.messages).toHaveLength(0);
-});
-test("aborted wait preserves undelivered result", async () => {
-  const h = load(); const id = h.id(await h.bash("echo retained", true)); await pause(100);
-  const abort = new AbortController(); abort.abort();
-  await expect(h.jobs("wait", id, {}, abort.signal)).rejects.toThrow();
-  await until(() => h.messages.length > 0); expect(h.messages).toHaveLength(1); expect(h.messages[0].content).toContain("retained");
 });
 test("shutdown is idempotent, kills everything and removes logs", async () => {
   const h = load(); const r = await h.bash(tree, true); const children = await pids(h, h.id(r));
@@ -176,31 +219,6 @@ test("signal and timeout foreground failures preserve built-in behavior", async 
   await expect(h.jobs("output", "missing")).rejects.toThrow("Unknown");
 });
 const turnEnd = (stopReason = "toolUse") => ({ type: "turn_end", message: { role: "assistant", stopReason } });
-test("a completion during a run steers into it once, at the turn boundary", async () => {
-  const h = load(); await h.emit("agent_start");
-  await h.bash("echo live", true);
-  await pause(1500); expect(h.messages).toHaveLength(0);
-  await h.emit("turn_end", turnEnd());
-  expect(h.messages).toHaveLength(1); expect(h.messages[0].content).toContain("live");
-  expect(h.messages[0].options).toEqual({ deliverAs: "steer", triggerTurn: true });
-  await h.emit("turn_end", turnEnd("stop")); await h.emit("agent_settled"); await pause(1200);
-  expect(h.messages).toHaveLength(1);
-});
-test("a wait called after the job finished mid-turn returns the report, and the turn end does not repeat it", async () => {
-  const h = load(); await h.emit("agent_start");
-  const id = h.id(await h.bash("echo raced", true));
-  await pause(1500);
-  expect(h.text(await h.jobs("wait", id))).toContain("raced");
-  await h.emit("turn_end", turnEnd()); await h.emit("agent_settled"); await pause(1200);
-  expect(h.messages).toHaveLength(0);
-});
-test("a result held by an aborted turn is delivered once the run settles", async () => {
-  const h = load(); await h.emit("agent_start");
-  await h.bash("echo held", true); await pause(300);
-  await h.emit("turn_end", turnEnd("aborted")); expect(h.messages).toHaveLength(0);
-  await h.emit("agent_settled"); await until(() => h.messages.length > 0);
-  expect(h.messages).toHaveLength(1); expect(h.messages[0].content).toContain("held");
-});
 test("a job killed by its own timeout or the job limit says so", async () => {
   const h = load({ maxJobMs: 600 });
   const timed = h.id(await h.bash("exec sleep 20", false, undefined, 0.3));
@@ -226,15 +244,6 @@ test("a wait timeout shows only output that is new since the last look", async (
   expect(later).toContain("second"); expect(later).not.toContain("first");
   await h.jobs("kill", id);
 });
-test("a result read by wait is never delivered again, and a delivered result is not waited on", async () => {
-  const h = load();
-  const id = h.id(await h.bash("sleep 0.2; echo once", true));
-  expect(h.text(await h.jobs("wait", id))).toContain("once");
-  await pause(1500); expect(h.messages).toHaveLength(0);
-  const other = h.id(await h.bash("echo pushed", true));
-  await until(() => h.messages.length > 0);
-  expect(h.text(await h.jobs("wait", other))).toContain("already finished");
-});
 test("list reports runtime, log size, and command for judging a running job", async () => {
   const h = load(); const id = h.id(await h.bash("echo noisy; exec sleep 20", true));
   await pause(200);
@@ -247,11 +256,6 @@ test("nested tool calls stay in the foreground", async () => {
   const r = await h.run("bash", { command: "sleep 0.3; printf nested" }, undefined, "parent/1");
   expect(h.text(r)).toBe("nested"); expect(Date.now() - start).toBeGreaterThan(250);
   await expect(h.run("bash", { command: "echo x", background: true }, undefined, "parent/2")).rejects.toThrow("unavailable");
-});
-test("a job stopped with jobs kill is not delivered", async () => {
-  const h = load(); const id = h.id(await h.bash("exec sleep 20", true));
-  await h.jobs("kill", id); await pause(1500);
-  expect(h.messages).toHaveLength(0);
 });
 test("wait returns as soon as a steering message is queued", async () => {
   const h = load(); const id = h.id(await h.bash("exec sleep 20", true));
