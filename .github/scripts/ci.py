@@ -147,6 +147,15 @@ def sync_selected(root: Path, base: str | None) -> bool:
     )
 
 
+def repository_macos_selected(root: Path, base: str | None) -> bool:
+    """Repeat repository checks on macOS when their code or validators change."""
+    return base is None or any(
+        path.parts[0] == ".github"
+        or path.is_relative_to("skills/current/galeno/scripts")
+        for path in changed_paths(root, base)
+    )
+
+
 def metadata(root: Path) -> None:
     """Validate and lint every published skill with its owning validators."""
     skills = sorted(
@@ -337,6 +346,8 @@ def main() -> int:
                         stream.write(f"{key}={json.dumps(names)}\n")
                     sync = sync_selected(root, args.base)
                     stream.write(f"sync={json.dumps(sync)}\n")
+                    macos = repository_macos_selected(root, args.base)
+                    stream.write(f"repository-macos={json.dumps(macos)}\n")
                     shards: list[dict[str, object]] = []
                     for index, names in enumerate(skill_shards(selected["skills"])):
                         inputs = [
