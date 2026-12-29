@@ -57,3 +57,13 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: deps
+
+  - package-ecosystem: bun
+    directory: /skills/current/clankctl
+    schedule:
+      interval: weekly
+    groups:
+      clankctl:
+        patterns: ["*"]
+    commit-message:
+      prefix: deps

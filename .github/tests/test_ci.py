@@ -208,81 +208,145 @@ def test_workflow_whitespace_checks_earlier_push_commits(
     assert "trailing whitespace" in result.stdout
 
 
-@pytest.mark.parametrize(
-    ("author", "is_bot", "state", "draft", "head", "merge", "merge_status"),
-    [
-        ("app/dependabot", True, "OPEN", False, "tested-sha", True, 0),
-        ("human", False, "OPEN", False, "tested-sha", False, 0),
-        ("app/dependabot", False, "OPEN", False, "tested-sha", False, 0),
-        ("app/dependabot", True, "CLOSED", False, "tested-sha", False, 0),
-        ("app/dependabot", True, "OPEN", True, "tested-sha", False, 0),
-        ("app/dependabot", True, "OPEN", False, "newer-sha", False, 0),
-        ("app/dependabot", True, "OPEN", False, "tested-sha", True, 1),
-    ],
-)
-def test_dependency_merge_requires_current_open_bot_head(
-    tmp_path: Path,
-    author: str,
-    is_bot: bool,
-    state: str,
-    draft: bool,
-    head: str,
-    merge: bool,
-    merge_status: int,
-) -> None:
-    write(
-        tmp_path,
-        "bin/gh",
-        '#!/bin/sh\nprintf "%s\\n" "$*" >> "$CALLS"\n'
-        'case "$1 $2" in\n'
-        '  "pr view") printf "%s\\n" "$PR_JSON";;\n'
-        '  "pr merge") exit "$MERGE_STATUS";;\n'
-        '  "workflow run") exit 0;;\n'
-        "  *) exit 2;;\nesac\n",
-    )
-    (tmp_path / "bin/gh").chmod(0o755)
-    event = tmp_path / "event.json"
-    event.write_text(
-        json.dumps({"workflow_run": {"pull_requests": [{"number": 42}]}}),
-        encoding="utf-8",
-    )
-    calls = tmp_path / "calls"
-    calls.touch()
+SWEEP_GH = """
+import json, os, sys
+args = sys.argv[1:]
+with open(os.environ["CALLS"], "a") as log:
+    log.write(json.dumps(args) + "\\n")
+state = json.loads(os.environ["STATE"])
+if args[:2] == ["pr", "list"]:
+    print(json.dumps(state["prs"]))
+elif args[0] == "api":
+    sha = args[1].split("head_sha=")[1].split("&")[0]
+    print(json.dumps({"workflow_runs": state["runs"].get(sha, [])}))
+elif args[:2] == ["pr", "view"]:
+    print(json.dumps({"comments": [{"body": body} for body in state["comments"]]}))
+elif " ".join(args[:3]) in state["failing"]:
+    sys.exit(1)
+"""
+
+
+def sweep(
+    root: Path,
+    prs: list[dict[str, object]],
+    runs: dict[str, list[dict[str, object]]],
+    *,
+    comments: tuple[str, ...] = (),
+    failing: tuple[str, ...] = (),
+) -> list[list[str]]:
+    """Run the workflow's sweep against a fake gh and return its writes."""
+    write(root, "bin/gh", f"#!{sys.executable}\n{SWEEP_GH}")
+    (root / "bin/gh").chmod(0o755)
+    calls = root / "calls"
+    state = {"prs": prs, "runs": runs, "comments": comments, "failing": failing}
     result = subprocess.run(
         [
             "bash",
             "-eo",
             "pipefail",
             "-c",
-            workflow_run("name: Merge checked Dependabot heads", "auto-merge.yml"),
+            workflow_run("name: Settle Dependabot PRs", "auto-merge.yml"),
         ],
-        cwd=tmp_path,
+        cwd=root,
         env=os.environ
         | {
-            "PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}",
-            "GITHUB_EVENT_PATH": str(event),
-            "HEAD_SHA": "tested-sha",
+            "PATH": f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}",
+            "GH_REPO": "owner/repo",
+            "GITHUB_SERVER_URL": "https://github.test",
             "CALLS": str(calls),
-            "MERGE_STATUS": str(merge_status),
-            "PR_JSON": json.dumps(
-                {
-                    "author": {"login": author, "is_bot": is_bot},
-                    "state": state,
-                    "isDraft": draft,
-                    "headRefOid": head,
-                }
-            ),
+            "STATE": json.dumps(state),
         },
         capture_output=True,
         text=True,
     )
-    assert result.returncode == merge_status, result.stderr
-    expected = ["pr view 42 --json author,state,isDraft,headRefOid"]
-    if merge:
-        expected.append("pr merge 42 --merge --match-head-commit tested-sha")
-        if merge_status == 0:
-            expected.append("workflow run ci.yml --ref main")
-    assert calls.read_text(encoding="utf-8").splitlines() == expected
+    assert result.returncode == 0, result.stderr
+    made: list[list[str]] = [
+        json.loads(line) for line in calls.read_text().splitlines()
+    ]
+    return [
+        call for call in made if call[0] != "api" and call[1] not in {"list", "view"}
+    ]
+
+
+def bot_pr(number: int, **changes: object) -> dict[str, object]:
+    author = {"login": "app/dependabot", "is_bot": True}
+    pr = {"number": number, "author": author, "isDraft": False}
+    return pr | {"headRefOid": f"sha{number}"} | changes
+
+
+def ci_run(
+    conclusion: str | None, *, attempt: int = 1, status: str = "completed"
+) -> list[dict[str, object]]:
+    return [
+        {"id": 7, "run_attempt": attempt, "status": status, "conclusion": conclusion}
+    ]
+
+
+MAIN_CI = ["workflow", "run", "ci.yml", "--ref", "main"]
+
+
+def merge_call(number: int) -> list[str]:
+    head = f"sha{number}"
+    return ["pr", "merge", str(number), "--merge", "--match-head-commit", head]
+
+
+def test_sweep_merges_every_checked_head_then_runs_main_ci_once(tmp_path: Path) -> None:
+    runs = {"sha1": ci_run("success"), "sha2": ci_run("success", attempt=2)}
+    calls = sweep(tmp_path, [bot_pr(1), bot_pr(2)], runs)
+    assert calls == [merge_call(1), merge_call(2), MAIN_CI]
+
+
+def test_sweep_continues_after_a_lost_merge_race(tmp_path: Path) -> None:
+    runs = {"sha1": ci_run("success"), "sha2": ci_run("success")}
+    calls = sweep(tmp_path, [bot_pr(1), bot_pr(2)], runs, failing=("pr merge 1",))
+    assert calls == [merge_call(1), merge_call(2), MAIN_CI]
+
+
+@pytest.mark.parametrize(
+    ("pr", "runs"),
+    [
+        (bot_pr(1, author={"login": "human", "is_bot": False}), ci_run("success")),
+        (
+            bot_pr(1, author={"login": "app/dependabot", "is_bot": False}),
+            ci_run("success"),
+        ),
+        (bot_pr(1, isDraft=True), ci_run("success")),
+        (bot_pr(1), ci_run(None, status="in_progress")),
+        (bot_pr(1), []),
+    ],
+)
+def test_sweep_leaves_other_and_unfinished_prs_alone(
+    tmp_path: Path, pr: dict[str, object], runs: list[dict[str, object]]
+) -> None:
+    assert sweep(tmp_path, [pr], {"sha1": runs}) == []
+
+
+def test_sweep_does_nothing_without_open_prs(tmp_path: Path) -> None:
+    assert sweep(tmp_path, [], {}) == []
+
+
+@pytest.mark.parametrize("conclusion", ["failure", "cancelled", "timed_out"])
+def test_sweep_retries_a_first_failure_once(tmp_path: Path, conclusion: str) -> None:
+    calls = sweep(tmp_path, [bot_pr(1)], {"sha1": ci_run(conclusion)})
+    assert calls == [["run", "rerun", "7", "--failed"]]
+
+
+def test_sweep_reports_a_repeated_failure_once_per_head(tmp_path: Path) -> None:
+    runs = {"sha1": ci_run("failure", attempt=2)}
+    [call] = sweep(tmp_path, [bot_pr(1)], runs)
+    assert call[:4] == ["pr", "comment", "1", "--body"]
+    assert "https://github.test/owner/repo/actions/runs/7" in call[4]
+    (tmp_path / "calls").unlink()
+    assert sweep(tmp_path, [bot_pr(1)], runs, comments=(call[4],)) == []
+
+
+def test_sweep_reports_a_failure_that_cannot_be_retried(tmp_path: Path) -> None:
+    runs = {"sha1": ci_run("failure")}
+    calls = sweep(tmp_path, [bot_pr(1)], runs, failing=("run rerun 7",))
+    assert [call[:3] for call in calls] == [
+        ["run", "rerun", "7"],
+        ["pr", "comment", "1"],
+    ]
 
 
 def workflow_plan_outputs(repo: Path, *args: str) -> dict[str, str]:
