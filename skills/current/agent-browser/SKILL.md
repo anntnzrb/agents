@@ -44,8 +44,8 @@ Examples use `agent-browser ...` as shorthand for `uv run --script <skill-dir>/s
 - An empty `--allowed-domains` is an error, not a way to disable the allowlist. A live session cannot drop its allowlist. `close` removes it, and `--relaunch` preserves it.
 - Changing launch settings on a running session can relaunch its browser. Load `agent-browser skills get core --ref session-management` before changing them.
 - Element refs such as `@e1` are snapshot-local. NEVER reuse them after navigation, reload, DOM mutation, modal open/close, filtering, pagination, or any interaction that may change the tree
-- After any state-changing action, you MUST use the cheapest authoritative result check: `agent-browser get url`, `agent-browser get text @ref`, `agent-browser wait --url <glob>`, `agent-browser wait --load <state>`, or `agent-browser snapshot -i`
-- If the tree may have changed, you MUST take a fresh `agent-browser snapshot -i` before using refs
+- After any state-changing action, you MUST use the cheapest authoritative result check: `--observe` on the action itself (Chrome only), `agent-browser get url`, `agent-browser get text @ref`, `agent-browser wait --url <glob>`, `agent-browser wait --load <state>`, or `agent-browser snapshot -i`
+- If the tree may have changed, you MUST take refs from a fresh `agent-browser snapshot -i` or from the action's `--observe` output. `--observe` can return before the page finishes rendering. If expected content is missing, wait for it with `agent-browser wait --text "<text>"`, then snapshot again
 </critical>
 
 ## Choose the browser
@@ -53,7 +53,7 @@ Examples use `agent-browser ...` as shorthand for `uv run --script <skill-dir>/s
 - By default, use an isolated named session. It shares nothing with the user's own browser.
 - Use the default Chrome engine unless the task needs Firefox. Firefox must be 150 or newer. Open it with `agent-browser --engine firefox open <url>`.
 - Firefox uses WebDriver BiDi. `--auto-connect` is Chrome-only, and an attached Firefox rejects `--pin-tab` and `--allowed-domains`.
-- Load `agent-browser skills get core --ref session-management` before attaching Firefox. Remote Firefox requires an encrypted tunnel for both its BiDi and DevTools ports.
+- Load `agent-browser skills get core --ref session-management` before attaching Firefox. The BiDi connection is unencrypted, so reach a remote Firefox only through an encrypted tunnel to its port.
 - Use the user's logged-in state only when the user asks for it. Copy the state instead of driving their profile:
   1. `agent-browser --auto-connect state save <temp-dir>/auth.json`, then `close` that session. Closing detaches; it does not quit the user's browser.
   2. Open a new named session with `--state <temp-dir>/auth.json`.
@@ -107,6 +107,7 @@ agent-browser snapshot -s "#selector" # Scope to CSS selector
 
 # Interaction (use @refs from snapshot)
 agent-browser click @e1               # Click element
+agent-browser click @e1 --observe     # Click, then print the page change with its refs
 agent-browser click @e1 --button right # Right-click
 agent-browser click @e1 --modifiers control,shift # Click with modifier keys
 agent-browser fill @e2 "text"         # Clear and type text
