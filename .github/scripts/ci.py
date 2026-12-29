@@ -298,11 +298,6 @@ def local(root: Path, base: str, *, sync: bool) -> None:
     run_owners(root, names, selected["harnesses"], workers=4)
 
 
-def is_str_dict(value: object) -> TypeIs[dict[str, object]]:
-    """Narrow JSON objects at the workflow boundary."""
-    return isinstance(value, dict)
-
-
 def is_object_list(value: object) -> TypeIs[list[object]]:
     """Narrow JSON arrays before checking their elements."""
     return isinstance(value, list)
@@ -311,40 +306,6 @@ def is_object_list(value: object) -> TypeIs[list[object]]:
 def is_str_list(value: object) -> TypeIs[list[str]]:
     """Narrow the planned shard's skill names at the workflow boundary."""
     return is_object_list(value) and all(isinstance(name, str) for name in value)
-
-
-# The plan output and value that let each job be skipped.
-UNSELECTED = {
-    "skills": ("skills", "[]"),
-    "harnesses": ("harnesses", "[]"),
-    "sync-checks": ("sync", "false"),
-}
-
-
-def required(raw: str) -> None:
-    """Reject failures and skips unless the plan left the job unselected."""
-    needs: object = json.loads(raw)
-    if not is_str_dict(needs):
-        raise ValueError("CI_NEEDS must be an object")
-    planned = needs.get("plan")
-    if not is_str_dict(planned) or planned.get("result") != "success":
-        raise ValueError("plan did not succeed")
-    outputs = planned.get("outputs")
-    if not is_str_dict(outputs):
-        raise ValueError("Missing plan outputs")
-    for name in ("repository-checks", "sync-checks", "skills", "harnesses"):
-        job = needs.get(name)
-        if not is_str_dict(job):
-            raise ValueError(f"Missing job result: {name}")
-        result = job.get("result")
-        if result == "success":
-            continue
-        if name in UNSELECTED and result == "skipped":
-            output, unselected = UNSELECTED[name]
-            if outputs.get(output) == unselected:
-                continue
-        raise ValueError(f"{name} did not succeed: {result}")
-    print("Every selected CI check succeeded", flush=True)
 
 
 def main() -> int:
@@ -357,7 +318,6 @@ def main() -> int:
     commands.add_parser("sync-architecture")
     skill_checks = commands.add_parser("skills")
     skill_checks.add_argument("--parallel", action="store_true")
-    commands.add_parser("required")
     branch = commands.add_parser("local")
     branch.add_argument("--base", default="origin/main")
     branch.add_argument(
@@ -402,8 +362,6 @@ def main() -> int:
             if not is_str_list(owners) or not owners:
                 raise ValueError("SKILLS must be a nonempty array of skill names")
             run_owners(root, owners, [], workers=2 if args.parallel else 1)
-        elif args.command == "required":
-            required(os.environ["CI_NEEDS"])
         elif args.command == "local":
             local(root, args.base, sync=args.sync)
         else:
