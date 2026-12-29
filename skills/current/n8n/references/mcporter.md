@@ -36,12 +36,13 @@ The managed registry starts the `supergateway` release pinned in
 When updating the pin in `tools/mcporter/mcporter.jsonc`, review the upstream
 `src` drift tracked in `UPSTREAM.json`. Confirm that the npm package version
 and GitHub release tag point to the same commit and that the release is at
-least 14 days old. Review transport compatibility and secret handling before
-updating both the registry and the tracking pin. The pinned transport keeps
-configured headers on same-origin redirects and on an HTTP-to-HTTPS redirect
-to the same host at default ports; other redirects drop them, including the
-bearer. Set `N8N_MCP_URL` to the final HTTPS MCP endpoint rather than relying
-on redirect behavior.
+least 14 days old. When the npm metadata has no `gitHead`, read the commit from
+the package's npm provenance attestation. Review transport compatibility and
+secret handling before updating both the registry and the tracking pin. The
+pinned transport keeps configured headers on same-origin redirects and on an
+HTTP-to-HTTPS redirect to the same host at default ports; other redirects drop
+them, including the bearer. Set `N8N_MCP_URL` to the final HTTPS MCP endpoint
+rather than relying on redirect behavior.
 
 Before discovery:
 
