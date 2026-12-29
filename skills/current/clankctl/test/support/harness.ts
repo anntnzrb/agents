@@ -1,6 +1,15 @@
 // Shared harness for clankctl CLI tests: isolated homes, CLI invocation, and polling helpers.
 import { afterEach, beforeEach, expect } from "bun:test"
-import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs"
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 
@@ -10,7 +19,21 @@ export type Json = null | boolean | number | string | Json[] | JsonObject
 export type JsonObject = { [key: string]: Json }
 
 export const SKILL_DIR = resolve(import.meta.dir, "..", "..")
-export const MAIN_PATH = join(SKILL_DIR, "src", "main.ts")
+const SOURCE_PATH = join(SKILL_DIR, "src", "main.ts")
+/** The CLI bundled from the current source, so each spawn skips transpiling every module. Named `main.ts` because the CLI respawns that sibling. */
+export const MAIN_PATH = join(SKILL_DIR, "node_modules", ".cache", "clankctl-test", "main.ts")
+const bundlePath = `${MAIN_PATH}.${process.pid}`
+const bundled = Bun.spawnSync([
+  process.execPath,
+  "build",
+  "--target=bun",
+  SOURCE_PATH,
+  "--outfile",
+  bundlePath,
+])
+if (bundled.exitCode !== 0) throw new Error(`could not bundle clankctl: ${bundled.stderr.toString()}`)
+// Parallel test processes share the path; a rename never exposes a partial file.
+renameSync(bundlePath, MAIN_PATH)
 export const FAKE_DEVIN_PATH = join(SKILL_DIR, "test", "fakes", "fake-devin.ts")
 export const FAKE_PI_PATH = join(SKILL_DIR, "test", "fakes", "fake-pi.ts")
 export const EXIT_SUCCESS = 0
@@ -320,11 +343,11 @@ export class Harness {
     }
   }
 
-  /** The `records` map from the `schema` command, fetched once per process; null when unavailable. */
+  /** The `records` map from the unbundled `schema` command, fetched once per process; null when unavailable. */
   schemaRecords(): JsonObject | null {
     if (cachedSchemaRecords !== undefined) return cachedSchemaRecords
     const completed = Bun.spawnSync({
-      cmd: this.command("schema"),
+      cmd: [process.execPath, SOURCE_PATH, "schema"],
       env: this.environment(),
       stdin: "ignore",
       stdout: "pipe",

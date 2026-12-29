@@ -10,7 +10,7 @@
     "lint": "oxlint --deny-warnings src test",
     "format": "oxfmt src test",
     "format:check": "oxfmt --check src test",
-    "test": "bun test --timeout 60000"
+    "test": "bun test --timeout 60000 --parallel=3"
   },
   "dependencies": {
     "@effect/platform-bun": "4.2.1",
