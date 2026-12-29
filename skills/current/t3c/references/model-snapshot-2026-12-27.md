@@ -38,7 +38,9 @@ Collected on 2026-12-29. This is the evidence for the model's `limits` table in 
 - One Devin Pro user [measured](https://github.com/iloveswiming909/opengrandprix4/pull/151) caps of about 256M input tokens per rolling 3 hours and 1.29B per day.
 - Another user [reported](https://github.com/CognitionAI/devin-cli/issues/66) 44 limit errors in two days with at most two concurrent sessions on SWE-2. Two implementers therefore reduce limits but do not prevent them.
 - In one Devin Pro account's logs, 9 of 11 resets on 2026-12-28 were at most 5 minutes away. The other two were about 21 and 38 minutes away.
-- An `opencode` child retried for 10 minutes before T3 reported its rate limit, so the wait in `max_wait_minutes` comes on top of that. This was observed once.
+- An `opencode` child retried for 10 minutes before T3 reported its rate limit. This was observed once. The delay is T3's fixed retry budget, so an immediate switch needs OpenCode to stop retrying on its own.
+- The error names a "free model rate limit" and suggests another model. `devin models` lists the fallback at $0.30 input, $0.01 cached input, and $1.20 output per 1M tokens, and Devin [charges only non-free models to the plan quota](https://docs.devin.ai/desktop/accounts/quota.md#free-models). The fallback should therefore stay available during the limit, but nobody has observed that yet. Other free Devin models may share the limit.
+- A test child changed from SWE-2.1 to the fallback in the same native session and recalled a word that existed only in the earlier conversation.
 - The 5-minute launch gap is a starting guess, not a measured value.
 
 ## Route check

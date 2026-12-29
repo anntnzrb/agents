@@ -4,7 +4,7 @@
 # provider: T3 providerInstanceId from orchestrator_capabilities.
 # options: passed verbatim as delegate_task target.options.
 # Role tables are ordered by importance, most important first.
-# limits."<model>": optional caps for one model, in effect only while a role uses that exact model.
+# limits."<model>": optional caps and fallback for one model, in effect only while a role uses that exact model.
 # To swap a model, change the role's provider, model, and options. Add a limits table only if the new model needs one.
 
 [implementer]
@@ -34,8 +34,9 @@ options = { variant = "medium" }
 # Free, but rate-limited by an undocumented rolling budget that every role on this model shares.
 # max_implementers: how many implementers run at once.
 # launch_gap_minutes: minimum time between two implementer launches.
-# max_wait_minutes: longest reset worth waiting for after a rate limit.
+# fallback: takes over a child of any role when this model hits its rate limit. Keep the role's provider,
+# because the switch then stays in the same session. This one spends the paid Devin quota.
 [limits."cliproxy/devin/swe-2-1"]
 max_implementers = 2
 launch_gap_minutes = 5
-max_wait_minutes = 5
+fallback = { provider = "opencode", model = "cliproxy/devin/deepseek-v4-1-flash-1214", options = { variant = "max" } }

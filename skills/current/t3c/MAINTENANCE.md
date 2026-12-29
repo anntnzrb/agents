@@ -7,7 +7,7 @@ Maintainer procedure, not loaded by `SKILL.md`. Run it when T3 Code changes its 
 1. Read `activeVersion` in `<T3 home>/runtime/service-state.json`. `<T3 home>` is `T3CODE_HOME`, or `~/.t3` when unset.
 2. Compare the live T3 tool descriptions and input schemas with `SKILL.md`. They are authoritative for parameters.
 3. Recheck every row in [Facts to recheck](#facts-to-recheck). Fix `SKILL.md` first when one no longer holds.
-4. Search `orchestrator_capabilities` for each `roles.toml` target. Confirm the provider, model, and option values. Delete a `limits` table whose model no role uses, unless the user plans to switch back.
+4. Search `orchestrator_capabilities` for each `roles.toml` target. Do the same for each `fallback`. Confirm the provider, model, and option values. Delete a `limits` table whose model no role uses, unless the user plans to switch back.
 5. When a new candidate model ships or the snapshot is over a month old, write a new `references/model-snapshot-<YYYY-MM-DD>.md` from fresh data, then delete the old one. Use the `artificial-analysis-live` skill and the [FrontierCode leaderboard](https://cognition.com/frontiercode). The leaderboard table shows only each model's best effort; the page's embedded `data` object has every effort. Propose any target change to the user.
 6. Dispatch one read-only scout to read a known file, and compare its report with the file.
 7. Run the checks in `docs/skills.md` under "Validate skill metadata".
@@ -28,6 +28,7 @@ rg -a -o '.{0,200}<anchor>.{0,400}' <build>
 | Outside full access, an `opencode` child asks before shell and edit commands | `sessionRules=` |
 | A target on another provider or model does not inherit this thread's options | `function savedModelOptions` |
 | An option ID the model does not offer fails | `rejected options` |
+| An `opencode` thread keeps its native session when its model changes | `session.switchModel` |
 
 ## Settled decisions
 
@@ -37,10 +38,11 @@ The user settled these. A refresh MUST NOT silently reverse them. If evidence ar
 - There are three roles: implementer, reviewer, and scout. The scout does both recon and gate runs, because a separate runner role only added a routing decision.
 - Every role runs on the `opencode` driver. The scout needs its background execution: `execute` accepts `background: true` and reports completion.
 - The reviewer uses a different model family from the implementer.
-- No role uses `max` effort. SWE-2.1 at `low` is too weak for the scout.
+- No role uses `max` effort. A fallback may. SWE-2.1 at `low` is too weak for the scout.
 - Only the scout may run an Anthropic model. Luna, Sonnet, and Sol at low effort are excluded from every role.
 - Model-specific limits live only in the `limits` tables of `roles.toml`, so that swapping a role's model needs no change to `SKILL.md`. Never name a model in `SKILL.md`.
-- After a long rate limit, the orchestrator takes over. No fallback model is configured, because a paid one would spend quota the user reserves for other roles.
+- A rate limit moves the child to the fallback immediately, without waiting for the reset. The fallback spends quota that the free model leaves unused, never quota reserved for other roles.
+- The switch happens inside the child thread. A new child would lose the conversation and repeat finished work.
 - A failed implementation never goes back to a delegate, because repeated attempts cost more than the orchestrator taking over.
 - The scout never edits. The orchestrator makes prose and mechanical edits itself.
 - Delegation uses T3 tools only.
