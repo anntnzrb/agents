@@ -86,6 +86,22 @@ def test_gate_runner_change_rechecks_all_python_skills(repo: Path) -> None:
     }
 
 
+@pytest.mark.parametrize("path", ["HARNESS.md", "docs/skills.md"])
+def test_shared_prose_does_not_run_skill_suites(repo: Path, path: str) -> None:
+    write(repo, path, "changed")
+    base = commit_change(repo)
+    assert plan(repo, "--base", base) == {"skills": [], "harnesses": []}
+
+
+def test_galeno_prose_runs_only_its_own_suite(repo: Path) -> None:
+    write(repo, "skills/current/galeno/SKILL.md")
+    write(repo, "skills/current/galeno/scripts/cli.py")
+    commit_change(repo)
+    write(repo, "skills/current/galeno/references/rules.md")
+    base = commit_change(repo)
+    assert plan(repo, "--base", base) == {"skills": ["galeno"], "harnesses": []}
+
+
 def test_prose_and_archived_skills_do_not_create_code_jobs(repo: Path) -> None:
     write(repo, "skills/current/prose/SKILL.md", "changed")
     write(repo, "skills/legacy/old/scripts/cli.py")
@@ -387,7 +403,7 @@ def test_parallel_skill_shard_overlaps_owners_and_propagates_failure(
 ) -> None:
     args = ["skills", "--parallel"]
     if local:
-        write(repo, "HARNESS.md")
+        write(repo, "skills/current/galeno/scripts/gates.py")
         args = ["local", "--base", commit_change(repo)]
     binary = repo / "bin/uv"
     write(

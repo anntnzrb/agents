@@ -109,10 +109,9 @@ def plan(root: Path, base: str | None) -> dict[str, list[str]]:
         return {"skills": sorted(skills), "harnesses": sorted(harnesses)}
     paths = changed_paths(root, base)
     shared_ci = any(path.parts[0] == ".github" for path in paths)
+    # Every skill gate runs through galeno's scripts and reads no shared prose.
     shared_skills = shared_ci or any(
-        path.is_relative_to("skills/current/galeno")
-        or path.as_posix() in {"docs/skills.md", "HARNESS.md"}
-        for path in paths
+        path.is_relative_to("skills/current/galeno/scripts") for path in paths
     )
     selected_skills = (
         skills
