@@ -187,11 +187,23 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@v10.4.2
+      # Runs last on every event, so it uses preinstalled jq instead of a checkout and uv.
       - name: Require every selected check to succeed
         env:
           CI_NEEDS: ${{ toJSON(needs) }}
-        run: uv run --script .github/scripts/ci.py required
+        run: |
+          jq -r '
+            # The plan output and value that let each job be skipped.
+            {skills: ["skills", "[]"], harnesses: ["harnesses", "[]"], "sync-checks": ["sync", "false"]} as $unselected
+            | .plan as $plan
+            | if $plan.result != "success" then "plan did not succeed" else
+                ("repository-checks", "sync-checks", "skills", "harnesses") as $job
+                | .[$job].result as $result
+                | $unselected[$job] as $skip
+                | select($result != "success")
+                | select($result != "skipped" or $skip == null or $plan.outputs[$skip[0]] != $skip[1])
+                | "\($job) did not succeed: \($result)"
+              end
+          ' <<< "$CI_NEEDS" > failures
+          cat failures >&2
+          test ! -s failures

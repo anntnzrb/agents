@@ -485,13 +485,57 @@ def required(
         "skills": {"result": skill_result},
         "harnesses": {"result": "skipped"},
     }
+    return run_required(root, jobs)
+
+
+def run_required(root: Path, jobs: object) -> subprocess.CompletedProcess[str]:
+    command = workflow_run("name: Require every selected check to succeed")
     return subprocess.run(
-        [sys.executable, str(SCRIPT), "required"],
+        ["bash", "-e", "-c", command],
         cwd=root,
         env=os.environ | {"CI_NEEDS": json.dumps(jobs)},
         capture_output=True,
         text=True,
     )
+
+
+@pytest.mark.parametrize("plan_result", ["failure", "cancelled", "skipped"])
+def test_required_rejects_an_unsuccessful_plan(repo: Path, plan_result: str) -> None:
+    outputs = {"skills": "[]", "harnesses": "[]", "sync": "false"}
+    skipped = {"result": "skipped"}
+    completed = run_required(
+        repo,
+        {
+            "plan": {"result": plan_result, "outputs": outputs},
+            "repository-checks": {"result": "success"},
+            "sync-checks": skipped,
+            "skills": skipped,
+            "harnesses": skipped,
+        },
+    )
+    assert completed.returncode == 1
+    assert "plan did not succeed" in completed.stderr
+
+
+@pytest.mark.parametrize("jobs", [{}, {"plan": {"result": "success"}}, []])
+def test_required_rejects_missing_results(repo: Path, jobs: object) -> None:
+    assert run_required(repo, jobs).returncode != 0
+
+
+def test_required_never_accepts_skipped_repository_checks(repo: Path) -> None:
+    success = {"result": "success"}
+    completed = run_required(
+        repo,
+        {
+            "plan": success | {"outputs": {"skills": "[]", "harnesses": "[]"}},
+            "repository-checks": {"result": "skipped"},
+            "sync-checks": success,
+            "skills": success,
+            "harnesses": success,
+        },
+    )
+    assert completed.returncode == 1
+    assert "repository-checks" in completed.stderr
 
 
 def test_required_accepts_success_and_intentionally_empty_matrix(repo: Path) -> None:
