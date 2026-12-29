@@ -23,7 +23,7 @@ uv run --script <skill-dir>/scripts/cli.py <command> [args]
 ## Workflow
 
 1. Run `doctor` in the project directory. If Blood or Clang is missing, report it. Do not install a toolchain unless the user asked for one.
-2. Read upstream's `SKILL.md` in the docs directory that `doctor` prints. Follow its version of the language. For idioms, open `examples/idioms.blood` there. For a diagnostic, check its `references/errors.md` and `references/traps.md`. If the docs are missing, use `blood guide list` to find the matching topic.
+2. Read upstream's `SKILL.md` in the docs directory that `doctor` prints. Follow its version of the language. For idioms, open `examples/idioms.blood` there. For a diagnostic, check its `references/errors.md` and `references/traps.md`. If the docs are missing, use `blood guide list` to find the matching topic. If that fails too, read `skills/blood/` and `docs/guide/` in `https://github.com/anomalyco/blood` at the tag `vX.Y.Z` of the installed version.
 3. Pick a recipe from this skill's `cookbook/`. If `doctor` reports a version mismatch, run `verify` before copying a recipe.
    - A task that needs only `std` is a single-file script. Start from `cookbook/scripts/`.
    - A task that needs a Blood package such as `toml` or `yaml`, several files, or property tests is a package. Start from `cookbook/<recipe>/`.
