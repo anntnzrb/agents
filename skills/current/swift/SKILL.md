@@ -14,7 +14,7 @@ Swift 6 language mode for macOS apps, command-line tools, and libraries. SwiftUI
 
 1. **Detect.** Run `swift --version`. Read `Package.swift` or the Xcode build settings for the language mode, default actor isolation, upcoming features, warning policy, and minimum OS. Project settings win over the defaults here. Advice about isolation is wrong without them. This skill was checked with Swift 6.4. With a newer version, trust the compiler over the skill and tell the user that the skill is due for maintenance.
 2. **Model.** Write the domain types, the states, and the failures before the logic.
-3. **Implement** the smallest change in the module that owns the behavior.
+3. **Implement** the change in the module that owns the behavior. Code that compiles can still break what its own comments and names promise. Fix that too when it is in the code that you change.
 4. **Look up.** Before using an unfamiliar Apple API, read its declaration and comments in the installed SDK header or `.swiftinterface`. Apple's website and training data lag behind the SDK.
 5. **Verify** with the finish gate, then run the changed path once.
 

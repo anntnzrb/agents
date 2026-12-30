@@ -23,7 +23,7 @@ These follow the official API Design Guidelines:
 - Optimize for clarity where the name is used. Clear beats short.
 - Name mutating methods with a verb (`sort()`) and the version that returns a copy with "-ed" or "-ing" (`sorted()`).
 - Read Booleans as statements: `isEmpty`, `canSend`.
-- Drop words that repeat the type, and drop `get`.
+- Drop words that repeat the type.
 - Give each public declaration a one-sentence documentation comment. Document any property that is not O(1).
 
 ## Data and performance
