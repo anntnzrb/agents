@@ -12,8 +12,8 @@ role = "implementation"
 use_for = "Parallel logic slices with disjoint files, implementation or debugging whose context the orchestrator has not loaded, and any slice the scout failed, each checked with one targeted command for its own slice"
 not_for = "Changes whose context the orchestrator already holds, full test suites, and CI gates"
 provider = "opencode"
-model = "cliproxy/nexus/deepseek-v4p1-flash-1214-ultrafast"
-options = { variant = "max" }
+model = "cliproxy/devin/swe-2-1"
+options = { variant = "xhigh" }
 
 [reviewer]
 role = "review"
@@ -28,11 +28,15 @@ role = "research"
 use_for = "Read-only work: recon, code search, summaries, web research, CI waits, full test suites and other checks the orchestrator names, and review of prose-only or mechanical diffs when the user asks for one"
 not_for = "Edits, debugging, choosing which checks to run, and one quick targeted check the orchestrator runs itself"
 provider = "opencode"
-model = "cliproxy/nexus/deepseek-v4p1-flash-1214-ultrafast"
-options = { variant = "max" }
+model = "cliproxy/devin/swe-2-1"
+options = { variant = "medium" }
 
+# Free, but rate-limited by an undocumented rolling budget that every role on this model shares.
+# max_implementers: how many implementers run at once.
+# launch_gap_minutes: minimum time between two implementer launches.
 # fallback: takes over a child of any role when this model hits its rate limit. Keep the role's provider,
-# because the switch then stays in the same session. This one is free, but every child on it shares an
-# undocumented rolling budget, so run at most two implementers on it, launched 5 minutes apart.
-[limits."cliproxy/nexus/deepseek-v4p1-flash-1214-ultrafast"]
-fallback = { provider = "opencode", model = "cliproxy/devin/swe-2-1", options = { variant = "xhigh" } }
+# because the switch then stays in the same session. This one spends the paid Devin quota.
+[limits."cliproxy/devin/swe-2-1"]
+max_implementers = 2
+launch_gap_minutes = 5
+fallback = { provider = "opencode", model = "cliproxy/devin/deepseek-v4-1-flash-1214", options = { variant = "max" } }
