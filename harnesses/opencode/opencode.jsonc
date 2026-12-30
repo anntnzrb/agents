@@ -77,7 +77,6 @@
   "update": "disable",
   "websearch": false,
   "experimental": {
-    "compaction_jobs": true,
     "sqlite_fts": true,
     "full_codemode": true,
     "codemode_agents": true,
