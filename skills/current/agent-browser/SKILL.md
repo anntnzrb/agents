@@ -189,6 +189,12 @@ Symptom-first diagnostics; verify each cause before applying its fix.
 - **The CDP session detached because the tab closed:** run `agent-browser tab`,
   switch to a remaining tab, and take a fresh snapshot.
 
+## Required follow-up reads
+
+| Need | Read | When |
+| --- | --- | --- |
+| Test loop: plan, act, check, heal, fix, and rerun | `references/testing.md` | Testing or verifying a web app, or fixing one until its flows pass |
+
 <critical>
 At task end, close only your named session with `agent-browser --session <name> close`. If any browser command output changes the page, invalidates refs, or raises state uncertainty, re-enter the workflow from snapshot or open rather than guessing.
 </critical>
