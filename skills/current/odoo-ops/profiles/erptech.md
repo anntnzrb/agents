@@ -99,7 +99,7 @@ No sustituyas la interfaz real por un mock sin identificarlo. Respeta los permis
 ## 7. Git
 
 - Ramas: `work/<8-hex>`. Si ya estás en una rama `work/*`, trabaja ahí; crea otra solo si es claramente necesario (p. ej. estás en `dev` o `main`). PRs siempre contra `dev`, nunca directo a `dev` ni a `main`. Un comportamiento = un commit (código+tests+vistas+seguridad). No mezcles negocios distintos.
-- Commits atómicos en español: `<modulo>: <descripcion>` (abrevia `crm_espol→crm`). Sin `feat/fix/chore`.
+- Commits atómicos en español: `<modulo>: <descripcion>`, con el nombre técnico completo (`crm_espol`, no `crm`). Sin `feat/fix/chore`. Si el repositorio tiene `CONTRIBUTING.md`, prevalece.
 - Solo git local: nada de `push`/`pull`/`fetch` ni tocar remotos salvo pedido explícito en la sesión.
 - No asumas que una rama ya está integrada: verifica con `git merge-base --is-ancestor <rama> <base>` y `git cherry <base> <rama>`.
 
