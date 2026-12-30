@@ -110,5 +110,5 @@ No sustituyas la interfaz real por un mock sin identificarlo. Respeta los permis
 ## 9. Delegación y trabajo en paralelo
 
 - Delegados: "Delegation boundary" en `SKILL.md` (sin JSON-RPC ni producción, ni siquiera lecturas).
-- Ajusta la cantidad de réplicas al disco, la RAM y la CPU disponibles.
+- Réplicas paralelas: unos 50 GB en total y máximo 3 agentes con réplica propia. Comprueba el disco libre antes de clonar.
 - Nombres de réplica por agente: `<prodDB>_work_<YYYYMMDD>_<slug>`. Procedimiento, dimensionamiento y límites actuales: `references/parallel-work.md`.
