@@ -17,7 +17,7 @@ El repositorio determina el perfil, no el nombre de la rama: ambos tienen `main`
 - Trabaja desde la raíz del repo. `dev` = integración. `main` = rama estable: en el repositorio de Odoo 17 es prod en vivo; en el de Odoo 19 será prod cuando se complete el cambio de versión. Hasta entonces, prod y las lecturas por RPC son Odoo 17. Todo cambio nuevo va a `dev` vía PR, nunca commit directo a `dev` ni a `main`.
 - Prod: DB viva según archivo de credenciales local (endpoint+DB+usuario+token, fuera del repo. Consulta las opciones de conexión en `references/safety-model.md`). No quemes dominio/usuario/DB en este archivo. Deploy semanal lo hace OTRO dev. Tus cambios locales van al próximo `-u`.
 - Dos fuentes de verdad: (1) código local en rama, (2) prod por JSON-RPC solo-lectura. Nombra siempre la base en cada verificación: `<work...>` local vs `<prodDB>` prod.
-- Artefactos del repo (commits, docstrings, docs, PRs, issues) en español. El idioma del chat lo fija la config global del usuario.
+- Artefactos del repo (commits, docstrings, docs, PRs, issues) y chat en español. El estilo del chat lo fija la config global del usuario.
 
 ## 1. Skill obligatorio (primera acción de cada sesión)
 
