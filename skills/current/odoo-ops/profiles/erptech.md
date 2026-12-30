@@ -40,7 +40,7 @@ Usa el perfil que indique el `AGENTS.md` del repo en la rama actual y pásalo en
 
 - Origen: dump `.sql.gz` del DBA, fuera del repo, ya neutralizada. Sin filestore: ver "Restore Seed Replica" en `references/db-recipes.md`. Filestore real: ruta vía `env`/config, no asumir.
 - `<prodDB>` = DB prod según credenciales. Nombres, restore y clone de `seed`/`work`: `references/db-recipes.md`. `seed` es VIRGEN INTOCABLE: no instalar, no `-u` (tampoco `dev` sobre ella), no escribir. Todo el trabajo en `work`.
-- Invariantes: `0 tests != éxito` (revisa `profiles/<perfil>.json` y el resultado del runner); `neutralize != anonimiza` (apaga mails/crons, PII sigue legible); no copiar filestores huérfanos.
+- Invariantes: `0 tests != éxito` y `omitido != aprobado` (revisa `profiles/<perfil>.json`, el resultado del runner y los `skipped` del log); `neutralize != anonimiza` (apaga mails/crons, PII sigue legible); no copiar filestores huérfanos.
 - Cada runtime usa el patrón `<prodDB>_seed_<YYYYMMDD>` y `<prodDB>_work_<YYYYMMDD>`. Para trabajo delegado, añade `_<slug>` a la copia `work`. Para restablecer `work`, clónala desde `seed`. En `erptech19` restaura como semilla la base convertida por soporte de Odoo y consulta `profiles/erptech19.json` para identificar la copia de trabajo activa.
 - Una réplica congela los datos al corte del dump. La fecha de exportación puede ser posterior al corte. Comprueba que las marcas y los estados de módulos de la `seed` correspondan al dump. Los módulos que soporte dejó pendientes se actualizan en la `work`. `database.uuid` no distingue la semilla.
 - Antes de arrancar una `work` con datos de producción, comprueba correo, crons y conectores externos. El marcador de neutralización por sí solo no prueba que todos estén desactivados.

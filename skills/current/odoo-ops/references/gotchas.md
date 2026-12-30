@@ -83,10 +83,11 @@ except Exception:
 - NixOS Python environments using `urllib` require `SSL_CERT_FILE` set in the environment to locate the system certificate authority bundle.
 - Debugging a hung test container: `SIGQUIT` (signal 3) prints a Python thread dump to the container log for stack inspection. `SIGUSR1` prints memory statistics.
 
-## Testing and QUnit
+## Testing
 
 - Test files omitted from `tests/__init__.py` are never discovered or executed by Odoo test runners.
 - Test classes default to tags `standard` and `at_install` (`odoo/tests/common.py`, `MetaCase`). `HttpCase` and tour tests need `@tagged("post_install", "-at_install")` so every module is loaded first.
+- Tests that call `browser_js` or `start_tour` run inside the test container and need Chrome and the Python package `websocket-client` there. If either is missing, Odoo skips the test, the `test` command still exits 0, and `RESULT` does not show the skip. Search the test output for `skipped`. A skipped browser test is not a pass: report it as not run, with the reason from the log.
 - `odoo.tests.common.Form` is deprecated since 17.0; import `Form` from `odoo.tests`.
 - A database neutralization banner in the test environment alters DOM layout and can break positional selectors in the first executed test.
 - `sessionStorage` state is not cleared between individual QUnit tests, which can reorder test expectations or leak mock state.
