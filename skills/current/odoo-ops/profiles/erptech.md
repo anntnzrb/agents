@@ -75,14 +75,14 @@ uv run --script <skill-dir>/scripts/cli.py --profile <perfil> db-query --db <wor
 
 ## 5A. Verificación visual y entrega de cambios de interfaz
 
-Aplica este flujo si el cambio afecta la apariencia o el contenido visible de una interfaz:
+Aplica este flujo si el cambio afecta la apariencia, el contenido visible o el comportamiento de una interfaz:
 
 1. Ejecuta los gates de la sección 5. No declares la tarea completa con checks fallidos; distingue fallos nuevos de preexistentes sin ocultarlos ni desactivarlos.
 2. Confirma la base local `work` y levanta el servidor con el workflow correspondiente de `odoo-ops`. Nunca uses `seed` ni producción para obtener evidencia. No quemes URL ni credenciales: toma host/puerto del CLI o del log. Para entrar, usa `$CLI auth-temp` y al terminar `$CLI auth-restore` (detalle en `SKILL.md`).
-3. Usa `agent-browser` para abrir la interfaz real. Captura el estado inicial, un caso representativo con datos y los casos límite afectados. Comprueba también los resultados observables: una captura por sí sola no prueba el comportamiento. Revisa la consola (`agent-browser errors`/`console`), incluida una página pública en sesión limpia. Para fallos de red usa `agent-browser network route <url> --abort` y aclara que el error es provocado.
+3. Prueba la interfaz real con `agent-browser` según `references/ui-testing.md`. Captura el estado inicial, un caso representativo con datos y los casos límite afectados. Una captura por sí sola no prueba el comportamiento. Si el cambio afecta una página pública, pruébala también en una sesión limpia. Para fallos de red usa `agent-browser network route <url> --abort` y aclara que el error es provocado.
 4. Guarda las capturas en un directorio temporal fuera del repo. El usuario trabaja por SSH y no ve imágenes: entrégaselas copiándolas a su equipo (hoy `~/Downloads/odoo/` en `beirut`, vía `scp`).
 5. Inspecciona cada captura e interpreta los números, estados y diseño según el comportamiento previsto. Si encuentras un error, corrige la causa, repite los gates afectados y vuelve a capturar e inspeccionar los escenarios afectados. No entregues una captura que muestre un problema sin resolver como si fuera evidencia de éxito.
-6. Cierra el navegador, detén el servidor y corre `$CLI auth-restore`, incluso si la inspección falla.
+6. Cierra el navegador, corre `$CLI auth-restore` y después detén el servidor, incluso si la inspección falla.
 7. En la respuesta final, inserta o enlaza las capturas inspeccionadas. Explica qué demuestra cada escenario y por qué importa; indica los checks aprobados, fallidos o pendientes y el estado real de entrega.
 
 No sustituyas la interfaz real por un mock sin identificarlo. Respeta los permisos de `odoo-ops` para RPC, incluso en local: este flujo no concede autorización permanente. No accedas a producción sin autorización puntual del usuario.
