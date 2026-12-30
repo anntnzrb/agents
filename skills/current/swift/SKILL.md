@@ -56,6 +56,7 @@ swift test
 ```
 
 - `swift format lint` without `--strict` exits 0 when it finds problems.
+- Skip the lint in an existing project without a `.swift-format` file. The built-in rules expect two-space indentation and report every other style.
 - For a single file, use `swiftc -swift-version 6 -parse-as-library -emit-sil -o /dev/null FILE`. `-typecheck` misses data-race errors that a later compiler pass reports.
 - Check that the number of tests that ran is not zero.
 - For code that controls macOS, a successful build proves little. Run it, or say that it was not run and why.
