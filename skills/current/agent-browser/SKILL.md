@@ -23,9 +23,14 @@ Canonical entry:
 uv run --script <skill-dir>/scripts/cli.py ...
 ```
 
-Set `<skill-dir>` to this skill directory. The wrapper uses bun to run the pinned npm release and preserves exit codes. Install bun from https://bun.sh. If Chrome is missing, run `uv run --script <skill-dir>/scripts/cli.py install` once. Use this install command instead of upstream's global npm installation advice; never install a global package for this skill.
+Set `<skill-dir>` to this skill directory. The wrapper uses bun to run the pinned npm release and preserves exit codes. Install bun from https://bun.sh. Never install a global package for this skill, although upstream advises it.
 
-On NixOS, downloaded Chrome may lack system libraries. Use Nix-packaged Chromium with `--executable-path <path-to-chromium>` or `AGENT_BROWSER_EXECUTABLE_PATH`; resolve it from the active Nix environment with `command -v chromium`. The browser must remain available to the session daemon. Check its version and update the Nix input when necessary.
+Let `open` choose the browser. It uses `executablePath` from `~/.agent-browser/config.json` when the machine configures one, then a Chrome it downloaded, then an installed browser.
+
+- **Chrome is missing and nothing is configured:** run `uv run --script <skill-dir>/scripts/cli.py install` once. NEVER do this on NixOS, where the downloaded Chrome lacks system libraries.
+- **NixOS without a configured browser, or `open` fails on a missing shared library:** the machine configuration should provide a browser, so tell the user. To continue in the meantime, run `nix build --no-link --print-out-paths nixpkgs#chromium`, then `agent-browser --executable-path <printed-path>/bin/chromium open <url>`. NEVER save a Nix store path in a file, because it changes with every update.
+- **A configured browser fails to start:** report the error. Do not edit the config file, which the machine configuration may own, or install another browser over it.
+- **`doctor` reports a Chrome failure:** its launch test ignores `executablePath` from the config file. A real `open` is the test.
 
 Examples use `agent-browser ...` as shorthand for `uv run --script <skill-dir>/scripts/cli.py ...`. Always use the canonical command. Examples omit `--session <name>` for brevity; add it to every browser command.
 
