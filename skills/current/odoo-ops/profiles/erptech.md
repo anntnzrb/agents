@@ -71,7 +71,8 @@ uv run --script <skill-dir>/scripts/cli.py --profile <perfil> db-query --db <wor
 2. Test regresión en `<modulo>/tests/` que FALLE primero. `tests/__init__.py` debe importar el archivo; corre el CLI desde la raíz o el mount falla y da falso `0-tests OK`. Filtro con `--tags`: "Flags that trip agents" en `SKILL.md`.
 3. Corrección mínima.
 4. `$CLI fmt <modulo> --check && $CLI lint <modulo> && $CLI test <workflow>`: todo verde o tarea NO completa. Si cambias JavaScript bajo `static/src/`, ejecuta también `$CLI lint-js <modulo> --changed`.
-5. Docstrings en español PEP 257. ORM: `search_fetch` completo (no N+1), `_read_group` con dot-notation, `create` con `@api.model_create_multi`.
+5. Cierre de un cambio de comportamiento, en este orden: revisión independiente del diff si el entorno permite delegarla, correcciones que hayas comprobado, `work` recreada desde la semilla y `$CLI test <workflow>` completo. Lanza la suite cuando el código ya no vaya a cambiar: una suite anterior a la última corrección no cuenta.
+6. Docstrings en español PEP 257. ORM: `search_fetch` completo (no N+1), `_read_group` con dot-notation, `create` con `@api.model_create_multi`.
 
 ## 5A. Verificación visual y entrega de cambios de interfaz
 
