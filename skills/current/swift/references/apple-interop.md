@@ -6,7 +6,7 @@ Swift does not warn when an imported C function's result is ignored. Pass every 
 ```swift
 struct AccessibilityError: Error { let code: AXError }
 
-func check(_ code: AXError) throws(AccessibilityError) {
+func check(_ code: AXError) throws {
     guard code == .success else { throw AccessibilityError(code: code) }
 }
 ```
@@ -20,10 +20,14 @@ Wrap each C function once and call the wrapper elsewhere.
 - Prefer `Span` to `UnsafeBufferPointer`.
 - C calls back through a function that captures nothing. Pass the object as `Unmanaged.passUnretained(object).toOpaque()`, and read it back with `takeUnretainedValue()`. Keep a strong reference until the callback is unregistered.
 
+## Dispatch sources
+- Close a file descriptor only in or after the cancel handler of every `DispatchSource` that watches it. `cancel()` is asynchronous. Closing right after it usually works, and sometimes crashes the program.
+- Resume a suspended source, or its cancel handler never runs.
+
 ## Core Foundation
 - Swift manages objects from annotated APIs. Do not call `CFRelease` for them.
 - Convert an `Unmanaged<T>` at once. Use `takeRetainedValue()` for a function with "Create" or "Copy" in its name, and `takeUnretainedValue()` for "Get". Check the header, because some APIs break the rule.
-- `as?` to a Core Foundation type always succeeds, and the compiler rejects it. Compare `CFGetTypeID(value)` with the type's ID, then use `as!`.
+- `as?` to a Core Foundation type always succeeds, and the compiler rejects it. Compare `CFGetTypeID(value)` with the type's ID, then use `as!` below a `// swift-format-ignore: NeverForceUnwrap` comment.
 
 ## Accessibility
 - Swift 6 rejects the global `kAXTrustedCheckOptionPrompt` because it is mutable. Use the string `"AXTrustedCheckOptionPrompt"`.
