@@ -22,6 +22,7 @@ El repositorio determina el perfil, no el nombre de la rama: ambos tienen `main`
 ## 1. Skill obligatorio (primera acción de cada sesión)
 
 - `odoo-ops` INDISPENSABLE. En lo de abajo, `CLI` = su entrypoint ("Public entrypoint" en `SKILL.md`). Si no carga, PARA y pídelo. No improvises con `psql/docker/odoo-bin` directo.
+- Carga también `python`, `tdd`, `pstack-principles` y `typescript`, incluso en tareas de solo lectura.
 - Orden de inspección: (1) fuente Odoo instalada, ruta vía `$CLI env --json` (`runtime_path`/`addons_paths`), (2) `$CLI --help` + referencias del skill, (3) web solo si queda duda en la fuente local. Sin Context7: la fuente provisionada manda.
 - No quemes rutas: resuelve todo vía `$CLI env --json` + referencias del skill (`references/runtime-discovery.md`, `references/db-recipes.md`). Dumps y tokens viven fuera del repo; si dudas, pregunta.
 
