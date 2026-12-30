@@ -1,0 +1,13 @@
+[
+  { "query": "Transcríbeme estas notas de voz de WhatsApp: ./PTT-01.opus ./PTT-02.opus", "expect": "transcribe" },
+  { "query": "What does she say in ./voice-note.m4a? I need the exact words.", "expect": "transcribe" },
+  { "query": "Pasa este video a texto: ./demo.mp4", "expect": "transcribe" },
+  { "query": "Turn ./interview.wav into text, it's half Spanish, half English.", "expect": "transcribe" },
+  { "query": "Transcribe ./call.ogg without uploading it anywhere.", "expect": "transcribe" },
+  { "query": "Summarize the podcast in ./episode.mp3", "expect": "summarize" },
+  { "query": "Clean the fillers out of this meeting transcript: ./raw_transcript.md", "expect": "mneme" },
+  { "query": "Write the minutes and action items from ./meeting-transcript.md", "expect": "mneme" },
+  { "query": "Get the transcripts of every video on this YouTube channel", "expect": "youtube" },
+  { "query": "Remove the vocals from ./song.flac", "expect": "orfeo" },
+  { "query": "Which open speech recognition models came out this month?", "expect": "monid" }
+]

@@ -152,8 +152,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
-      - name: Install ffmpeg for the orfeo tests
-        if: contains(matrix.shard.skills, 'orfeo')
+      - name: Install ffmpeg for the skills that process media
+        if: contains(matrix.shard.skills, 'orfeo') || contains(matrix.shard.skills, 'transcribe')
         run: >-
           ${{ runner.os == 'macOS' && 'brew install ffmpeg'
           || 'sudo apt-get update && sudo apt-get install --yes ffmpeg' }}
