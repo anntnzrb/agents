@@ -9,7 +9,7 @@ Perfiles del CLI (runtime, base y módulos por workflow; workflow por defecto `c
 | `erptech19` (por defecto) | Repositorio de Odoo 19, en todas sus ramas |
 | `erptech17` | Repositorio de Odoo 17: `main`, `dev` y hotfixes. Pasa siempre `--profile erptech17` |
 
-El repositorio determina el perfil, no el nombre de la rama: ambos tienen `main` y `dev`. Usa el que indique el `AGENTS.md` del repositorio y pásalo en cada comando local (`--profile`). `rpc` no lleva perfil: el destino y las credenciales se resuelven con la configuración de conexión, independientemente de la rama. Cada perfil tiene su propio pod, puertos y bases: nunca apliques código de una versión sobre el runtime de la otra.
+El repositorio determina el perfil, no el nombre de la rama: ambos tienen `main` y `dev`. Pásalo en cada comando local (`--profile`). `rpc` no lleva perfil: el destino y las credenciales se resuelven con la configuración de conexión, independientemente de la rama. Cada perfil tiene su propio pod, puertos y bases: nunca apliques código de una versión sobre el runtime de la otra.
 
 ## 0. Contexto en 30s
 
