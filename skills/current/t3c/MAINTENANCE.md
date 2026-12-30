@@ -38,10 +38,10 @@ The user settled these. A refresh MUST NOT silently reverse them. If evidence ar
 - There are three roles: implementer, reviewer, and scout. The scout does both recon and gate runs, because a separate runner role only added a routing decision.
 - Every role runs on the `opencode` driver. The scout needs its background execution: `execute` accepts `background: true` and reports completion.
 - The reviewer uses a different model family from the implementer.
-- No role uses `max` effort. A fallback may. SWE-2.1 at `low` is too weak for the scout.
+- The implementer and the scout run at `max` effort. SWE-2.1 at `low` is too weak for the scout.
 - Only the scout may run an Anthropic model. Luna, Sonnet, and Sol at low effort are excluded from every role.
 - Model-specific limits live only in the `limits` tables of `roles.toml`, so that swapping a role's model needs no change to `SKILL.md`. Never name a model in `SKILL.md`.
-- A rate limit moves the child to the fallback immediately, without waiting for the reset. The fallback spends quota that the free model leaves unused, never quota reserved for other roles.
+- A rate limit moves the child to the fallback immediately, without waiting for the reset. The fallback never spends quota reserved for other roles.
 - The switch happens inside the child thread. A new child would lose the conversation and repeat finished work.
 - A failed implementation never goes back to a delegate, because repeated attempts cost more than the orchestrator taking over.
 - The scout never edits. The orchestrator makes prose and mechanical edits itself.
