@@ -1,12 +1,29 @@
 # Safety Model
 
-The `odoo-ops` skill is the single interface between user, model, and Odoo. All interactions MUST proceed through `uv run --script <skill-dir>/scripts/cli.py` via shell. Agents MUST NOT write their own HTTP, XML-RPC, or JSON-RPC clients, import transport libraries, use `urllib`, `requests`, or `curl` against Odoo endpoints, or rely on harness-specific execution kernels (such as notebook or eval tools). If the CLI lacks a required operation, stop and report the capability gap.
+## Section index
+
+- [Local Replica: Free Iteration](#local-replica-free-iteration)
+- [Production: Read-Only by Default](#production-read-only-by-default)
+- [Production Writes: Plan and Apply Workflow](#production-writes-plan-and-apply-workflow)
+- [Hard Deny-List on Production](#hard-deny-list-on-production)
+- [Read-Only Caveats](#read-only-caveats)
+
+The `odoo-ops` skill is the single interface between user, model, and production Odoo. All production interactions MUST proceed through `uv run --script <skill-dir>/scripts/cli.py` via shell. Agents MUST NOT write their own HTTP, XML-RPC, or JSON-RPC clients, import transport libraries, use `urllib`, `requests`, or `curl` against production endpoints, or rely on harness-specific execution kernels (such as notebook or eval tools). If the CLI lacks a required operation, stop and report the capability gap.
 
 Explore first: before designing code modifications, planning production interventions, or explaining system mechanics, inspect the provisioned Odoo source tree (resolved via `env --json`: `runtime_path` and `addons_paths`) and extend native primitives. Never invent arbitrary modules or non-existent APIs. Prefer native business mechanisms (such as `activity_schedule` paired with `action_feedback`) over custom state tracking.
 
 ## Local Replica: Free Iteration
 
-The disposable local replica (`<prodDB>_work_<YYYYMMDD>`) is the default workspace. Use it for development, testing, schema experiments, and repairs:
+The disposable local replica (`<prodDB>_work_<YYYYMMDD>`) is the default workspace. Use it for development, testing, schema experiments, and repairs. No action on it needs approval, and custom scripts, HTTP or RPC calls, and browser sessions are allowed when they fit better than the CLI.
+
+These limits remain, because a new clone cannot undo a breach:
+
+- **Target:** a custom script names `127.0.0.1` and the work database explicitly. It never reads the `ODOO_RPC_*` settings, which can point to production.
+- **Outbound traffic:** before a server start or a flow that can send email, WhatsApp messages, or webhooks, confirm that the replica cannot reach the outside. Neutralization alone does not prove it.
+- **Data:** a replica holds real personal data. [Data privacy](#data-privacy-and-secret-handling) applies to it too.
+- **Seed:** never write to it, because it is the way back.
+
+Working with replicas:
 
 - Work replicas allow ORM operations and module upgrades. SQL writes require `db-query --unsafe`.
 - If a work replica breaks or contains corrupt test data, drop it and recreate a clean copy from the seed using `db-clone`.

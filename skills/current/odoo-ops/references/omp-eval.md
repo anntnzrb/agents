@@ -16,7 +16,7 @@ Read only when using this skill through Oh My Pi (OMP). This companion does not 
 
 OMP Eval is a persistent Python workspace for local data analysis, joins, and aggregations. It is not an alternative transport to Odoo.
 
-Agents MUST NOT write custom HTTP, XML-RPC, or JSON-RPC clients, import the skill's Python modules or transports into notebook or eval kernels, or make network calls to Odoo from within Eval. All data acquisition and all mutations MUST go through the CLI via shell (`odoo-ops rpc ...`). If the CLI lacks a required operation, stop and report the capability gap.
+For production, agents MUST NOT write custom HTTP, XML-RPC, or JSON-RPC clients, import the skill's Python modules or transports into notebook or eval kernels, or make network calls to Odoo from within Eval. All production data acquisition and mutations MUST go through the CLI via shell (`odoo-ops rpc ...`). If the CLI lacks a required operation, stop and report the capability gap. Local work replicas follow [their own limits](safety-model.md#local-replica-free-iteration).
 
 Production reads through the CLI need no per-read approval. Production writes strictly require the dry-run plan, user review, and `apply <plan-id>` workflow executed through the CLI.
 

@@ -36,9 +36,10 @@ After creating or editing module JavaScript under `static/src/`, you MUST run th
 
 ## Safety boundary
 
-- The skill CLI is the single interface between user, model, and Odoo. Execute all commands via `uv run --script <skill-dir>/scripts/cli.py` in shell. Agents MUST NOT write custom HTTP, XML-RPC, or JSON-RPC scripts, import skill transports or Python modules into notebooks or eval kernels, or use `curl`/`requests`/`urllib`. Stop and report any missing CLI capability.
+- Production: the skill CLI is the only interface. Execute all commands via `uv run --script <skill-dir>/scripts/cli.py` in shell. Against production, agents MUST NOT write custom HTTP, XML-RPC, or JSON-RPC scripts, import skill transports or Python modules into notebooks or eval kernels, or use `curl`/`requests`/`urllib`. Stop and report any missing CLI capability.
+- Local work replicas: work freely and without approval, also with your own scripts, HTTP or RPC calls, SQL, and browser sessions. A broken replica is recreated from the seed. The [limits that remain](references/safety-model.md#local-replica-free-iteration) cover what a new clone cannot undo.
 - Explore first: inspect provisioned source (`env --json`: `runtime_path`, `addons_paths`) and extend native primitives before designing changes or interventions. Never invent modules or APIs.
-- Use work replicas for local reads and writes. `db-query` defaults to read-only SQL and requires `--unsafe` for writes. Keep seed replicas untouched between restores. Rebuild broken replicas with `db-clone`.
+- `db-query` defaults to read-only SQL and requires `--unsafe` for writes. Keep seed replicas untouched between restores. Rebuild broken replicas with `db-clone`.
 - Production reads: no per-read approval required. Pass `--allow-rpc` on every invocation after `rpc`, before or after the operation. See the [RPC connection settings](references/safety-model.md#production-read-only-by-default).
 - Production writes: plan and apply workflow. An allowed mutation without `--write` creates a dry-run plan on production or loopback. On production, use `--write` with `apply` only. On loopback, `--write` also enables direct mutations.
   1. Rehearse logic on local replica (validate behavior, not IDs).
@@ -56,9 +57,9 @@ After creating or editing module JavaScript under `static/src/`, you MUST run th
 
 When an orchestrator splits work across delegated agents:
 
-- Delegated agents MUST NOT use JSON-RPC or touch production in any way, reads included.
+- Delegated agents MUST NOT touch production in any way, reads and JSON-RPC included.
 - Delegated agents may use their assigned local replicas, tests, local shell, and local queries. The orchestrator clones and drops their replicas.
-- The orchestrator owns every production interaction and every JSON-RPC call. It requests user approval and hands delegated agents the data they need.
+- The orchestrator owns every production interaction, including its JSON-RPC calls. It requests user approval and hands delegated agents the data they need.
 
 ## Public entrypoint
 

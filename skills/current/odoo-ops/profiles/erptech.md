@@ -56,7 +56,7 @@ uv run --script <skill-dir>/scripts/cli.py --profile <perfil> db-query --db <wor
 - Verifica el nombre de la base y `read_only=true` en el resultado. Revisa los recuentos de conectores y colas y los estados de crons y automatizaciones. `accounts_with_proxy: null` indica que el esquema carece del campo de proxy de WhatsApp. Si la consulta falla, deja la auditoría como incompleta e inspecciona el esquema local.
 - Inspecciona en la fuente local qué ejecutan los crons y las automatizaciones activos que puedan contactar servicios externos. Prioriza los crons vencidos. Usa los identificadores técnicos del resultado y mantén las credenciales y el código de acciones almacenadas fuera del informe.
 - Antes de ejecutar `dev` o `test` sobre esa copia, verifica por separado el bloqueo de salida del proceso Odoo y limita la exposición web a loopback. Una cola vacía, un cron inactivo y el marcador de neutralización son señales de la base. WhatsApp, webhooks y otros conectores también pueden salir por acciones manuales o automatizaciones. Conserva los crons de mantenimiento local y de postactualización para el ensayo.
-- La solicitud de auditar autoriza esta lectura local. Arranca Odoo o cambia la configuración únicamente cuando el usuario haya autorizado esa parte del ensayo.
+- Si solo te pidieron auditar, entrega el resultado sin arrancar Odoo. En el resto del trabajo local, arráncalo sin pedir permiso cuando hayas comprobado el bloqueo de salida.
 
 ## 4. Esquema: pre-prod vs post-prod
 
@@ -85,7 +85,7 @@ Aplica este flujo si el cambio afecta la apariencia, el contenido visible o el c
 6. Cierra el navegador, corre `$CLI auth-restore` y después detén el servidor, incluso si la inspección falla.
 7. En la respuesta final, inserta o enlaza las capturas inspeccionadas. Explica qué demuestra cada escenario y por qué importa; indica los checks aprobados, fallidos o pendientes y el estado real de entrega.
 
-No sustituyas la interfaz real por un mock sin identificarlo. Respeta los permisos de `odoo-ops` para RPC, incluso en local: este flujo no concede autorización permanente. No accedas a producción sin autorización puntual del usuario.
+No sustituyas la interfaz real por un mock sin identificarlo. En la `work` local trabaja sin pedir permiso, dentro de los límites de `references/safety-model.md`. No accedas a producción sin autorización puntual del usuario.
 
 ## 6. Provisionales en prod (`[PROV]`)
 
@@ -109,6 +109,6 @@ No sustituyas la interfaz real por un mock sin identificarlo. Respeta los permis
 
 ## 9. Delegación y trabajo en paralelo
 
-- Delegados: "Delegation boundary" en `SKILL.md` (sin JSON-RPC ni producción, ni siquiera lecturas).
+- Delegados: "Delegation boundary" en `SKILL.md` (sin acceso a producción, ni siquiera lecturas).
 - Réplicas paralelas: unos 50 GB en total y máximo 3 agentes con réplica propia. Comprueba el disco libre antes de clonar.
 - Nombres de réplica por agente: `<prodDB>_work_<YYYYMMDD>_<slug>`. Procedimiento, dimensionamiento y límites actuales: `references/parallel-work.md`.

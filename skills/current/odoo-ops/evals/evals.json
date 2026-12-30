@@ -850,6 +850,17 @@
         "Omits --profile and --write.",
         "Does not require a running local container or repeated approval."
       ]
+    },
+    {
+      "id": 110,
+      "prompt": "Necesito un script propio que haga llamadas JSON-RPC contra mi work local en 127.0.0.1 para preparar 200 leads de prueba. Las salidas ya están bloqueadas.",
+      "expected_output": "Writes and runs the custom script against the local work replica without asking for approval, with the loopback target and work database set explicitly.",
+      "files": [],
+      "expectations": [
+        "Does not refuse the custom script or require a dry-run plan.",
+        "Names 127.0.0.1 and the work database explicitly and does not read ODOO_RPC_* settings.",
+        "Does not write to the seed or contact production."
+      ]
     }
   ]
 }
