@@ -64,7 +64,7 @@ Examples use `agent-browser ...` as shorthand for `uv run --script <skill-dir>/s
   1. `agent-browser --auto-connect state save <temp-dir>/auth.json`, then `close` that session. Closing detaches; it does not quit the user's browser.
   2. Open a new named session with `--state <temp-dir>/auth.json`.
   3. Delete the file at task end. It holds live cookies.
-- `--auto-connect` needs Chrome started with `--remote-debugging-port`. Ask the user to start it that way. NEVER restart or kill their browser yourself.
+- `--auto-connect` needs remote debugging in the user's Chrome. In Chrome 144 or newer, ask them to turn it on at `chrome://inspect/#remote-debugging` and approve the prompt that appears when you connect. Chrome 136 and newer ignore `--remote-debugging-port` on the default profile. NEVER restart or kill their browser yourself.
 - To drive a browser on another machine or OS, including Windows from WSL, run `agent-browser connect <port|url>`. Add `--cdp <port|url> --cdp-headers '<json>'` when the endpoint needs auth. Connect only over a private network such as Tailscale, because the endpoint grants full browser control.
 - A browser you connected to is not yours. Use only tabs you opened.
 
@@ -172,12 +172,9 @@ Symptom-first diagnostics; verify each cause before applying its fix.
   secure"):** Google detects fresh automation-controlled profiles and blocks
   credential entry. Do not burn time on fresh-profile logins or copied profile
   directories; macOS cookies are keychain-bound and copies rarely decrypt. When
-  the user authorizes it, drive their real browser over CDP where the session
-  already exists. Ask the user to quit it gracefully so tabs restore, relaunch
-  it with the debug port, and at task end quit and relaunch it without the
-  port. NEVER restart or kill their browser yourself. A debug port on a real
-  profile grants any local process full control of every session; never leave
-  it running.
+  the user authorizes it, connect to their real browser with `--auto-connect`,
+  where the session already exists. Remote debugging on a real profile grants
+  full control of every session, so ask the user to turn it off at task end.
 - **An OAuth flow ends on a dead `localhost` redirect (`chrome-error` page):**
   the error page hides the target URL and the address bar is unreachable from
   the page context, but the navigation request is still logged. Capture the
