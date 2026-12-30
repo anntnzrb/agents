@@ -84,6 +84,20 @@ def test_unknown_profile_fails_and_lists_profiles() -> None:
     assert "erptech91" in str(excinfo.value)
 
 
+def test_addons_come_from_the_current_checkout(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Another checkout under the home directory never replaces the current one."""
+    home = tmp_path / "home"
+    (home / "repos/etech/odoo/addons").mkdir(parents=True)
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("ODOO_ADDONS_PATH", raising=False)
+    monkeypatch.chdir(checkout)
+    assert odooctl._resolve_addons() == checkout
+
+
 def test_web_server_is_published_on_loopback_by_default() -> None:
     env = {k: v for k, v in os.environ.items() if k != "ODOO_HTTP_BIND"}
     result = subprocess.run(

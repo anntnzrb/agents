@@ -574,14 +574,8 @@ def _resolve_addons() -> Path:
         p = Path(env_addons).resolve()
         if p.is_dir():
             return p
-    for candidate in (
-        Path.home() / "repos/etech/odoo/addons",
-        Path.cwd() / "addons",
-        Path.cwd(),
-    ):
-        if candidate.is_dir():
-            return candidate
-    return Path.cwd()
+    nested = Path.cwd() / "addons"
+    return nested if nested.is_dir() else Path.cwd()
 
 
 def _resolve_source_addons(runtime: Path) -> list[Path]:
