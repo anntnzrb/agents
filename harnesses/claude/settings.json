@@ -22,7 +22,6 @@
       "effortLevel": "medium"
     }
   },
-  "subagentPromptCacheTtl": "1h",
   "theme": "dark",
   "permissions": {
     "defaultMode": "bypassPermissions"
