@@ -619,7 +619,7 @@ def _discover_all_modules(addons_dir: Path) -> dict[str, dict[str, object]]:
                 "summary": manifest.get("summary", ""),
                 "author": manifest.get("author", ""),
                 "depends": manifest.get("depends", []),
-                "version": manifest.get("version", "17.0.1.0.0"),
+                "version": manifest.get("version", f"{RUNTIME.odoo_version}.0.1.0.0"),
                 "installable": manifest.get("installable", True),
                 "application": manifest.get("application", False),
                 "auto_install": manifest.get("auto_install", False),
