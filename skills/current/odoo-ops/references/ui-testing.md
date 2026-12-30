@@ -24,6 +24,22 @@ At the end, also after a failure, close the browser session. Run `auth-restore` 
 - **Catch notifications early.** Most close after 4 seconds. Use `wait --text "<message>"` right after the action.
 - **Confirm stored values when the screen is not enough.** Use a read-only `db-query` for computed, hidden, or related values.
 
+## Cover other browsers
+
+`agent-browser` covers Chrome and Firefox. For WebKit, simulated phones, or real mouse and keyboard input, run Playwright from its official container image, so that the host needs no browsers. Use a versioned `mcr.microsoft.com/playwright/python` tag and install the matching `playwright` package in it.
+
+- Run the container with `--init`, because a browser under `xvfb-run` can hang without it, and with `--pod <pod>`, so that `127.0.0.1` reaches Odoo. Mount the script and a folder for screenshots.
+- For phones, use Playwright's device descriptors, such as `iPhone 14` on WebKit and `Pixel 7` on Chromium. Check that the page has no horizontal overflow, and use taps and long presses.
+- Synthetic events and headless mode give false failures for clipboard, native lists, and native calendars. Before you report one as a bug, repeat it with real input: copy [real-input.py.txt](../assets/real-input.py.txt) to `<temp-dir>/real_input.py`, replace its `flow`, and run it with a window manager in a virtual screen:
+
+```text
+podman run --rm --init --pod <pod> -v <temp-dir>:/work:ro -v <shots-dir>:/shots <image> xvfb-run -a -s "-screen 0 1400x1000x24" bash -c "openbox & sleep 1; python3 /work/real_input.py <url> <engine>"
+```
+
+- Build `<image>` from the Playwright image plus the packages `xdotool`, `openbox`, `imagemagick`, and `xvfb`. Remove it when you finish.
+- State the limits in the report: WebKit on Linux is not Safari, and a simulated phone is not a physical one.
+- Finish browser runs before you edit Python files. A running `dev` server reloads on each edit and breaks the flow.
+
 ## Keep the flow
 
 Turn a flow worth repeating into an Odoo tour started from an `HttpCase`. See [Testing](gotchas.md#testing) for its tags and for browser tests that are skipped without a failure. For server logic without interface behavior, a `TransactionCase` is enough.

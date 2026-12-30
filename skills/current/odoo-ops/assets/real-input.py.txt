@@ -1,0 +1,98 @@
+"""Drive a page with real mouse and keyboard events in a windowed browser.
+
+Copy to `<temp-dir>/real_input.py`, replace `flow`, and run it as described in
+`references/ui-testing.md`. Arguments: URL, then `chromium`, `firefox`, or `webkit`.
+"""
+
+import subprocess
+import sys
+import time
+
+from playwright.sync_api import Locator, Page, sync_playwright
+
+SHOTS = "/shots"
+
+
+def xdo(*args: object) -> None:
+    """Send one real input event and let the page react."""
+    subprocess.run(["xdotool", *map(str, args)], check=True)
+    time.sleep(0.35)
+
+
+def shot(name: str) -> None:
+    """Capture the whole screen, including native lists and calendars."""
+    subprocess.run(["import", "-window", "root", f"{SHOTS}/{name}.png"], check=True)
+
+
+class RealInput:
+    """Map page elements to screen positions and act on them."""
+
+    def __init__(self, page: Page) -> None:
+        self.page = page
+        # `window.screenX` is wrong in WebKit, so measure the offset with the pointer.
+        page.evaluate(
+            "() => addEventListener('mousemove', e => { window.__pos = [e.clientX, e.clientY] }, true)"
+        )
+        xdo("mousemove", 500, 500)
+        xdo("mousemove", 520, 520)
+        x, y = page.evaluate("() => window.__pos")
+        self.dx, self.dy = 520 - x, 520 - y
+
+    def click(self, target: Locator, *, times: int = 1, below: int = 0) -> None:
+        """Click the center of a visible element, or `below` pixels under it."""
+        target.scroll_into_view_if_needed()
+        box = target.bounding_box()
+        if box is None:
+            raise RuntimeError("the element is not visible")
+        x = box["x"] + box["width"] / 2 + self.dx
+        y = box["y"] + box["height"] / 2 + self.dy + below
+        xdo("mousemove", int(x), int(y))
+        xdo("click", "--repeat", times, "--delay", 120, 1)
+
+    def key(self, *keys: str) -> None:
+        for key in keys:
+            xdo("key", key)
+
+    def write(self, text: str) -> None:
+        xdo("type", "--delay", 60, text)
+
+    def copy(self, text: str) -> None:
+        """Put text in the clipboard as a user would, through a temporary field."""
+        self.page.evaluate(
+            """text => {
+                const area = document.createElement('textarea');
+                area.id = 'clip-source';
+                area.value = text;
+                area.style.cssText = 'position:fixed;top:0;left:0;z-index:99999';
+                document.body.append(area);
+            }""",
+            text,
+        )
+        source = self.page.locator("#clip-source")
+        self.click(source)
+        self.key("ctrl+a", "ctrl+c")
+        source.evaluate("node => node.remove()")
+
+
+def flow(page: Page, real: RealInput, engine: str) -> None:
+    """Replace this example: paste into the first visible text field."""
+    field = page.locator("input:visible").first
+    real.copy("Demo")
+    real.click(field)
+    real.key("ctrl+v")
+    shot(f"{engine}_paste")
+    print("OK" if field.input_value() == "Demo" else "FAIL", engine, "paste")
+
+
+def main() -> None:
+    url, engine = sys.argv[1:3]
+    with sync_playwright() as playwright:
+        browser = getattr(playwright, engine).launch(headless=False)
+        page = browser.new_page(viewport={"width": 1200, "height": 850})
+        page.on("pageerror", lambda error: print("PAGE ERROR", error))
+        page.goto(url)
+        flow(page, RealInput(page), engine)
+        browser.close()
+
+
+main()
