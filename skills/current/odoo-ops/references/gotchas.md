@@ -88,6 +88,7 @@ except Exception:
 - Test files omitted from `tests/__init__.py` are never discovered or executed by Odoo test runners.
 - Test classes default to tags `standard` and `at_install` (`odoo/tests/common.py`, `MetaCase`). `HttpCase` and tour tests need `@tagged("post_install", "-at_install")` so every module is loaded first.
 - Tests that call `browser_js` or `start_tour` run inside the test container and need Chrome and the Python package `websocket-client` there. If either is missing, Odoo skips the test, the `test` command still exits 0, and `RESULT` does not show the skip. Search the test output for `skipped`. A skipped browser test is not a pass: report it as not run, with the reason from the log.
+- On Odoo 19, a test can fail only on a freshly cloned database when it creates the first `res.partner` inside a savepoint and then rolls back. Odoo creates the partner's `properties.base.definition` record on first use and caches its ID with `ormcache` (`base/models/properties_base_definition.py`, `_get_definition_id_for_property_field`). The rollback deletes the record but not the cached ID, so the next create raises `MissingError`. Create one partner before the savepoint.
 - `odoo.tests.common.Form` is deprecated since 17.0; import `Form` from `odoo.tests`.
 - A database neutralization banner in the test environment alters DOM layout and can break positional selectors in the first executed test.
 - `sessionStorage` state is not cleared between individual QUnit tests, which can reorder test expectations or leak mock state.
