@@ -3,9 +3,11 @@
 import argparse
 import configparser
 import dataclasses
+import os
 import shutil
 import socket
 import subprocess
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 from typing import cast
@@ -80,6 +82,19 @@ def test_unknown_profile_fails_and_lists_profiles() -> None:
     with pytest.raises(odooctl.CliError, match="erptech17") as excinfo:
         odooctl._apply_runtime_profile("erptech91")
     assert "erptech91" in str(excinfo.value)
+
+
+def test_web_server_is_published_on_loopback_by_default() -> None:
+    env = {k: v for k, v in os.environ.items() if k != "ODOO_HTTP_BIND"}
+    result = subprocess.run(
+        [sys.executable, "-c", "import odooctl; print(odooctl.DEFAULT_HTTP_BIND)"],
+        cwd=odooctl.SCRIPT_DIR,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.strip() == "127.0.0.1"
 
 
 def test_every_profile_names_an_existing_rules_file() -> None:

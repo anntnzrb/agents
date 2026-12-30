@@ -4,9 +4,9 @@ Read before local development or database operations. Discovery identifies paths
 
 ## Local Paths
 
-- Profile: `--profile` selects `profiles/<profile>.json`, which declares `odoo_version` and a `runtime` object (path, image, pod, containers, ports, test container prefix). Each profile runs its own pod, so two Odoo versions can run side by side. `ODOO_HTTP_PORT`, `ODOO_TEST_HTTP_PORT`, and `POSTGRES_PORT` override the profile ports.
+- Profile: `--profile` selects `profiles/<profile>.json`, which declares `odoo_version` and a `runtime` object (path, image, pod, containers, ports, test container prefix). Each profile runs its own pod, so two Odoo versions can run side by side. `ODOO_HTTP_PORT`, `ODOO_TEST_HTTP_PORT`, and `POSTGRES_PORT` override the profile ports. The web port is published on `127.0.0.1`; set `ODOO_HTTP_BIND` before the pod is created to publish it on another address.
 - Runtime: existing `ODOO_RUNTIME_PATH`, then the profile `runtime.path`, then `/opt/odoo<version>`, then `~/.local/share/odoo<version>`.
-- Custom addons: existing `ODOO_ADDONS_PATH`, then `~/repos/etech/odoo/addons`, then `./addons`, then the current working directory. Run the CLI from the repository root.
+- Custom addons: existing `ODOO_ADDONS_PATH`, then `./addons`, then the current working directory. Run the CLI from the repository root.
 - Config: `<runtime>/config/odoo.conf`.
 - Source addons: matching directories under `<runtime>/source` (resolved via `addons_paths`).
 

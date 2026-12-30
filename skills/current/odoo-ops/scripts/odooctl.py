@@ -92,7 +92,7 @@ JS_PACKAGES = (
     "prettier@2.8.8",
 )
 
-DEFAULT_HTTP_BIND = os.environ.get("ODOO_HTTP_BIND", "0.0.0.0")  # noqa: S104 - user-configurable pod bind
+DEFAULT_HTTP_BIND = os.environ.get("ODOO_HTTP_BIND", "127.0.0.1")
 DEFAULT_DB_HOST = "127.0.0.1"
 DEFAULT_DB_USER = "odoo"
 DEFAULT_DB_PASS = "odoo"  # noqa: S105 - default dev password for local container
