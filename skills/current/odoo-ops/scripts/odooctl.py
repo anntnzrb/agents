@@ -856,9 +856,6 @@ def _load_workflow_profile(profile: str, workflow: str) -> WorkflowProfile:
 
     raw_mods = wf.get("modules")
     mods = [str(m) for m in raw_mods] if _is_obj_list(raw_mods) else []
-    for dep in ("admin_units", "contact_extension"):
-        if dep not in mods and (_resolve_addons() / dep).is_dir():
-            mods.append(dep)
 
     raw_tests = wf.get("test_modules")
     test_mods = [str(m) for m in raw_tests] if _is_obj_list(raw_tests) else mods
