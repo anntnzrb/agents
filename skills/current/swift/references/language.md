@@ -39,4 +39,4 @@ These follow the official API Design Guidelines:
 
 ## Output
 - Use `Logger` from `os` in apps. Text values are redacted unless marked `.public`. Mark only values that are not personal.
-- Use standard output for a command's result and standard error for messages.
+- Use standard output for a command's result and standard error for messages. Exit with a nonzero status when any part of the work failed, even if the rest succeeded.
