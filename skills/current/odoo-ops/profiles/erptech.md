@@ -6,23 +6,22 @@ Perfiles del CLI (runtime, base y módulos por workflow; workflow por defecto `c
 
 | Perfil | Uso |
 | --- | --- |
-| `erptech17` (por defecto) | Runtime local de Odoo 17 para `main`, `dev` y hotfixes |
-| `erptech19` | Migración a Odoo 19: solo en la rama de migración que indique su `AGENTS.md` |
+| `erptech19` (por defecto) | Repositorio de Odoo 19, en todas sus ramas |
+| `erptech17` | Repositorio de Odoo 17: `main`, `dev` y hotfixes. Pasa siempre `--profile erptech17` |
 
-Usa el perfil que indique el `AGENTS.md` del repo en la rama actual y pásalo en cada comando local (`--profile`). `rpc` no lleva perfil: el destino y las credenciales se resuelven con la configuración de conexión, independientemente de la rama. Cada perfil tiene su propio pod, puertos y bases: nunca apliques código de una versión sobre el runtime de la otra.
+El repositorio determina el perfil, no el nombre de la rama: ambos tienen `main` y `dev`. Usa el que indique el `AGENTS.md` del repositorio y pásalo en cada comando local (`--profile`). `rpc` no lleva perfil: el destino y las credenciales se resuelven con la configuración de conexión, independientemente de la rama. Cada perfil tiene su propio pod, puertos y bases: nunca apliques código de una versión sobre el runtime de la otra.
 
 ## 0. Contexto en 30s
 
 - Repo Odoo Enterprise+Community (versión según el perfil), addons propios: `crm_espol(crm)`, `b2b`, `whatsapp_utils`, `whatsapp_bot`, `budget`, `budget_hr`, ...
-- Trabaja desde la raíz del repo. `main` = prod en vivo. `dev` = integración. Todo cambio nuevo va a `dev` vía PR, nunca commit directo a `dev` ni a `main`.
+- Trabaja desde la raíz del repo. `dev` = integración. `main` = rama estable: en el repositorio de Odoo 17 es prod en vivo; en el de Odoo 19 será prod cuando se complete el cambio de versión. Hasta entonces, prod y las lecturas por RPC son Odoo 17. Todo cambio nuevo va a `dev` vía PR, nunca commit directo a `dev` ni a `main`.
 - Prod: DB viva según archivo de credenciales local (endpoint+DB+usuario+token, fuera del repo. Consulta las opciones de conexión en `references/safety-model.md`). No quemes dominio/usuario/DB en este archivo. Deploy semanal lo hace OTRO dev. Tus cambios locales van al próximo `-u`.
 - Dos fuentes de verdad: (1) código local en rama, (2) prod por JSON-RPC solo-lectura. Nombra siempre la base en cada verificación: `<work...>` local vs `<prodDB>` prod.
 - Artefactos del repo (commits, docstrings, docs, PRs, issues) en español. El idioma del chat lo fija la config global del usuario.
 
-## 1. Skills obligatorios (primera acción de cada sesión)
+## 1. Skill obligatorio (primera acción de cada sesión)
 
 - `odoo-ops` INDISPENSABLE. En lo de abajo, `CLI` = su entrypoint ("Public entrypoint" en `SKILL.md`). Si no carga, PARA y pídelo. No improvises con `psql/docker/odoo-bin` directo.
-- Además: `python`, `tdd`, `pstack-principles`, `typescript`. Se cargan todos antes de cualquier lectura o comando, incluso en tareas de solo lectura (si no, se saltan cuando la tarea parece trivial).
 - Orden de inspección: (1) fuente Odoo instalada, ruta vía `$CLI env --json` (`runtime_path`/`addons_paths`), (2) `$CLI --help` + referencias del skill, (3) web solo si queda duda en la fuente local. Sin Context7: la fuente provisionada manda.
 - No quemes rutas: resuelve todo vía `$CLI env --json` + referencias del skill (`references/runtime-discovery.md`, `references/db-recipes.md`). Dumps y tokens viven fuera del repo; si dudas, pregunta.
 

@@ -100,7 +100,7 @@ DEFAULT_ADMIN_DB = "postgres"
 # Postgres listens on this port inside the pod; RUNTIME.postgres_port is the host publish port.
 POD_POSTGRES_PORT = 5432
 
-DEFAULT_PROFILE = "erptech17"
+DEFAULT_PROFILE = "erptech19"
 DEFAULT_POSTGRES_IMAGE = "docker.io/library/postgres:15"
 # Seconds postgres gets to finish its shutdown checkpoint before SIGKILL.
 DB_STOP_TIMEOUT = 60
@@ -191,7 +191,7 @@ class WorkspaceContext:
 
 @dataclass(slots=True)
 class RuntimeConfig:
-    """Container runtime of the active profile; defaults describe the Odoo 17 stack.
+    """Container runtime of the active profile; defaults fill keys it omits.
 
     A profile JSON sets ``odoo_version`` and a ``runtime`` object with the same keys.
     The environment variables ``ODOO_HTTP_PORT``, ``ODOO_TEST_HTTP_PORT`` and

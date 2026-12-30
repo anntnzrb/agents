@@ -31,10 +31,17 @@ def no_port_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.usefixtures("no_port_env")
-def test_default_profile_keeps_current_odoo17_stack() -> None:
+def test_default_profile_is_the_odoo19_stack() -> None:
     odooctl._apply_runtime_profile(odooctl.DEFAULT_PROFILE)
+    assert odooctl.DEFAULT_PROFILE == "erptech19"
+    assert odooctl.RUNTIME.odoo_version == 19
+    assert odooctl.RUNTIME.pod == "odoo19-pod"
+
+
+@pytest.mark.usefixtures("no_port_env")
+def test_odoo17_profile_keeps_its_stack() -> None:
+    odooctl._apply_runtime_profile("erptech17")
     rt = odooctl.RUNTIME
-    assert odooctl.DEFAULT_PROFILE == "erptech17"
     assert rt.odoo_version == 17
     assert (rt.pod, rt.db_container, rt.web_container) == (
         "odoo-pod",

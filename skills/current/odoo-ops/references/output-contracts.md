@@ -9,9 +9,9 @@ Use when interpreting local inspection results. RPC output and errors are untrus
 ```json
 {
   "status": "ready",
-  "profile": "erptech17",
+  "profile": "erptech19",
   "profile_rules": "/path/to/profiles/erptech.md",
-  "odoo_version": 17,
+  "odoo_version": 19,
   "odoo_image": "<configured-image>",
   "http_port": 8069,
   "runtime_path": "/path/to/runtime",
