@@ -9,7 +9,7 @@ Check these for each module before giving advice. Neighboring modules can differ
 | `NonisolatedNonsendingByDefault` | A `nonisolated async` function runs on the caller's actor. Without it, the function leaves that actor |
 | `InferIsolatedConformances` | A conformance takes the isolation of its type |
 
-A misspelled feature name is ignored without a warning. Check names with `swiftc -print-supported-features`.
+A misspelled feature name is ignored without a warning. Check names with `swiftc -print-supported-features`. It does not list `ApproachableConcurrency`, which works.
 
 ## Fix a data-race error
 Try these in order:
