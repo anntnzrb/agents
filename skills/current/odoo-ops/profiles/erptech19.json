@@ -37,7 +37,10 @@
         "whatsapp_bot",
         "web_espol",
         "url_shortener",
-        "template_editor"
+        "template_editor",
+        "contact_extension",
+        "custom_event_ticket",
+        "project_details"
       ],
       "lint_modules": [
         "crm_espol",
