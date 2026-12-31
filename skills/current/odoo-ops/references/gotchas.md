@@ -88,6 +88,7 @@ except Exception:
 ## Testing
 
 - Test files omitted from `tests/__init__.py` are never discovered or executed by Odoo test runners.
+- `test <module>` passes only `-u`, which does not install a module. If the replica has it as `uninstalled`, the run ends with `RESULT tests=0` and exit 1. If its dependencies are already installed on the work replica, mark it with `db-query --unsafe "UPDATE ir_module_module SET state='to install' WHERE name='<module>' AND state='uninstalled'"` and run `test <module>` again: that run installs the module and executes its tests. Clone the replica from the seed afterwards to remove it.
 - To reproduce a bug without touching the checkout, export a commit with `git archive <ref> | tar x -C <temp-dir>/addons`, add the throwaway tests there, and run `test` with `ODOO_ADDONS_PATH=<temp-dir>/addons`. Repeat with an older commit to learn whether a change introduced the bug. Reset the work replica afterwards if the older code updated it.
 - Test classes default to tags `standard` and `at_install` (`odoo/tests/common.py`, `MetaCase`). `HttpCase` and tour tests need `@tagged("post_install", "-at_install")` so every module is loaded first.
 - Tests that call `browser_js` or `start_tour` run inside the test container and need Chrome and the Python package `websocket-client` there. If either is missing, Odoo skips the test, the `test` command still exits 0, and `RESULT` does not show the skip. Search the test output for `skipped`. A skipped browser test is not a pass: report it as not run, with the reason from the log.
