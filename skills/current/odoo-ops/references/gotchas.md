@@ -14,6 +14,7 @@ Technical facts, environment behaviors, and runtime quirks of Odoo, verified on 
 - `ir.actions.server` has no `active` field. Attempting to filter or write `['active', '=', ...]` on server actions raises a missing field error.
 - Default `copy()` duplicates field values without modification unless explicitly overridden in `default` or model logic. This can violate PostgreSQL `UNIQUE` constraints (e.g. unique codes or references).
 - `@api.onchange` methods execute only in web client form interactions. They never execute during RPC calls, controller executions, or background operations.
+- A script in `odoo shell`, which the `shell` command runs, commits without telling a running server to drop its caches: only `Registry.signal_changes` does that, and the shell never calls it (`odoo/cli/shell.py`; `odoo/service/model.py`, `retrying`). After a script changes groups, record rules, or other cached data, the server can keep answering with the old values. Restart it before you check the result.
 - `export_data` is not a pure read; see [Safety model](safety-model.md#read-only-caveats).
 - Import batches roll back entirely on any validation or constraint error.
 - `@api.constrains` methods run only when a create or write touches a field they declare (`odoo/models.py`, `_validate_fields`). Editing other fields of a record that already violates the rule does not re-check it.
