@@ -45,6 +45,12 @@ References that cite the 17 layout map to 19 as follows:
 
 Enterprise model changes: `account_budget` replaces `crossovered.budget`, `crossovered.budget.lines` and `account.budget.post` with `budget.analytic` and `budget.line`; `hr.contract` and the `hr.payslip.employees` wizard are gone (`hr.version`, `hr.payslip.run.generate_payslips`); `sign.request._generate_completed_document(password)` became `_generate_completed_documents()`.
 
+## Same code, different result
+
+These run without an error or a warning, so check them when you port code or explain a data change.
+
+- **A contact's address now reaches its company.** On 17, `res.partner._fields_sync` copies the address from the parent down to its contacts. On 19 it also writes a changed address of a `type="contact"` child to `parent_id`, which then copies it to every other `type="contact"` child, including the contacts of users (`addons/base/models/res_partner.py`, `_fields_sync`, `_children_sync`). The same step sends `_synced_commercial_fields` (`vat`) up. Any code that writes `street`, `city`, or another field in `ADDRESS_FIELDS` to a person with a company therefore changes the company. Children whose `type` is empty or not `contact` neither send nor receive the address.
+
 ## Deprecated: still works, emits `DeprecationWarning`
 
 | Odoo 17 code | Odoo 19 code | Evidence |
