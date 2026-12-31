@@ -45,6 +45,12 @@ El repositorio determina el perfil, no el nombre de la rama: ambos tienen `main`
 - Una réplica congela los datos al corte del dump. La fecha de exportación puede ser posterior al corte. Comprueba que las marcas y los estados de módulos de la `seed` correspondan al dump. Los módulos que soporte dejó pendientes se actualizan en la `work`. `database.uuid` no distingue la semilla.
 - Antes de arrancar una `work` con datos de producción, comprueba correo, crons y conectores externos. El marcador de neutralización por sí solo no prueba que todos estén desactivados.
 
+### Base vacía
+
+- Si la `work` no sirve para la prueba, por ejemplo porque su suscripción vencida bloquea la interfaz interna, usa un laboratorio según `references/disposable-lab.md`. Es la excepción a no usar `podman` ni `odoo` directamente.
+- `crm_espol` no se instala en una base vacía sin ayuda. Varios CSV de `crm_espol/data/` traen solo la columna `id`, y el código usa números fijos de etapa (22, 30 y 31). Comprueba si sigue así antes de preparar los catálogos: `head -1 crm_espol/data/*.csv`.
+- El catálogo que instala el módulo no incluye la etapa "Abono" ni "Beca al 100%". Créalas en el laboratorio si el flujo las usa.
+
 ### Auditoría de salidas en réplicas
 
 Al preparar o auditar una `work` de ERPTech restaurada desde datos reales, ejecuta esta consulta directamente, sin pedir confirmación. Hazlo antes del primer arranque y tras cada restauración o reclonado. Usa el perfil que corresponde al runtime (`erptech17` o `erptech19`) y la base exacta del ensayo.
