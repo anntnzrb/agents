@@ -48,7 +48,8 @@ El repositorio determina el perfil, no el nombre de la rama: ambos tienen `main`
 ### Base vacía
 
 - Si la `work` no sirve para la prueba, por ejemplo porque su suscripción vencida bloquea la interfaz interna, usa un laboratorio según `references/disposable-lab.md`. Es la excepción a no usar `podman` ni `odoo` directamente.
-- `crm_espol` no se instala en una base vacía sin ayuda. Varios CSV de `crm_espol/data/` traen solo la columna `id`, y el código usa números fijos de etapa (22, 30 y 31). Comprueba si sigue así antes de preparar los catálogos: `head -1 crm_espol/data/*.csv`.
+- `crm_espol` no se instala en una base vacía sin ayuda. Sus catálogos solo declaran identificadores: en `crm_espol/data/crm_espol_catalogos_data.xml` o, en ramas anteriores, en varios CSV con solo la columna `id`. Al instalar, Odoo intenta crearlos y falla porque falta el nombre. `forcecreate="0"` solo evita la creación al actualizar.
+- En la copia de addons del laboratorio, completa esos registros con datos ficticios. El código usa números fijos de etapa (22, 30 y 31): instala antes `crm`, inserta las etapas con los `id` de la semilla y crea sus identificadores externos `crm_espol.crm_stage_*`. Después instala `crm_espol`.
 - El catálogo que instala el módulo no incluye la etapa "Abono" ni "Beca al 100%". Créalas en el laboratorio si el flujo las usa.
 
 ### Auditoría de salidas en réplicas

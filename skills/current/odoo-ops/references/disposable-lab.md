@@ -54,6 +54,8 @@ Send a script to `"$LAB/odoo.sh" labshell shell --no-http < <script>` and end it
 
 Start the server with `"$LAB/odoo.sh" labweb --http-port 8069 > "$LAB/web.log" 2>&1` in the background. Publish no port. Follow [UI testing](ui-testing.md), but start the browser container with `--network container:labweb` instead of `--pod`, so that `127.0.0.1:8069` reaches Odoo.
 
+To use `agent-browser` from the host instead, run a small TCP relay in a second container that joins both `labnet` and the default `podman` network, publishes its port on `127.0.0.1` only, and forwards to `labweb:8069`. Odoo stays on the internal network. Delete the relay with the lab.
+
 When a flow fails, find the cause before you call it a product bug or a data problem. Read the screenshot, then `web.log`: `Access Denied by record rules` names the user, the model, and the record IDs. Change one thing and rerun only the flows that failed.
 
 The lab has no internet, so pages that load files from a CDN show their fallback. Report that difference.

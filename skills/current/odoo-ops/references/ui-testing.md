@@ -5,9 +5,10 @@ Load the `agent-browser` skill and follow its `references/testing.md` for the lo
 ## Set up
 
 1. Use a local work replica. NEVER run a flow against production or a seed replica.
-2. Run `dev <workflow>`, then `health --wait 60`. Run `health --wait 60` again after a `test` run or a server reload.
-3. Run `auth-temp --db <work-db>` and sign in at the URL it prints. The default user has ID 2, which is usually an administrator. To test permissions, pass `--login <login>` for a user who has the role.
-4. Before a flow that sends email, WhatsApp messages, or webhooks, confirm that the replica cannot reach the outside. Neutralization alone does not prove it.
+2. For the internal interface of an Enterprise replica, first read its subscription date: `db-query "SELECT value FROM ir_config_parameter WHERE key = 'database.expiration_date'" --db <work-db>`. If it has passed, Odoo covers the screens with a notice. Go straight to a [disposable lab](disposable-lab.md).
+3. Run `dev <workflow>`, then `health --wait 60`. Run `health --wait 60` again after a `test` run or a server reload.
+4. Run `auth-temp --db <work-db>` and sign in at the URL it prints. The default user has ID 2, which is usually an administrator. To test permissions, pass `--login <login>` for a user who has the role.
+5. Before a flow that sends email, WhatsApp messages, or webhooks, confirm that the replica [cannot reach the outside](runtime-discovery.md#block-pod-egress). Neutralization alone does not prove it.
 
 At the end, also after a failure, close the browser session. Run `auth-restore` once for each user you changed, with the same `--login`. Then stop the server you started.
 
