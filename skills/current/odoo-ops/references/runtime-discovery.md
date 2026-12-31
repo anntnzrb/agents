@@ -38,6 +38,19 @@ Use the CLI subcommands to inspect and manage container state:
 - `prune`: removes every test container for the active profile, including running ones.
 - `stop [--web]`: stops the pod or gracefully stops only the web container.
 
+## Block Pod Egress
+
+The profile's pod starts with internet access. To cut it, remove the default route inside the pod's network namespace. The web, test, and database containers share that namespace, and the ports published on `127.0.0.1` keep working. Start the database first, for example with `db-list`, because it creates the pod:
+
+```bash
+pid=$(podman inspect <db_container> --format '{{.State.Pid}}'); ip=$(readlink -f "$(command -v ip)")
+podman unshare nsenter -t "$pid" -n "$ip" route del default
+podman unshare nsenter -t "$pid" -n "$ip" -6 route del default 2>/dev/null
+podman exec <db_container> bash -c 'timeout 5 bash -c "</dev/tcp/1.1.1.1/443"' 2>/dev/null && echo "EGRESS OPEN: stop" || echo "egress blocked"
+```
+
+`stop` removes the pod and the block with it. Repeat the block and the check each time the pod is created, before you run `dev` or `test`. The local network stays reachable.
+
 ## Session Lifecycle
 
 `dev` removes the profile's web container on exit, and `test` removes its test container. Both leave the profile's DB container and pod running so repeated tests and other agents reuse the warm database.
