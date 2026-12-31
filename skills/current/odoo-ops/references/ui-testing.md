@@ -38,6 +38,7 @@ podman run --rm --init --pod <pod> -v <temp-dir>:/work:ro -v <shots-dir>:/shots 
 ```
 
 - Build `<image>` from the Playwright image plus the packages `xdotool`, `openbox`, `imagemagick`, and `xvfb`. Remove it when you finish.
+- Playwright's WebKit can lose the Odoo session in the middle of a flow, with the message "Your Odoo session expired" or a return to the login page. It requests `/web/manifest.webmanifest` without the session cookie, and the new `session_id` in the response replaces the user's. `page.route` does not intercept that request. Sign in with `context.request.post("/web/login")` and the form's `csrf_token`, then route the `/odoo` documents through a handler that removes `<link rel="manifest">` from the HTML. Observed with Playwright 1.66.1 and Odoo 19. Mention the change in the report, because the flow did not run on the unmodified page.
 - State the limits in the report: WebKit on Linux is not Safari, and a simulated phone is not a physical one.
 - Finish browser runs before you edit Python files. A running `dev` server reloads on each edit and breaks the flow.
 
