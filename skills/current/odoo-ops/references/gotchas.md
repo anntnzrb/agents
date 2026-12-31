@@ -88,6 +88,7 @@ except Exception:
 ## Testing
 
 - Test files omitted from `tests/__init__.py` are never discovered or executed by Odoo test runners.
+- To reproduce a bug without touching the checkout, export a commit with `git archive <ref> | tar x -C <temp-dir>/addons`, add the throwaway tests there, and run `test` with `ODOO_ADDONS_PATH=<temp-dir>/addons`. Repeat with an older commit to learn whether a change introduced the bug. Reset the work replica afterwards if the older code updated it.
 - Test classes default to tags `standard` and `at_install` (`odoo/tests/common.py`, `MetaCase`). `HttpCase` and tour tests need `@tagged("post_install", "-at_install")` so every module is loaded first.
 - Tests that call `browser_js` or `start_tour` run inside the test container and need Chrome and the Python package `websocket-client` there. If either is missing, Odoo skips the test, the `test` command still exits 0, and `RESULT` does not show the skip. Search the test output for `skipped`. A skipped browser test is not a pass: report it as not run, with the reason from the log.
 - On Odoo 19, a test can fail only on a freshly cloned database when it creates the first `res.partner` inside a savepoint and then rolls back. Odoo creates the partner's `properties.base.definition` record on first use and caches its ID with `ormcache` (`base/models/properties_base_definition.py`, `_get_definition_id_for_property_field`). The rollback deletes the record but not the cached ID, so the next create raises `MissingError`. Create one partner before the savepoint.
