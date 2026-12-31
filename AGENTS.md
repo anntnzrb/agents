@@ -10,6 +10,7 @@ Make durable changes in this repository (`~/src/agents/`). Sync replaces managed
 - `sync/` owns reconciliation, wrappers, dependencies, and adapter contracts. Changes to [HarnessAdapters.ts](sync/src/domain/HarnessAdapters.ts) follow the sync workflow. Document sync behavior and adapter boundaries in `docs/sync/`.
 - `sync/test/` covers sync behavior only. Harness names and paths may appear as fixtures or adapter boundaries. Never import harness implementations or assert harness-local behavior there.
 - `tools/` holds managed tool sources. Sync validates shared settings in `agents.toml` and installs a copy under `~/.local/share/agents/`.
+- `prompts/` holds prompts the user copies by hand. Follow its [maintenance procedure](prompts/MAINTENANCE.md) for every change. Never publish it through sync.
 - `docs/` covers repository setup, layout, and workflows.
 
 ## Artifact independence
