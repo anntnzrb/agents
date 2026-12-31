@@ -1287,6 +1287,16 @@ def _ensure_runtime_pod(
             time.sleep(1)
 
 
+def _remove_containers(*names: str, stop_timeout: int | None = None) -> None:
+    """Force-remove containers together with their anonymous volumes.
+
+    The images declare volumes, so without `-v` every removed container leaves
+    one behind. Bind mounts and named volumes, which hold the data, stay.
+    """
+    timeout = [] if stop_timeout is None else ["-t", str(stop_timeout)]
+    _ = _run(["podman", "rm", "-f", "-v", *timeout, *names], check=False)
+
+
 def _stop_all() -> None:
     """Stop and remove all Odoo stack containers and the pod.
 
@@ -1304,11 +1314,8 @@ def _stop_all() -> None:
 def _remove_stack() -> None:
     """Remove the web and database containers and the pod; the caller holds the pod lock."""
     _ensure_podman()
-    _ = _run(["podman", "rm", "-f", RUNTIME.web_container], check=False)
-    _ = _run(
-        ["podman", "rm", "-f", "-t", str(DB_STOP_TIMEOUT), RUNTIME.db_container],
-        check=False,
-    )
+    _remove_containers(RUNTIME.web_container)
+    _remove_containers(RUNTIME.db_container, stop_timeout=DB_STOP_TIMEOUT)
     _ = _run(["podman", "pod", "rm", "-f", RUNTIME.pod], check=False)
 
 
@@ -1320,7 +1327,7 @@ def cmd_stop(args: argparse.Namespace) -> int:
 
     if only_web:
         _ = _run(["podman", "stop", RUNTIME.web_container], check=False)
-        _ = _run(["podman", "rm", "-f", RUNTIME.web_container], check=False)
+        _remove_containers(RUNTIME.web_container)
         if json_mode:
             print(
                 json.dumps(
@@ -1382,7 +1389,7 @@ def cmd_dev(args: argparse.Namespace) -> int:
     _ensure_runtime_pod(ctx, wait_for_db=db_to_use)
 
     # Remove prior web container if hanging
-    _ = _run(["podman", "rm", "-f", RUNTIME.web_container], check=False)
+    _remove_containers(RUNTIME.web_container)
 
     source_matches = list(ctx.runtime.glob("source/odoo-*"))
     source_dir = (
@@ -1460,7 +1467,7 @@ def cmd_dev(args: argparse.Namespace) -> int:
         print("Press Ctrl+C to stop.\n")
         _ = subprocess.run(cmd, check=False)
     finally:
-        _ = _run(["podman", "rm", "-f", RUNTIME.web_container], check=False)
+        _remove_containers(RUNTIME.web_container)
     return 0
 
 
@@ -1544,7 +1551,7 @@ def _cleanup_stale_test_containers() -> None:
     for stale in stale_check.stdout.splitlines():
         stale_name = stale.strip()
         if stale_name.startswith(RUNTIME.test_container_prefix):
-            _ = _run(["podman", "rm", "-f", stale_name], check=False)
+            _remove_containers(stale_name)
 
 
 _FAILED_TEST_RE = re.compile(
@@ -1951,7 +1958,7 @@ def _run_test_process(
         _ = _run(["podman", "stop", "-t", "2", container_test_name], check=False)
         raise
     finally:
-        _ = _run(["podman", "rm", "-f", container_test_name], check=False)
+        _remove_containers(container_test_name)
 
     return exit_code, "".join(output_lines)
 
@@ -3641,7 +3648,7 @@ def cmd_prune(args: argparse.Namespace) -> int:
     ]
 
     if containers:
-        _ = _run(["podman", "rm", "-f", *containers], check=False)
+        _remove_containers(*containers)
 
     if json_mode:
         print(json.dumps({"removed": containers, "count": len(containers)}, indent=2))

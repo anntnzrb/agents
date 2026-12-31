@@ -535,6 +535,9 @@ class TestStopAndDevLifecycle:
         ]
         db_rm = next(c for c in run_cmds if "rm" in c and "odoo-db" in c)
         assert db_rm[db_rm.index("-t") + 1] == str(odooctl.DB_STOP_TIMEOUT)
+        container_rms = [c for c in run_cmds if c[:2] == ["podman", "rm"]]
+        assert len(container_rms) == 2
+        assert all("-v" in c for c in container_rms)
 
 
 class TestDatabaseAndSafetyValidation:
@@ -1399,6 +1402,14 @@ class TestCmdLogsAndPrune:
         payload = raw_payload if is_obj_dict(raw_payload) else {}
         assert payload.get("removed") == ["odoo-test-1", "odoo-test-2"]
         assert payload.get("count") == 2
+        assert to_str_list(mock_call_args(mock_run.call_args)[0]) == [
+            "podman",
+            "rm",
+            "-f",
+            "-v",
+            "odoo-test-1",
+            "odoo-test-2",
+        ]
 
 
 class TestCmdDbListAndDrop:
@@ -1942,7 +1953,7 @@ class TestStopWebOnly:
             if mock_call_args(call) and is_obj_list(mock_call_args(call)[0])
         ]
         assert any("stop" in c and "odoo-web" in c for c in run_cmds)
-        assert any("rm" in c and "odoo-web" in c for c in run_cmds)
+        assert any("rm" in c and "-v" in c and "odoo-web" in c for c in run_cmds)
         assert not any("pod" in c for c in run_cmds)
         assert not any("odoo-db" in c for c in run_cmds)
         raw_payload = parse_json(stdout.getvalue())
