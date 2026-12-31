@@ -52,9 +52,15 @@ chronicle = false
 daemon_auto_start = false
 default_mode_request_user_input = true
 memories = false
-multi_agent_v2 = true
 omit_skill_descriptions = false
 prevent_idle_sleep = true
+
+[features.multi_agent_v2]
+enabled = true
+# Codex appends this to the spawn_agent description. An omitted fork_turns inherits the whole parent
+# conversation. The public config reference omits this key, so recheck it after Codex upgrades.
+usage_hint_text = """
+Set `fork_turns` on every spawn. Use `none` for reviewers and for scouts whose question stands on its own, and write a complete brief in `message`: the goal, exact paths, constraints, relevant facts, and what to report. Give reviewers the requirements, not your conclusions. Use `all` only when the task depends on conversation details that a brief cannot carry."""
 
 [memories]
 generate_memories = false
