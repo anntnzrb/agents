@@ -15,6 +15,7 @@ At the end, also after a failure, close the browser session. Run `auth-restore` 
 
 - Find controls by the label on the screen. Labels, including accessible names such as "Save manually", follow the user's language.
 - In a many2one field, use `type`, wait for the suggestion, and click it. Text left in the field does not select a record.
+- The status bar of a form folds the stages that do not fit into `...` menus, which can appear at both ends. Open the visible ones to reach a stage.
 - Create the starting data with `shell` or the interface. Perform the steps under test only in the interface. An ORM call skips onchanges, view attributes, and client validation.
 
 ## Check in Odoo
