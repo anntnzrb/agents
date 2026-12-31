@@ -70,6 +70,7 @@ except Exception:
 
 - `search_read` on `ir.cron` hides inactive cron jobs by default because Odoo ORM applies `active_test=True`. For RPC `search_read`, include `["active", "in", [true, false]]` in the domain. For `rpc call ir.cron search_read`, you can pass `--kwargs '{"context":{"active_test":false}}'`.
 - When an `ir.cron` execution fails with an uncaught exception, Odoo rolls back the database transaction. Nothing is written to `ir.logging`, but the scheduler still advances `lastcall` to avoid infinite retry loops.
+- The `publisher_warranty.contract` cron sends database details to Odoo's service and stores the expiration date that it returns (`mail/models/update.py`, `update_notification`). An Enterprise replica that starts with internet access can therefore turn into an expired trial, which blocks its internal interface. Block egress before the first start.
 - Server action `run` and cron `method_direct_trigger` execute immediately with full side effects. Production execution of these methods is denied via RPC.
 
 ## Mail, Discuss, and Notifications
