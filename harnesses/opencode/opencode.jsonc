@@ -27,8 +27,6 @@
       "model": "cliproxy/claude-opus-5-6#medium",
       "description":
         "Implements changes and delegates independent work when parallelism or fresh context helps.",
-      "system":
-        "Keep quick lookups and dependent work in this thread. Delegate independent work when parallelism or fresh context materially helps. Background a command only when its result can return to this thread through a completion notification or a managed wait. Continue useful work while waiting and use completion notifications when available. Collect required results and verify the task before reporting completion.",
       "permissions": [
         { "action": "*", "resource": "*", "effect": "allow" },
       ],
