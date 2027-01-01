@@ -75,18 +75,28 @@ const copyTree = Effect.fn("RuntimeRelease.copyTree")(function* (
   }
 })
 
-const hasRuntime = Effect.fn("RuntimeRelease.hasRuntime")(function* (directory: string) {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const binary = path.join(directory, path.sep === "\\" ? "sync.exe" : "sync")
-  return (yield* fs.exists(binary)) && (yield* fs.stat(binary)).type === "File"
-})
+const runtimeName = (path: Path.Path): string => (path.sep === "\\" ? "sync.exe" : "sync")
 
 const structurallyComplete = Effect.fn("RuntimeRelease.structurallyComplete")(function* (directory: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const marked = yield* fs.exists(path.join(directory, ".release-complete"))
-  return marked && (yield* hasRuntime(directory))
+  const marker = path.join(directory, ".release-complete")
+  const binary = path.join(directory, runtimeName(path))
+  if (!(yield* fs.exists(marker)) || !(yield* fs.exists(binary))) {
+    return false
+  }
+  return (yield* fs.stat(binary)).type === "File"
+})
+
+// Windows keeps a running executable but can lose the marker, so a failed removal leaves only the executable.
+const isRelease = Effect.fn("RuntimeRelease.isRelease")(function* (directory: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  if (yield* structurallyComplete(directory)) {
+    return true
+  }
+  const names = yield* fs.readDirectory(directory)
+  return names.length === 1 && names[0] === runtimeName(path)
 })
 
 const publish = Effect.fn("RuntimeRelease.publish")(function* (current: string, release: string) {
@@ -285,8 +295,7 @@ const pruneEntries = Effect.fn("RuntimeRelease.pruneEntries")(function* (
       }
       continue
     }
-    // Windows keeps a running executable but can lose the marker, so a failed removal is retried without it.
-    if (name !== current && /^[a-f0-9]{64}$/iu.test(name) && (yield* hasRuntime(entry))) {
+    if (name !== current && /^[a-f0-9]{64}$/iu.test(name) && (yield* isRelease(entry))) {
       yield* fs
         .remove(entry, { recursive: true, force: true })
         .pipe(

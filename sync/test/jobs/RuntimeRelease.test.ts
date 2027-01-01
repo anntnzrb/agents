@@ -140,15 +140,19 @@ test("pruning retries a release whose earlier removal lost only its marker", asy
   const job = fixture()
   const current = path.join(job.releasesRoot, Str.repeat(64)("a"))
   const partial = path.join(job.releasesRoot, Str.repeat(64)("b"))
-  for (const dir of [current, partial]) {
+  const foreign = path.join(job.releasesRoot, Str.repeat(64)("c"))
+  for (const dir of [current, partial, foreign]) {
     mkdirSync(dir, { recursive: true })
     writeFileSync(path.join(dir, binaryName), "binary")
   }
+  writeFileSync(path.join(foreign, "notes.txt"), "user data")
   symlinkSync(current, job.currentLink, process.platform === "win32" ? "junction" : undefined)
   await Effect.runPromise(
     pruneUnreferencedReleases(job.releasesRoot, job.currentLink, 60_000).pipe(Effect.provide(layer)),
   )
-  expect(readdirSync(job.releasesRoot)).toEqual([path.basename(current)])
+  expect(existsSync(current)).toBe(true)
+  expect(existsSync(partial)).toBe(false)
+  expect(readdirSync(foreign)).toContain("notes.txt")
 })
 
 test.if(process.platform === "win32")("pruning removes a running release once it exits", async () => {
