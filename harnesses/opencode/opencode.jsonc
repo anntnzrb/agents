@@ -41,7 +41,7 @@
       "model": "opencode/deepseek-v4.1-flash-free",
     },
     "explore": {
-      "model": "cliproxy/devin/swe-2-1#medium",
+      "model": "cliproxy/claude-haiku-5-5#medium",
       "description":
         "Read-only scout for independent codebase exploration and web research through skills. Give it a bounded question and the evidence to return.",
       "permissions": [
