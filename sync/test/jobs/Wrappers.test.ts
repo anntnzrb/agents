@@ -156,6 +156,9 @@ test("linked launchers follow the runtime, replace scripts, preserve conflicts a
         : Arr.map((target: string) => ({ path: target, executable }))([launcher, foreign])
     return Effect.runPromise(reconcileWrapperFiles(env, desired).pipe(Effect.provide(layer)))
   }
+  // A failed link leaves the previous launcher in place.
+  expect(await reconcile(join(env.home, "missing.exe")).catch(() => "failed")).toBe("failed")
+  expect(existsSync(script)).toBe(true)
   expect(await reconcile(first)).toEqual({ owned: [launcher], conflicts: [foreign], removed: [script] })
   expect(statSync(launcher).ino).toBe(statSync(first).ino)
   await reconcile(first)

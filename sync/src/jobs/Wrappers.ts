@@ -264,6 +264,17 @@ export const reconcileWrapperFiles = Effect.fn("Wrappers.reconcileWrapperFiles")
   const owned: string[] = []
   const conflicts: string[] = []
   const removed: string[] = []
+  for (const entry of desired) {
+    const result = yield* "executable" in entry
+      ? linkManagedWrapper(entry.path, entry.executable)
+      : writeManagedWrapper(entry.path, entry.content)
+    if (result === "owned") {
+      owned.push(entry.path)
+    } else {
+      conflicts.push(entry.path)
+    }
+  }
+  // Publish replacements first, so a failure leaves the previous launchers usable.
   for (const oldPath of previous.entries) {
     if (desiredPaths.has(oldPath)) {
       continue
@@ -277,16 +288,6 @@ export const reconcileWrapperFiles = Effect.fn("Wrappers.reconcileWrapperFiles")
     } else {
       yield* fs.remove(oldPath, { force: true })
       removed.push(oldPath)
-    }
-  }
-  for (const entry of desired) {
-    const result = yield* "executable" in entry
-      ? linkManagedWrapper(entry.path, entry.executable)
-      : writeManagedWrapper(entry.path, entry.content)
-    if (result === "owned") {
-      owned.push(entry.path)
-    } else {
-      conflicts.push(entry.path)
     }
   }
   yield* writeWrapperState(statePath, { version: 1, entries: uniqueSorted(owned) })
