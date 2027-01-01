@@ -11,9 +11,10 @@
 role = "implementation"
 use_for = "Parallel logic slices with disjoint files, implementation or debugging whose context the orchestrator has not loaded, and any slice the scout failed, each checked with one targeted command for its own slice"
 not_for = "Changes whose context the orchestrator already holds, full test suites, and CI gates"
-provider = "opencode"
-model = "cliproxy/devin/swe-2-1"
-options = { variant = "xhigh" }
+provider = "acpRegistry_devin"
+model = "swe-2-1-medium"
+# thought_level sets the effort and overrides the model ID's suffix. bypass needs a full-access parent.
+options = { mode = "bypass", thought_level = "xhigh", speed = "standard" }
 
 [reviewer]
 role = "review"
@@ -28,15 +29,12 @@ role = "research"
 use_for = "Read-only work: recon, code search, summaries, web research, CI waits, full test suites and other checks the orchestrator names, and review of prose-only or mechanical diffs when the user asks for one"
 not_for = "Edits, debugging, choosing which checks to run, and one quick targeted check the orchestrator runs itself"
 provider = "opencode"
-model = "cliproxy/devin/swe-2-1"
-options = { variant = "medium" }
+model = "cliproxy/claude-haiku-5-5"
+options = { variant = "xhigh" }
 
-# Free, but rate-limited by an undocumented rolling budget that every role on this model shares.
+# Free at standard speed, but rate-limited by an undocumented rolling budget.
 # max_implementers: how many implementers run at once.
 # launch_gap_minutes: minimum time between two implementer launches.
-# fallback: takes over a child of any role when this model hits its rate limit. Keep the role's provider,
-# because the switch then stays in the same session. This one spends the paid Devin quota.
-[limits."cliproxy/devin/swe-2-1"]
+[limits."swe-2-1-medium"]
 max_implementers = 2
 launch_gap_minutes = 5
-fallback = { provider = "opencode", model = "cliproxy/devin/deepseek-v4-1-flash-1214", options = { variant = "max" } }

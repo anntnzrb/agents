@@ -14,7 +14,7 @@ Maintainer procedure, not loaded by `SKILL.md`. Run it when T3 Code changes its 
 
 ## Facts to recheck
 
-Last checked on T3 0.1.18 for Windows on 2026-12-27. Tool schemas do not state these facts. Search for each anchor in `<T3 home>/runtime/versions/<active version>/t3`, or `t3.exe` on Windows. The file is large and minified, so print a short window around each match:
+Last checked on T3 0.1.18 for Linux on 2026-12-31. Tool schemas do not state these facts. Search for each anchor in `<T3 home>/runtime/versions/<active version>/t3`, or `t3.exe` on Windows. The file is large and minified, so print a short window around each match:
 
 ```text
 rg -a -o '.{0,200}<anchor>.{0,400}' <build>
@@ -36,12 +36,12 @@ The user settled these. A refresh MUST NOT silently reverse them. If evidence ar
 
 - The skill configures only the delegates. The orchestrator can run any model, so never name one.
 - There are three roles: implementer, reviewer, and scout. The scout does both recon and gate runs, because a separate runner role only added a routing decision.
-- Every role runs on the `opencode` driver. The scout needs its background execution: `execute` accepts `background: true` and reports completion.
+- The implementer runs on Devin over ACP. The scout and the reviewer run on the `opencode` driver. The scout needs its background execution: `execute` accepts `background: true` and reports completion.
 - The reviewer uses a different model family from the implementer.
 - No role uses `max` effort. A fallback may. SWE-2.1 at `low` is too weak for the scout.
 - Only the scout may run an Anthropic model. Luna, Sonnet, and Sol at low effort are excluded from every role.
 - Model-specific limits live only in the `limits` tables of `roles.toml`, so that swapping a role's model needs no change to `SKILL.md`. Never name a model in `SKILL.md`.
-- A rate limit moves the child to the fallback immediately, without waiting for the reset. The fallback spends quota that the free model leaves unused, never quota reserved for other roles.
+- When a model has a `fallback`, a rate limit moves the child to it immediately, without waiting for the reset. The fallback spends quota that the free model leaves unused, never quota reserved for other roles.
 - The switch happens inside the child thread. A new child would lose the conversation and repeat finished work.
 - A failed implementation never goes back to a delegate, because repeated attempts cost more than the orchestrator taking over.
 - The scout never edits. The orchestrator makes prose and mechanical edits itself.
