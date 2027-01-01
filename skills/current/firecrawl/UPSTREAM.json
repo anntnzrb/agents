@@ -1,9 +1,9 @@
 {
   "repo": "firecrawl/cli",
-  "release": "v1.30.0",
-  "commit": "a9ce64e4d114fd203d8402ca000339d66e902cde",
+  "release": "v1.32.0",
+  "commit": "b48d9e732b1aa091081e725ec23643c1ff92c84a",
   "trees": {
-    "skills/firecrawl": "ac34de54447f1caca723f0a6376380b7d2db424c",
+    "skills/firecrawl": "05831882cb400bb843bee71437a72f995be90157",
     "skills/firecrawl-agent": "1f5e172a1c0d8c6fc61f356176b916b86d07eb24",
     "skills/firecrawl-alexandria": "07d4bcb9585a16db748b66861e0dba5af47c8346",
     "skills/firecrawl-crawl": "3e998d93b61eaf19e1e1c6da0e2b6ae2e57a7a82",
