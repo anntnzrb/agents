@@ -7,7 +7,7 @@ import { Effect, Fiber, Option, String as Str } from "effect"
 
 import { MAX_OUTPUT_BYTES } from "#domain/Constants"
 import { detailFromOutput } from "#domain/ProcessDetail"
-import { Proc, ProcLive } from "#platform/Proc"
+import { capturedSpawnOptions, Proc, ProcLive } from "#platform/Proc"
 
 const run = <A, E>(program: Effect.Effect<A, E, Proc>) =>
   Effect.runPromise(program.pipe(Effect.provide(ProcLive)))
@@ -62,6 +62,11 @@ describe("Proc", () => {
       }),
     )
     expect(result.stdout).toBe("value:unset")
+  })
+
+  test("detaches captured commands except on Windows, where it hides their console", () => {
+    expect(capturedSpawnOptions(true)).toEqual({ detached: false, windowsHide: true })
+    expect(capturedSpawnOptions(false)).toEqual({ detached: true, windowsHide: true })
   })
 
   test("times out and kills descendants holding captured pipes", async () => {

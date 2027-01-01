@@ -144,7 +144,10 @@ const killCaptured = (captured: Captured): void => {
     if (captured.child.pid !== undefined) {
       if (isWindows) {
         // Stop descendants holding the pipes before terminating their parent.
-        execFileSync("taskkill.exe", ["/pid", String(captured.child.pid), "/T", "/F"], { stdio: "ignore" })
+        execFileSync("taskkill.exe", ["/pid", String(captured.child.pid), "/T", "/F"], {
+          stdio: "ignore",
+          windowsHide: true,
+        })
       } else {
         process.kill(-captured.child.pid, "SIGKILL")
       }
@@ -156,6 +159,10 @@ const killCaptured = (captured: Captured): void => {
   killPid(captured.child)
 }
 
+// On Windows, a detached child has no console, so the console programs it starts open visible windows.
+// Elsewhere, `killCaptured` needs the child to lead its own process group.
+export const capturedSpawnOptions = (windows: boolean) => ({ detached: !windows, windowsHide: true })
+
 const start = (
   executable: string,
   args: readonly string[],
@@ -165,7 +172,7 @@ const start = (
   const child = spawn(executable, args, {
     cwd: options.cwd,
     env,
-    detached: true,
+    ...capturedSpawnOptions(isWindows),
     stdio: ["ignore", "pipe", "pipe"],
   })
   const { promise, resolve: resolveDone, reject } = Promise.withResolvers<number>()

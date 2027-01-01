@@ -280,3 +280,85 @@ test.if(process.platform === "win32")(
   },
   60_000,
 )
+
+// Each process reports its own console, then starts the next one the way npm or git would.
+const consoleProbe = `
+import { dlopen } from "bun:ffi"
+const kernel = dlopen("kernel32.dll", {
+  GetConsoleCP: { args: [], returns: "u32" },
+  GetConsoleWindow: { args: [], returns: "ptr" },
+}).symbols
+const user = dlopen("user32.dll", { IsWindowVisible: { args: ["ptr"], returns: "i32" } }).symbols
+const handle = kernel.GetConsoleWindow()
+const visible = handle !== null && user.IsWindowVisible(handle) !== 0
+console.log(JSON.stringify({ console: kernel.GetConsoleCP() !== 0, visible }))
+if (process.argv[2] === "parent") {
+  const child = Bun.spawnSync([process.execPath, import.meta.path], { stdin: "ignore" })
+  process.stdout.write(child.stdout)
+  process.stderr.write(child.stderr)
+}
+`
+
+test.if(process.platform === "win32")(
+  "captured commands and their children open no console window",
+  async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "sync-console-"))
+    try {
+      const probe = path.join(root, "probe.ts")
+      writeFileSync(probe, consoleProbe)
+      const result = await Effect.runPromise(
+        Effect.gen(function* () {
+          const proc = yield* Proc
+          return yield* proc.run([process.execPath, probe, "parent"])
+        }).pipe(Effect.provide(ProcLive)),
+      )
+      expect(result.exitCode, result.stderr).toBe(0)
+      const hidden = '{"console":true,"visible":false}'
+      expect(Str.split(Str.trim(result.stdout), /\r?\n/u)).toEqual([hidden, hidden])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  },
+)
+
+// The grandchild holds the captured pipes, so the run ends early only if the whole tree stops.
+const treeProbe = `
+if (process.argv[2] === "parent") {
+  const child = Bun.spawn([process.execPath, import.meta.path, process.argv[3]], {
+    stdin: "ignore",
+    stdout: "inherit",
+    stderr: "inherit",
+  })
+  await child.exited
+} else {
+  console.log(process.pid)
+  const chunk = "x".repeat(65536)
+  while (process.argv[2] === "flood") await Bun.write(Bun.stdout, chunk)
+  await Bun.sleep(60000)
+}
+`
+
+test.if(process.platform === "win32").each(["sleep", "flood"])(
+  "stops the whole process tree of a captured command: %s",
+  async (mode) => {
+    const root = mkdtempSync(path.join(tmpdir(), "sync-tree-"))
+    try {
+      const probe = path.join(root, "probe.ts")
+      writeFileSync(probe, treeProbe)
+      const result = await Effect.runPromise(
+        Effect.gen(function* () {
+          const proc = yield* Proc
+          return yield* proc.run([process.execPath, probe, "parent", mode], { timeoutMs: 10_000 })
+        }).pipe(Effect.provide(ProcLive)),
+      )
+      expect(result.timedOut).toBe(mode === "sleep")
+      expect(result.outputLimited).toBe(mode === "flood")
+      const pid = Number(Str.split(result.stdout, /\r?\n/u)[0])
+      expect(pid).toBeGreaterThan(0)
+      expect(() => process.kill(pid, 0)).toThrow()
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  },
+  30_000,
+)
