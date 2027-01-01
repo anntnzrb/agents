@@ -32,7 +32,7 @@
       ],
     },
     "general": {
-      "model": "cliproxy/devin/swe-2-1#xhigh",
+      "model": "cliproxy/gpt-6.3-astra#medium",
       "description":
         "Use for bounded, independent research or implementation that benefits from a separate context. Returns a concise result with evidence.",
     },
