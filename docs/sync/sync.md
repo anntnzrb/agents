@@ -71,7 +71,7 @@ On Unix, sync atomically replaces the `~/.local/share/agents/sync-current` symli
 
 The release ID covers the source tree, package manifest, and lockfile. [RuntimeRelease.ts](../../sync/src/jobs/RuntimeRelease.ts) defines the exact fingerprint.
 
-Releases are staged in `~/.local/share/agents/sync-releases/.stage-<pid>-<nonce>` before publication. Scoped cleanup removes a failed or interrupted stage, leaving active releases intact. Pruning removes unreferenced releases and stale recognized stages without deleting unrecognized user directories or the active release.
+Releases are staged in `~/.local/share/agents/sync-releases/.stage-<pid>-<nonce>` before publication. Scoped cleanup removes a failed or interrupted stage, leaving active releases intact. Pruning removes unreferenced releases and stale recognized stages without deleting unrecognized user directories or the active release. Windows cannot delete a release that is still running; a later sync removes it after its sessions end.
 
 ## Runtime handoff
 

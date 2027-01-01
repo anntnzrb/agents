@@ -134,6 +134,57 @@ test("pruning preserves incomplete and foreign directories, and reclaims dead st
   expect(existsSync(stage)).toBe(false)
 })
 
+const binaryName = process.platform === "win32" ? "sync.exe" : "sync"
+
+test("pruning retries a release whose earlier removal lost only its marker", async () => {
+  const job = fixture()
+  const current = path.join(job.releasesRoot, Str.repeat(64)("a"))
+  const partial = path.join(job.releasesRoot, Str.repeat(64)("b"))
+  for (const dir of [current, partial]) {
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(path.join(dir, binaryName), "binary")
+  }
+  symlinkSync(current, job.currentLink, process.platform === "win32" ? "junction" : undefined)
+  await Effect.runPromise(
+    pruneUnreferencedReleases(job.releasesRoot, job.currentLink, 60_000).pipe(Effect.provide(layer)),
+  )
+  expect(readdirSync(job.releasesRoot)).toEqual([path.basename(current)])
+})
+
+test.if(process.platform === "win32")("pruning removes a running release once it exits", async () => {
+  const job = fixture()
+  const current = path.join(job.releasesRoot, Str.repeat(64)("a"))
+  const running = path.join(job.releasesRoot, Str.repeat(64)("b"))
+  for (const dir of [current, running]) {
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(path.join(dir, ".release-complete"), "complete\n")
+  }
+  writeFileSync(path.join(current, binaryName), "binary")
+  const binary = path.join(running, binaryName)
+  cpSync(process.execPath, binary)
+  symlinkSync(current, job.currentLink, "junction")
+  const prune = () =>
+    Effect.runPromise(
+      pruneUnreferencedReleases(job.releasesRoot, job.currentLink, 60_000).pipe(Effect.provide(layer)),
+    )
+  const child = Bun.spawn([binary, "-e", "setTimeout(() => {}, 60_000)"], {
+    stdin: "ignore",
+    stdout: "ignore",
+    stderr: "ignore",
+    windowsHide: true,
+  })
+  try {
+    await prune()
+    expect(existsSync(binary)).toBe(true)
+    expect(child.exitCode).toBeNull()
+  } finally {
+    child.kill()
+    await child.exited
+  }
+  await prune()
+  expect(readdirSync(job.releasesRoot)).toEqual([path.basename(current)])
+})
+
 test.each(["export {}", 'console.log("unrelated output")'])(
   "rejects a successful runtime without sync help: %s",
   async (source) => {

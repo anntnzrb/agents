@@ -75,15 +75,18 @@ const copyTree = Effect.fn("RuntimeRelease.copyTree")(function* (
   }
 })
 
+const hasRuntime = Effect.fn("RuntimeRelease.hasRuntime")(function* (directory: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const binary = path.join(directory, path.sep === "\\" ? "sync.exe" : "sync")
+  return (yield* fs.exists(binary)) && (yield* fs.stat(binary)).type === "File"
+})
+
 const structurallyComplete = Effect.fn("RuntimeRelease.structurallyComplete")(function* (directory: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const marker = path.join(directory, ".release-complete")
-  const binary = path.join(directory, path.sep === "\\" ? "sync.exe" : "sync")
-  if (!(yield* fs.exists(marker)) || !(yield* fs.exists(binary))) {
-    return false
-  }
-  return (yield* fs.stat(binary)).type === "File"
+  const marked = yield* fs.exists(path.join(directory, ".release-complete"))
+  return marked && (yield* hasRuntime(directory))
 })
 
 const publish = Effect.fn("RuntimeRelease.publish")(function* (current: string, release: string) {
@@ -282,7 +285,8 @@ const pruneEntries = Effect.fn("RuntimeRelease.pruneEntries")(function* (
       }
       continue
     }
-    if (name !== current && /^[a-f0-9]{64}$/iu.test(name) && (yield* structurallyComplete(entry))) {
+    // Windows keeps a running executable but can lose the marker, so a failed removal is retried without it.
+    if (name !== current && /^[a-f0-9]{64}$/iu.test(name) && (yield* hasRuntime(entry))) {
       yield* fs
         .remove(entry, { recursive: true, force: true })
         .pipe(
