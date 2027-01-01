@@ -1,6 +1,7 @@
 // Verify pure logic exposed by the clankctl modules.
 import { describe, expect, test } from "bun:test"
 
+import { classify } from "../src/backends/devin/gate.ts"
 import { EFFORT_MODELS } from "../src/backends/devin/models.ts"
 import { EFFORTS } from "../src/domain/constants.ts"
 import {
@@ -26,6 +27,28 @@ describe("pure logic", () => {
       xhigh: "swe-2-1-xhigh",
       max: "swe-2-1-max",
     })
+  })
+
+  test("rate limit classification reads minute and second resets", () => {
+    expect(classify("Reached free model rate limit. Your limit will reset in 45 seconds")).toEqual({
+      _tag: "rate",
+      resetSeconds: 45,
+    })
+    expect(classify("Reached free model rate limit. Your limit will reset in 1 second")).toEqual({
+      _tag: "rate",
+      resetSeconds: 1,
+    })
+    expect(classify("rate limit hit; reset in 26 minutes")).toEqual({
+      _tag: "rate",
+      resetSeconds: 1560,
+    })
+    expect(classify("rate limit hit; reset in 0 minutes")).toEqual({
+      _tag: "rate",
+      resetSeconds: 0,
+    })
+    expect(classify("rate limit hit")).toEqual({ _tag: "rate", resetSeconds: 180 })
+    expect(classify("connection timed out")).toEqual({ _tag: "transient" })
+    expect(classify("permission denied")).toBeUndefined()
   })
 
   test("persisted launch metadata rejects unknown backends and unsafe model ids", () => {

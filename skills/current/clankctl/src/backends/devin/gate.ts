@@ -7,7 +7,7 @@ import type { SessionConfigOption } from "./acp.ts"
 export const ALLOWED_MODEL_PATTERN = /^swe-2-1(-(low|medium|high|xhigh|max))?$/
 const SUBAGENT_MODEL_PATTERN = /^swe-2-1(-[a-z]+)?$/
 export const RATE_LIMIT_PATTERN = /rate limit/i
-export const RATE_RESET_PATTERN = /reset in (\d+) minute/i
+export const RATE_RESET_PATTERN = /reset in (\d+) (minute|second)s?\b/i
 export const DEFAULT_RATE_RESET_MINUTES = 3
 export const GATE_MODEL = "swe-2-1-medium"
 export const gateSettings = (effort: string) =>
@@ -74,10 +74,13 @@ export const subagentModelAllowed = (model: string): boolean => {
 }
 
 export const classify = (error: string): Classified | undefined => {
-  if (RATE_LIMIT_PATTERN.test(error))
+  if (RATE_LIMIT_PATTERN.test(error)) {
+    const reset = RATE_RESET_PATTERN.exec(error)
     return {
       _tag: "rate",
-      resetSeconds: Number(RATE_RESET_PATTERN.exec(error)?.[1] ?? DEFAULT_RATE_RESET_MINUTES) * 60,
+      resetSeconds:
+        Number(reset?.[1] ?? DEFAULT_RATE_RESET_MINUTES) * (reset?.[2]?.toLowerCase() === "second" ? 1 : 60),
     }
+  }
   return TRANSIENT_PATTERN.test(error) ? { _tag: "transient" } : undefined
 }

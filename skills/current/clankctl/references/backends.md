@@ -14,7 +14,7 @@ Each backend drives one headless agent CLI through its own machine interface. cl
 - Model gate: after the handshake the runner sets `model`, `speed=standard`, and `thought_level`, then reads them back. Any other model or speed, including a Devin subagent on a non-SWE model, fails the worker with an error that starts with `model gate`. Set Devin's `agent.subagent_model` setting to a SWE-2.1 model.
 - Quota: SWE-2.1 at standard speed consumes no Devin plan quota; every other Devin model does. The runner strips `DEVIN_MODEL`, `DEVIN_PROCESS_MODEL`, and `DEVIN_REFUSAL_FALLBACK` from the agent environment so they cannot override the gate.
 - Access: `write` runs bypass mode; `read` runs plan mode, which removes the subagent tool.
-- Rate limits: a `rate limit ... reset in N minutes` error parks the worker for that long.
+- Rate limits: a `rate limit ... reset in N minutes` or `N seconds` error parks the worker for that long, or for 3 minutes when it names no reset time. Run at most 2 Devin workers at once.
 - `doctor --full` lists every model Devin offers, not only the ones the gate allows.
 - Evidence: `references/devin-snapshot-2026-12-12.md`.
 
