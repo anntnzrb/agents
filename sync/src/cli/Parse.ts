@@ -1,4 +1,7 @@
-import { Array as Arr, String as Str } from "effect"
+import { Array as Arr, Option, String as Str } from "effect"
+
+import { HARNESS_ADAPTERS } from "#domain/HarnessAdapters"
+import { TOOL_LAUNCHERS } from "#domain/ToolLaunchers"
 
 export type CliCommand =
   | { readonly _tag: "Sync" }
@@ -156,4 +159,15 @@ export const parseCli = (args: readonly string[]): CliCommand => {
       return usage(SYNC_USAGE)
     }
   }
+}
+
+/**
+ * Windows launchers are links to the sync executable named after the command they launch. Started
+ * under such a name, every argument belongs to that command.
+ */
+export const invocationArgs = (executable: string, args: readonly string[]): readonly string[] => {
+  const bin = Str.toLowerCase(/([^\\/]+)\.exe$/iu.exec(executable)?.[1] ?? "")
+  const harness = Arr.findFirst(HARNESS_ADAPTERS, (adapter) => adapter.launcher.bin === bin)
+  const target = Option.orElse(harness, () => Arr.findFirst(TOOL_LAUNCHERS, (tool) => tool.bin === bin))
+  return Option.isNone(target) ? args : ["launch", target.value.id, "--", ...args]
 }

@@ -67,7 +67,7 @@ Before publishing harness templates, sync requests `<gateway.base_url>/models` w
 
 Sync stages `sync/src/`, `sync/package.json`, and `sync/bun.lock` under `~/.local/share/agents/sync-releases/`. It runs `bun install --frozen-lockfile --production`, then `bun build --compile src/main.ts --outfile sync`, and smoke-checks the executable with `--help`. The compiled executable embeds its sources and dependencies, so sync then removes the build inputs. A complete release at `~/.local/share/agents/sync-releases/<releaseId>/` contains only the `sync` executable and the `.release-complete` marker. New and cached executables must exit `0` and print sync usage to stdout for `--help`. Sync rebuilds a cached release that fails this check instead of republishing it.
 
-On Unix, sync atomically replaces the `~/.local/share/agents/sync-current` symlink. Windows uses directory junctions for `sync-current` and package cache links. Windows wrappers launch `sync-current\sync.exe` and return the child process's exit status.
+On Unix, sync atomically replaces the `~/.local/share/agents/sync-current` symlink. Windows uses directory junctions for `sync-current` and package cache links. Windows wrappers are [hard links to `sync.exe`](harnesses.md#launch-wrappers) and return the child process's exit status.
 
 The release ID covers the source tree, package manifest, and lockfile. [RuntimeRelease.ts](../../sync/src/jobs/RuntimeRelease.ts) defines the exact fingerprint.
 

@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test"
 
-import { parseCli } from "#cli/Parse"
+import { invocationArgs, parseCli } from "#cli/Parse"
+
+const bin = (name: string) => `C:\\Users\\u\\.local\\bin\\${name}`
 
 describe("CLI parsing", () => {
   test("selects sync and update", () => {
@@ -11,6 +13,17 @@ describe("CLI parsing", () => {
       _tag: "Usage",
       text: "sync: usage: sync\nRun 'sync --help' for available commands.\n",
     })
+  })
+
+  test("a launcher's file name selects its command and forwards every argument", () => {
+    const args = ["update", "--help", "--", "a b"]
+    expect(invocationArgs(bin("claude.exe"), args)).toEqual(["launch", "claude", "--", ...args])
+    expect(invocationArgs(bin("Codex.EXE"), [])).toEqual(["launch", "codex", "--"])
+    expect(invocationArgs(bin("mcporter.exe"), args)).toEqual(["launch", "mcporter", "--", ...args])
+    for (const name of ["sync.exe", "bun.exe", "other.exe"]) {
+      expect(invocationArgs(bin(name), args)).toEqual(args)
+    }
+    expect(invocationArgs("/home/u/.local/share/agents/sync-current/sync", args)).toEqual(args)
   })
 
   test("preserves launch arguments only after the separator", () => {

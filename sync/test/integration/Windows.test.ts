@@ -9,6 +9,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs"
 import { homedir, tmpdir } from "node:os"
@@ -28,6 +29,7 @@ import { Http, HttpError } from "#services/Http"
 import { Output } from "#services/Output"
 
 const syncRoot = path.resolve(import.meta.dir, "../..")
+const fileId = (file: string) => statSync(file, { bigint: true }).ino
 
 // Exercise the real Windows npm, compiler, junctions and cmd.exe. Only the registry and gateway are local.
 test.if(process.platform === "win32")(
@@ -45,7 +47,13 @@ test.if(process.platform === "win32")(
     const codexSource = path.join(home, "codex.ts")
     writeFileSync(
       codexSource,
-      'if (process.argv[2] === "--version") console.log("1.0.0"); else { console.log(JSON.stringify(process.argv.slice(2))); process.exit(7) }',
+      `const [mode] = process.argv.slice(2)
+      if (mode === "--version") console.log("1.0.0")
+      else if (mode === "hold") {
+        console.log(process.pid, process.env.SYNC_TEST_SHARED)
+        setTimeout(() => {}, 60_000)
+      } else if (mode === "stdin") console.log((await Bun.stdin.text()).toUpperCase())
+      else { console.log(JSON.stringify(process.argv.slice(2))); process.exit(7) }`,
     )
     const codexExe = path.join(home, "codex.exe")
     const compiled = Bun.spawnSync([
@@ -151,10 +159,39 @@ test.if(process.platform === "win32")(
       for (const input of ["src", "package.json", "bun.lock"]) {
         cpSync(path.join(syncRoot, input), path.join(source, "sync", input), { recursive: true })
       }
+      const bin = path.join(home, ".local/bin")
+      const launcher = path.join(bin, "codex.exe")
+      const conflict = path.join(bin, "summarize.exe")
+      const previous = path.join(bin, "codex.cmd")
+      const state = path.join(home, ".local/share/agents/sync-managed/wrappers.json")
+      mkdirSync(bin, { recursive: true })
+      mkdirSync(path.dirname(state), { recursive: true })
+      writeFileSync(previous, "@echo off\r\nrem agents-managed-wrapper:v1\r\n")
+      writeFileSync(
+        state,
+        `{"version":1,"entries":["${Str.replaceAll(path.sep, String.raw`\\`)(previous)}"]}`,
+      )
+      writeFileSync(conflict, "user program")
+      put(".env", "SYNC_TEST_SHARED=shared\n")
       const sync = [process.execPath, "run", path.join(syncRoot, "src/main.ts")]
       const first = await run(...sync)
       expect(first.exitCode, first.stderr).toBe(0)
       expect(readFileSync(path.join(home, ".codex/skills/example/SKILL.md"), "utf8")).toBe("skill")
+      expect(existsSync(previous)).toBe(false)
+      expect(first.stderr).toContain(`preserving unmanaged wrapper conflict: ${conflict}`)
+      expect(readFileSync(conflict, "utf8")).toBe("user program")
+      expect(fileId(launcher)).toBe(fileId(path.join(runtime, "sync.exe")))
+      const session = Bun.spawn([launcher, "hold"], { cwd: home, env, stdin: "ignore", stdout: "pipe" })
+      const greeting = await session.stdout.getReader().read()
+      const [pid, shared] = Str.split(Str.trim(new TextDecoder().decode(greeting.value)), " ")
+      expect(shared).toBe("shared")
+      const isAlive = () => {
+        try {
+          return process.kill(Number(pid), 0)
+        } catch {
+          return false
+        }
+      }
       const initial = realpathSync(runtime)
       put("sync/src/revision.ts", "export {}")
       rmSync(path.join(source, "harnesses/codex/custom.txt"))
@@ -163,18 +200,43 @@ test.if(process.platform === "win32")(
       expect(next.stderr).toContain("sync runtime changed")
       expect(realpathSync(runtime)).not.toBe(initial)
       expect(existsSync(path.join(home, ".codex/custom.txt"))).toBe(false)
+      // The running session keeps the old runtime; the launcher already points at the new one.
+      expect(fileId(launcher)).toBe(fileId(path.join(runtime, "sync.exe")))
+      expect(isAlive()).toBe(true)
+      session.kill()
+      await session.exited
+      await Effect.runPromise(
+        Effect.gen(function* () {
+          while (isAlive()) {
+            yield* Effect.sleep("50 millis")
+          }
+        }).pipe(Effect.timeout("5 seconds")),
+      )
+      const piped = Bun.spawnSync([launcher, "stdin"], { cwd: home, env, stdin: Buffer.from("from stdin") })
+      expect(Str.trim(piped.stdout.toString())).toBe("FROM STDIN")
+      const harness = path.join(source, "harnesses/codex")
+      renameSync(harness, path.join(home, "disabled-codex"))
+      const disabled = await run(...sync)
+      expect(disabled.exitCode, disabled.stderr).toBe(0)
+      expect(existsSync(launcher)).toBe(false)
+      renameSync(path.join(home, "disabled-codex"), harness)
+      const enabled = await run(...sync)
+      expect(enabled.exitCode, enabled.stderr).toBe(0)
       renameSync(source, `${source}-offline`)
       await registry.stop(true)
-      const launch = await run(
-        "cmd.exe",
-        "/d",
-        "/c",
-        String.raw`.local\bin\codex.cmd`,
-        "hello world",
-        "--flag",
-      )
-      expect(launch.exitCode, launch.stderr).toBe(7)
-      expect(Str.trim(launch.stdout)).toBe('["hello world","--flag"]')
+      const launches = await Promise.all([
+        run("cmd.exe", "/d", "/c", String.raw`.local\bin\codex`, "hello world", "--flag"),
+        run(
+          "powershell.exe",
+          "-NoProfile",
+          "-Command",
+          String.raw`& .\.local\bin\codex 'hello world' --flag; exit $LASTEXITCODE`,
+        ),
+      ])
+      for (const launch of launches) {
+        expect(launch.exitCode, launch.stderr).toBe(7)
+        expect(Str.trim(launch.stdout)).toBe('["hello world","--flag"]')
+      }
     } finally {
       await registry.stop(true)
       rmSync(home, { recursive: true, force: true })

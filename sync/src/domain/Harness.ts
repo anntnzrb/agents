@@ -76,6 +76,9 @@ export const syncEnvPaths = (home: string): SyncEnvPaths => {
   }
 }
 
+export const wrapperFileName = (bin: string, platform: HostPlatform): string =>
+  platform === "win32" ? `${bin}.exe` : bin
+
 export const assertPathComponent = (value: string, label: string): void => {
   if (PATH_COMPONENT_PATTERN.exec(value)?.[0] !== value || value === "." || value === "..") {
     throw new Error(`invalid ${label}: ${value}`)

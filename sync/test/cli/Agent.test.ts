@@ -25,13 +25,13 @@ test("briefing maps the SSOT, generated harness files, and wrappers onto this ma
   ]) {
     expect(unix).toContain(expected)
   }
-  expect(unix).not.toContain(".cmd")
+  expect(unix).not.toContain(".exe")
 
   const windows = agentBriefing(String.raw`C:\Users\u`, "win32")
   for (const expected of [
     String.raw`C:\Users\u\src\agents`,
     String.raw`C:\Users\u\.local\share\agents\sync-current\sync.exe`,
-    String.raw`C:\Users\u\.local\bin\codex.cmd`,
+    String.raw`C:\Users\u\.local\bin\codex.exe`,
     String.raw`C:\Users\u\.claude\CLAUDE.md`,
   ]) {
     expect(windows).toContain(expected)

@@ -1,11 +1,11 @@
 import { Array as Arr, Effect, Option, String as Str } from "effect"
 
-import { harnessFromAdapter } from "#domain/Harness"
+import { harnessFromAdapter, wrapperFileName } from "#domain/Harness"
 import { HARNESS_ADAPTERS } from "#domain/HarnessAdapters"
 import type { StaticRelease } from "#domain/HarnessAdapters"
 import { joinPath } from "#domain/PathText"
 import { TOOL_LAUNCHERS } from "#domain/ToolLaunchers"
-import { isManagedWrapper, wrapperFileName } from "#jobs/Wrappers"
+import { isManagedWrapper } from "#jobs/Wrappers"
 import { refreshNpmPackage } from "#packages/NpmCache"
 import type { NpmPackageSpec } from "#packages/NpmCache"
 import { refreshStaticRelease } from "#packages/StaticRelease"

@@ -6,6 +6,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -18,6 +19,7 @@ import { BunServices } from "@effect/platform-bun"
 import { Array as Arr, Effect, Layer, Schema } from "effect"
 
 import { syncEnvPaths } from "#domain/Harness"
+import { joinPath } from "#domain/PathText"
 import {
   WRAPPER_MARKER,
   readWrapperState,
@@ -72,11 +74,15 @@ test("rendered scripts quote arguments and forward caller arguments", () => {
   ])
 })
 
-test("Windows tool wrappers use .cmd names", () => {
+test("Windows wrappers link to the installed runtime under the command name", () => {
   const env = { ...fixture(), platform: "win32" as const }
   const destinations = wrapperDestinations(env)
   const names = Arr.map((entry: { readonly path: string }) => path.basename(entry.path))(destinations)
-  expect(names).toEqual(["mcporter.cmd", "paseo.cmd", "summarize.cmd"])
+  expect(names).toEqual(["mcporter.exe", "paseo.exe", "summarize.exe"])
+  const executable = joinPath(env.runtimeHome, "sync-current", "sync.exe")
+  expect(destinations).toEqual(
+    Arr.map((name: string) => ({ path: joinPath(env.home, ".local", "bin", name), executable }))(names),
+  )
 })
 
 test("reconciliation owns marked files, preserves conflicts and removes only safe stale files", async () => {
@@ -121,6 +127,44 @@ test("reconciliation owns marked files, preserves conflicts and removes only saf
   await Effect.runPromise(reconcileWrapperFiles(env, desired).pipe(Effect.provide(layer)))
   expect(statSync(managed).ino).toBe(inode)
   expect(statSync(managed).mode & 0o777).toBe(0o755)
+})
+
+test("linked launchers follow the runtime, replace scripts, preserve conflicts and clean up", async () => {
+  const env = fixture()
+  const bin = join(env.home, ".local", "bin")
+  mkdirSync(bin, { recursive: true })
+  mkdirSync(env.managedStateHome, { recursive: true })
+  const release = (name: string) => {
+    const file = join(env.home, name)
+    // Invalid UTF-8 around the marker, as in a compiled executable.
+    writeFileSync(file, Buffer.concat([Buffer.from([255, 254]), Buffer.from(WRAPPER_MARKER + name)]))
+    return file
+  }
+  const [first, second] = [release("first.exe"), release("second.exe")]
+  const script = join(bin, "tool.cmd")
+  const launcher = join(bin, "tool.exe")
+  const foreign = join(bin, "user.exe")
+  writeFileSync(script, `@echo off\r\nrem ${WRAPPER_MARKER}\r\n`)
+  writeFileSync(foreign, "user program")
+  const state = await Effect.runPromise(Schema.encodeEffect(json)({ version: 1, entries: [script] }))
+  writeFileSync(join(env.managedStateHome, "wrappers.json"), state)
+  const reconcile = (executable: string | null) => {
+    const desired =
+      executable === null
+        ? []
+        : Arr.map((target: string) => ({ path: target, executable }))([launcher, foreign])
+    return Effect.runPromise(reconcileWrapperFiles(env, desired).pipe(Effect.provide(layer)))
+  }
+  expect(await reconcile(first)).toEqual({ owned: [launcher], conflicts: [foreign], removed: [script] })
+  expect(statSync(launcher).ino).toBe(statSync(first).ino)
+  await reconcile(first)
+  expect(statSync(launcher).ino).toBe(statSync(first).ino)
+  await reconcile(second)
+  expect(statSync(launcher).ino).toBe(statSync(second).ino)
+  expect(await reconcile(null)).toEqual({ owned: [], conflicts: [], removed: [launcher] })
+  expect(readdirSync(bin)).toEqual(["user.exe"])
+  expect(readFileSync(foreign, "utf8")).toBe("user program")
+  expect(existsSync(second)).toBe(true)
 })
 
 test("invalid and JSONC state is handled without trusting relative paths", async () => {

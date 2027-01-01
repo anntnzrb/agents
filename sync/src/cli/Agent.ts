@@ -8,6 +8,7 @@ import {
   harnessRoot,
   harnessSourceRoot,
   syncEnvPaths,
+  wrapperFileName,
 } from "#domain/Harness"
 import type { SyncEnvPaths } from "#domain/Harness"
 import { HARNESS_ADAPTERS } from "#domain/HarnessAdapters"
@@ -22,7 +23,7 @@ const item = (label: string, value: string) => `- ${label}: \`${value}\``
 const lines = Arr.join("\n")
 
 const wrapperPath = (paths: SyncEnvPaths, platform: HostPlatform, bin: string) =>
-  joinPath(paths.home, ".local", "bin", platform === "win32" ? `${bin}.cmd` : bin)
+  joinPath(paths.home, ".local", "bin", wrapperFileName(bin, platform))
 
 const harnessSection = (paths: SyncEnvPaths, platform: HostPlatform, adapter: HarnessAdapter) => {
   const harness = harnessFromAdapter(adapter, paths.home)

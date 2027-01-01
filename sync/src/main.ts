@@ -3,6 +3,7 @@ import { Effect, Exit, Layer, Runtime } from "effect"
 import { FetchHttpClient } from "effect/http"
 
 import { runCli } from "#cli/Cli"
+import { invocationArgs } from "#cli/Parse"
 import { PosixLayer as ExecLayer } from "#platform/Exec"
 import { FilesPosix } from "#platform/Files"
 import { PosixLayer as HostLayer } from "#platform/Host"
@@ -36,4 +37,5 @@ const teardown: Runtime.Teardown = (exit, onExit) => {
   }
 }
 
-BunRuntime.runMain(runCli(process.argv.slice(2)).pipe(Effect.provide(app)), { teardown })
+const args = invocationArgs(process.execPath, process.argv.slice(2))
+BunRuntime.runMain(runCli(args).pipe(Effect.provide(app)), { teardown })

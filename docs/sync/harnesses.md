@@ -39,9 +39,11 @@ List source-relative templates in `cliproxyTemplates`. Use the [gateway placehol
 
 Sync writes wrappers under `~/.local/bin/` and expects that directory on `PATH`.
 
-Each wrapper calls the installed sync runtime with `launch` and forwards the arguments. On Windows, `.cmd` wrappers invoke `sync-current\sync.exe`. On Unix, shell wrappers invoke `sync-current/sync`. The harness exit status is the wrapper's exit status.
+On Unix, each wrapper is a shell script that calls `sync-current/sync launch` and forwards the arguments. On Windows, each wrapper is a real executable, `<bin>.exe`, because some programs cannot start a `.cmd` file. It is a hard link to the installed `sync.exe`, which reads its own file name to select the launch target. The harness exit status is the wrapper's exit status.
 
-When the installed sync runtime is missing, the wrapper prints a hint to run sync from the agents repository and exits with status `127`.
+Every sync points the Windows wrappers at the current runtime. Sessions that are already running keep the runtime they started with.
+
+When the installed sync runtime is missing, a Unix wrapper prints a hint to run sync from the agents repository and exits with status `127`.
 
 The wrapper command is `launcher.bin`. The wrapper passes the adapter `id` to the installed runtime, so the command and source directory name can differ.
 

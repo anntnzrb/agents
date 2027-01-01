@@ -1,5 +1,6 @@
-import { Array as Arr, Effect, FileSystem, Path, Schema, String as Str } from "effect"
+import { Array as Arr, Effect, FileSystem, Option, Path, Schema, String as Str } from "effect"
 
+import { wrapperFileName } from "#domain/Harness"
 import type { Harness, SyncEnvPaths } from "#domain/Harness"
 import type { HostPlatform } from "#domain/HarnessAdapters"
 import { stripJsonc } from "#domain/Jsonc"
@@ -13,10 +14,10 @@ export const WRAPPER_MARKER = "agents-managed-wrapper:v1"
 export const WRAPPER_STATE_FILE = "wrappers.json"
 export const WRAPPER_FILE_MODE = 0o755
 
-export interface WrapperDestination {
-  readonly path: string
-  readonly content: string
-}
+/** A script with `content`, or on Windows a hard link to the `executable` that acts on its file name. */
+export type WrapperDestination =
+  | { readonly path: string; readonly content: string }
+  | { readonly path: string; readonly executable: string }
 export interface WrapperReconcileResult {
   readonly owned: readonly string[]
   readonly conflicts: readonly string[]
@@ -28,28 +29,8 @@ export type WrapperEnv = Pick<SyncEnvPaths, "home" | "runtimeHome" | "managedSta
 }
 
 export const shellQuote = (value: string): string => `'${Str.replaceAll("'", `'"'"'`)(value)}'`
-export const wrapperFileName = (bin: string, platform: HostPlatform): string =>
-  platform === "win32" ? `${bin}.cmd` : bin
 export const wrapperDirectory = (env: Pick<SyncEnvPaths, "home">): string =>
   joinPath(env.home, ".local", "bin")
-
-// %~dp0 expands to the wrapper directory without embedding the profile path in a batch file.
-const renderWindowsLaunchWrapper = (sourceName: string): string =>
-  Arr.join(
-    [
-      "@echo off",
-      `rem ${WRAPPER_MARKER}`,
-      "setlocal DisableDelayedExpansion",
-      String.raw`if not exist "%~dp0..\share\agents\sync-current\sync.exe" (`,
-      "  echo agents: sync runtime is missing; run sync from the agents repository 1>&2",
-      "  exit /b 127",
-      ")",
-      `"%~dp0..\\share\\agents\\sync-current\\sync.exe" launch ${sourceName} -- %*`,
-      "exit /b %errorlevel%",
-      "",
-    ],
-    "\r\n",
-  )
 
 export const renderLaunchWrapper = (runtimeHome: string, sourceName: string): string => {
   const executable = shellQuote(joinPath(runtimeHome, "sync-current", "sync"))
@@ -83,13 +64,12 @@ export const renderManagedToolWrapper = (executable: string, args: readonly stri
 
 export const wrapperDestinations = (env: WrapperEnv): WrapperDestination[] => {
   const directory = wrapperDirectory(env)
-  const destination = (bin: string, name: string) => ({
-    path: joinPath(directory, wrapperFileName(bin, env.platform)),
-    content:
-      env.platform === "win32"
-        ? renderWindowsLaunchWrapper(name)
-        : renderLaunchWrapper(env.runtimeHome, name),
-  })
+  const destination = (bin: string, name: string): WrapperDestination => {
+    const path = joinPath(directory, wrapperFileName(bin, env.platform))
+    return env.platform === "win32"
+      ? { path, executable: joinPath(env.runtimeHome, "sync-current", "sync.exe") }
+      : { path, content: renderLaunchWrapper(env.runtimeHome, name) }
+  }
   return [
     ...Arr.map((harness: Harness) => destination(harness.launcher.bin, harness.sourceName))(env.harnesses),
     ...Arr.map((tool: (typeof TOOL_LAUNCHERS)[number]) => destination(tool.bin, tool.id))(TOOL_LAUNCHERS),
@@ -147,13 +127,9 @@ export const isManagedWrapper = Effect.fn("Wrappers.isManagedWrapper")(function*
   if (info === null || info.type !== "File") {
     return false
   }
+  // Windows launchers are compiled sync runtimes, which embed the marker with the rest of this source.
   return yield* fs.readFile(target).pipe(
-    Effect.flatMap((bytes) =>
-      Effect.try({
-        try: () => Str.includes(WRAPPER_MARKER)(utf8.decode(bytes)),
-        catch: () => "invalid utf8" as const,
-      }),
-    ),
+    Effect.map((bytes) => Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length).includes(WRAPPER_MARKER)),
     Effect.orElseSucceed(() => false),
   )
 })
@@ -194,6 +170,45 @@ export const writeManagedWrapper = Effect.fn("Wrappers.writeManagedWrapper")(fun
     }
   }
   yield* files.syncTextFile(target, content, WRAPPER_FILE_MODE)
+  return "owned" as const
+})
+
+const isSameFile = (left: FileSystem.File.Info, right: FileSystem.File.Info): boolean =>
+  // Large Windows file IDs lose precision as numbers, so size and time must match too.
+  Option.getOrNull(left.ino) === Option.getOrNull(right.ino) &&
+  left.size === right.size &&
+  Option.getOrNull(left.mtime)?.getTime() === Option.getOrNull(right.mtime)?.getTime()
+
+const linkManagedWrapper = Effect.fn("Wrappers.linkManagedWrapper")(function* (
+  target: string,
+  executable: string,
+) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const info = yield* fs.lstat(target).pipe(
+    Effect.map((value) => value as FileSystem.File.Info | null),
+    Effect.catchIf(
+      (error) => error.reason._tag === "NotFound",
+      () => Effect.succeed(null),
+    ),
+  )
+  if (info !== null) {
+    const source = yield* fs.stat(executable)
+    if (info.type === "File" && isSameFile(info, source)) {
+      return "owned" as const
+    }
+    if (!(yield* isManagedWrapper(target))) {
+      return "conflict" as const
+    }
+  }
+  yield* fs.makeDirectory(path.dirname(target), { recursive: true })
+  const temp = `${target}.tmp`
+  yield* fs.remove(temp, { force: true })
+  yield* fs.link(executable, temp)
+  // Windows can replace a running launcher while its release still links to the same file.
+  yield* fs
+    .rename(temp, target)
+    .pipe(Effect.onError(() => fs.remove(temp, { force: true }).pipe(Effect.ignore)))
   return "owned" as const
 })
 
@@ -260,7 +275,10 @@ export const reconcileWrapperFiles = Effect.fn("Wrappers.reconcileWrapperFiles")
     }
   }
   for (const entry of desired) {
-    if ((yield* writeManagedWrapper(entry.path, entry.content)) === "owned") {
+    const result = yield* "executable" in entry
+      ? linkManagedWrapper(entry.path, entry.executable)
+      : writeManagedWrapper(entry.path, entry.content)
+    if (result === "owned") {
       owned.push(entry.path)
     } else {
       conflicts.push(entry.path)
