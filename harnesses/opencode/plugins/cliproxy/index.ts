@@ -7,8 +7,10 @@ const PROVIDER_ID = Provider.ID.make("cliproxy");
 const GATEWAY_TIMEOUT = "10 seconds";
 const REFRESH_INTERVAL = "5 minutes";
 
-// A rate limit that announces its reset in minutes or more, such as "Your limit will reset in 26 minutes".
-const LONG_RESET_PATTERN = /\breset(?:s)? in \d+ (?:minute|hour|day)s?\b/i;
+// Rate limits that waiting will not clear soon: a Retry-After of a minute or more, or a message such as
+// "Your limit will reset in 26 minutes" or "Your weekly usage quota has been exhausted".
+const LONG_RETRY_MS = 60_000;
+const LONG_RESET_PATTERN = /\breset(?:s)? in \d+ (?:minute|hour|day)s?\b|\bquota has been exhausted\b/i;
 
 const QUALIFIER_PATTERN = /-(minimal|low|medium|high|xhigh|max|thinking)$/i;
 
@@ -273,7 +275,8 @@ export default Plugin.define({
 			"retry",
 			(event) =>
 				Effect.sync(() => {
-					if (event.error.type === "provider.rate-limit" && LONG_RESET_PATTERN.test(event.error.message)) {
+					const { type, message, retryAfterMs = 0 } = event.error;
+					if (type === "provider.rate-limit" && (retryAfterMs >= LONG_RETRY_MS || LONG_RESET_PATTERN.test(message))) {
 						event.decision = { retry: false };
 					}
 				}),

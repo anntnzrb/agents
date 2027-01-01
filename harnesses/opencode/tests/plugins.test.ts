@@ -237,7 +237,7 @@ test("discovery bounds a hung gateway at boot and aborts its request", async () 
   }
 });
 
-test("a rate limit that resets in minutes stops retrying", async () => {
+test("an exhausted quota or a rate limit that resets in minutes stops retrying", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (async () => Response.json({ data: [], models: [] })) as unknown as typeof fetch;
   let retry: (event: unknown) => Effect.Effect<void> = () => Effect.die("retry hook not registered");
@@ -250,13 +250,15 @@ test("a rate limit that resets in minutes stops retrying", async () => {
     retry = callback;
     return { dispose: Effect.void };
   }) } };
-  const decide = (type: string, message: string) => Effect.gen(function* () {
-    const event = { error: { type, message }, decision: { retry: true, delay: 2000 } };
+  const decide = (type: string, message: string, retryAfterMs?: number) => Effect.gen(function* () {
+    const event = { error: { type, message, retryAfterMs }, decision: { retry: true, delay: 2000 } };
     yield* retry(event);
     return event.decision.retry;
   });
   const limit = (reset: string) =>
     `All credentials for model devin/swe-2-1 are cooling down (last error: Reached free model rate limit. Your limit will reset in ${reset} (at 18:05 UTC).)`;
+  const cooldown = "All credentials for model devin/swe-2-1 are cooling down";
+  const exhausted = `${cooldown} (last error: devin upstream error (failed_precondition): Your weekly usage quota has been exhausted.)`;
   try {
     await Effect.gen(function* () {
       const scope = yield* Scope.make();
@@ -266,6 +268,11 @@ test("a rate limit that resets in minutes stops retrying", async () => {
       expect(yield* decide("provider.rate-limit", limit("55 seconds"))).toBe(true);
       expect(yield* decide("provider.rate-limit", "Too many requests")).toBe(true);
       expect(yield* decide("provider.transport", limit("26 minutes"))).toBe(true);
+      // The gateway sends its cooldown as Retry-After, which can be shorter than the quota's own reset.
+      expect(yield* decide("provider.rate-limit", exhausted, 259_200_000)).toBe(false);
+      expect(yield* decide("provider.rate-limit", exhausted, 20_000)).toBe(false);
+      expect(yield* decide("provider.rate-limit", cooldown, 60_000)).toBe(false);
+      expect(yield* decide("provider.rate-limit", cooldown, 59_000)).toBe(true);
       yield* Scope.close(scope, Exit.void);
     }).pipe(Effect.provide(TestClock.layer()), Effect.runPromise);
   } finally {
