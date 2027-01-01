@@ -37,7 +37,8 @@
         "Use for bounded, independent research or implementation that benefits from a separate context. Returns a concise result with evidence.",
     },
     "title": {
-      "model": "cliproxy/devin/swe-2-1#medium",
+      // OpenCode's own free model; it refuses requests that come through the gateway.
+      "model": "opencode/deepseek-v4.1-flash-free",
     },
     "explore": {
       "model": "cliproxy/devin/swe-2-1#medium",
