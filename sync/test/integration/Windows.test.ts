@@ -322,9 +322,11 @@ test.if(process.platform === "win32")(
 )
 
 // The grandchild holds the captured pipes, so the run ends early only if the whole tree stops.
+// It is detached because Bun otherwise stops it together with its parent, even without `taskkill /T`.
 const treeProbe = `
 if (process.argv[2] === "parent") {
   const child = Bun.spawn([process.execPath, import.meta.path, process.argv[3]], {
+    detached: true,
     stdin: "ignore",
     stdout: "inherit",
     stderr: "inherit",
