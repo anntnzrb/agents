@@ -202,13 +202,18 @@ const linkManagedWrapper = Effect.fn("Wrappers.linkManagedWrapper")(function* (
     }
   }
   yield* fs.makeDirectory(path.dirname(target), { recursive: true })
-  const temp = `${target}.tmp`
-  yield* fs.remove(temp, { force: true })
-  yield* fs.link(executable, temp)
-  // Windows can replace a running launcher while its release still links to the same file.
-  yield* fs
-    .rename(temp, target)
-    .pipe(Effect.onError(() => fs.remove(temp, { force: true }).pipe(Effect.ignore)))
+  yield* Effect.scoped(
+    Effect.gen(function* () {
+      const stage = yield* fs.makeTempDirectoryScoped({
+        directory: path.dirname(target),
+        prefix: ".agents-launcher-",
+      })
+      const link = path.join(stage, path.basename(target))
+      yield* fs.link(executable, link)
+      // Windows can replace a running launcher while its release still links to the same file.
+      yield* fs.rename(link, target)
+    }),
+  )
   return "owned" as const
 })
 

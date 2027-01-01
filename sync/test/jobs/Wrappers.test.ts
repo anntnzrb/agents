@@ -16,7 +16,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 
 import { BunServices } from "@effect/platform-bun"
-import { Array as Arr, Effect, Layer, Schema } from "effect"
+import { Array as Arr, Effect, Layer, Order, Schema } from "effect"
 
 import { syncEnvPaths } from "#domain/Harness"
 import { joinPath } from "#domain/PathText"
@@ -146,6 +146,7 @@ test("linked launchers follow the runtime, replace scripts, preserve conflicts a
   const foreign = join(bin, "user.exe")
   writeFileSync(script, `@echo off\r\nrem ${WRAPPER_MARKER}\r\n`)
   writeFileSync(foreign, "user program")
+  writeFileSync(`${launcher}.tmp`, "user download")
   const state = await Effect.runPromise(Schema.encodeEffect(json)({ version: 1, entries: [script] }))
   writeFileSync(join(env.managedStateHome, "wrappers.json"), state)
   const reconcile = (executable: string | null) => {
@@ -162,7 +163,7 @@ test("linked launchers follow the runtime, replace scripts, preserve conflicts a
   await reconcile(second)
   expect(statSync(launcher).ino).toBe(statSync(second).ino)
   expect(await reconcile(null)).toEqual({ owned: [], conflicts: [], removed: [launcher] })
-  expect(readdirSync(bin)).toEqual(["user.exe"])
+  expect(Arr.sort(readdirSync(bin), Order.String)).toEqual(["tool.exe.tmp", "user.exe"])
   expect(readFileSync(foreign, "utf8")).toBe("user program")
   expect(existsSync(second)).toBe(true)
 })
