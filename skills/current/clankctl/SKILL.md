@@ -14,12 +14,12 @@ Run headless coding-agent CLIs as unattended background workers and control them
 
 | Backend | Agent | Models | Pick it for |
 | --- | --- | --- | --- |
-| `devin` (default) | `devin acp` | SWE-2.1 only, pinned by a model gate | Work that should not spend quota: SWE-2.1 consumes no Devin plan quota |
+| `devin` (default) | `devin acp` | SWE-2.1 only, pinned by a model gate | Work that should not spend quota: SWE-2.1 at standard speed is free |
 | `pi` | `pi --mode rpc` | Any model Pi can reach; `--model provider/id`, else Pi's default | Work that needs a specific model or provider |
 
 - Choose with `run --backend devin|pi`. A worker keeps its backend for life.
 - `--effort` maps to each backend's reasoning control: Devin's SWE-2.1 effort variant, Pi's `--thinking` level.
-- `--model` applies to `pi` only. Devin rejects it, because every other Devin model consumes quota.
+- `--model` applies to `pi` only. Devin rejects it, because the gate allows only SWE-2.1 and most other Devin models consume quota.
 - Workers never wait for approval: Devin runs in bypass mode, Pi has no approval prompts, and the runner dismisses Pi extension dialogs.
 - Backend specifics, including the Devin model gate and Pi session files, are in `references/backends.md`.
 
@@ -30,7 +30,7 @@ When the user invokes this skill, prefer clankctl workers for delegated work for
 - When a task suits delegation, weigh clankctl workers ahead of built-in subagents that run on quota-consuming models. Use a built-in subagent when it fits the task better, for example when it needs tools or context that only your harness provides.
 - Good worker tasks are ones a written brief can carry: codebase exploration, research in files, implementation, tests, builds, log digging, reviews, and second opinions.
 - Keep the judgment yourself: understanding the request, splitting the work, writing briefs, reviewing results, integration, and reporting to the user.
-- Maximize throughput. Launch one worker per independent task, whether that is 1 worker or 32. Your harness's own subagent caps do not apply, because workers run outside the harness.
+- Launch one worker per independent task, but run at most 2 Devin workers at once. Devin rate-limits its free models, and 4 to 5 parallel agents have hit that limit. Launch the next Devin worker when one finishes. Your harness's own subagent caps do not apply, because workers run outside the harness.
 - Do not block on workers. Launch them, keep working, and collect results when they finish.
 - Verify each result against the real files or command output before you report it or build on it.
 
@@ -134,7 +134,7 @@ Choose between two levels. Use another one only when the user asks for it.
 
 ## Limits and state
 
-- Concurrency adapts to rate limits: up to `CLANKCTL_MAX_ACTIVE` turns run at once across all backends (default 32), the shared limit halves on a rate limit and grows by one after a quiet period. Launch every task at once; extra workers wait in `pending`. After 5 consecutive rate-limit parks, a worker fails with `rate limited`.
+- Concurrency adapts to rate limits: up to `CLANKCTL_MAX_ACTIVE` turns run at once across all backends (default 32), the shared limit halves on a rate limit and grows by one after a quiet period. Workers above the limit wait in `pending`. The default does not enforce the cap of 2 Devin workers, so keep to it when you launch. After 5 consecutive rate-limit parks, a worker fails with `rate limited`.
 - Workers load the rules and `AGENTS.md` files that the backend agent is configured to read.
 - `CLANKCTL_HOME` holds all state (default `$XDG_STATE_HOME/clankctl`, then `%LOCALAPPDATA%\clankctl`, then `~/.local/state/clankctl`). Each worker has `runs/<id>/` with `status.json`, `turns.jsonl`, `events.jsonl` (every protocol message), and `runner.log`. `messages.jsonl` logs every `send`.
 - `CLANKCTL_DEVIN` and `CLANKCTL_PI` override the backend commands, as shell-quoted command lines.

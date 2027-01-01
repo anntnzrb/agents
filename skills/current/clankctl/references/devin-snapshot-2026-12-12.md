@@ -77,6 +77,8 @@ Read this file before you change the effort mapping, the model gate, the rate-li
 - Devin's model picker labels SWE-2.1 `low` through `max` as free. Local Devin sessions on SWE-2.1 recorded `total_credit_cost=0`.
 - Devin rate-limits SWE-2.1. The CLI log recorded `Reached free model rate limit. Upgrade to Max for higher limits, or switch to a different model. Your limit will reset in 3 minutes`. The Devin agent retried 3 times within about 0.5 seconds, then reported the ACP error `Unavailable`.
 - The rate limit itself is not documented. Its size and window are unknown.
+- Update from 2026-12-28: Devin rate-limited 4 to 5 parallel agents. Some errors give the reset in seconds: `Your limit will reset in N seconds`.
+- Update from 2026-12-31, `devin models` on Devin CLI 3000.18.13: the standard variants of SWE-2.1, SWE-2, and SWE-2 Flash are listed as free. Their `-priority` and `-lightning` variants have per-token prices.
 
 ## Effort semantics
 
